@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 
 import { addRoutine, stopRoutine } from "@/aktionen";
 import { ActionForm, Submit } from "@/components/formular";
+import { Icon } from "@/components/icon";
 import { WeekDots } from "@/components/woche";
 import { routineWeek } from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
+import { symbolFor } from "@/lib/symbol";
 import { nowLocal } from "@/lib/zeit";
 
 export const metadata: Metadata = { title: "Routinen" };
@@ -35,6 +37,7 @@ export default async function RoutinesPage() {
           <ul className="liste">
             {weeks.map(({ routine, dots }) => (
               <li key={routine.id} className="aufgabe">
+                <Icon name={symbolFor(routine.title)} />
                 <span className="titel">
                   {routine.title}
                   <small>{dayText(routine.days)}{routine.time ? `, ${routine.time} Uhr` : ""}</small>

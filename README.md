@@ -17,7 +17,8 @@ Hintergrund läuft und seine Arbeit macht.
   Einkauf bei voller Liste oder einer Routine für das, was sich wiederholt.
 - **Chat:** „Plane meinen Samstag“. Läuft mit Claude und braucht einen eigenen API-Schlüssel.
 
-Damons Gesicht zeigt den Stand: bereit, arbeitet, erinnert, geschafft, schläft.
+Damons Gesicht zeigt den Stand: bereit, arbeitet, erinnert, geschafft, schläft. Auf der Startseite
+steht er auf der Tageslinie, wo es gerade ist; der Himmel folgt der Uhrzeit.
 
 Noch nicht dabei: Kalender und Mail. Erinnerungen und Vorschläge folgen festen Regeln, nur der Chat
 nutzt ein Sprachmodell.

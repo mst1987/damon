@@ -1,13 +1,16 @@
 import type { Metadata } from "next";
 
 import { closeDay, complete, drop, move } from "@/aktionen";
-import { Damon } from "@/components/damon";
+import { Stage } from "@/components/buehne";
 import { ActionForm, Submit } from "@/components/formular";
+import { Icon } from "@/components/icon";
 import { WeekDots } from "@/components/woche";
 import { routineWeek, upcomingTasks } from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
 import { loadToday } from "@/lib/heute";
 import { moodFor } from "@/lib/plan";
+import { phaseOf } from "@/lib/buehne";
+import { symbolFor } from "@/lib/symbol";
 import { addDays, formatDay, relativeDay } from "@/lib/zeit";
 
 export const metadata: Metadata = { title: "Tagesabschluss" };
@@ -23,8 +26,12 @@ export default async function EveningPage() {
 
   return (
     <>
-      <section className="jetzt dunkel">
-        <div>
+      <Stage
+        line={false}
+        mood={moodFor({ open: [], doneCount: done.length, closed, now })}
+        phase={closed || phaseOf(now.time) === "nacht" ? "nacht" : "abend"}
+        time={now.time}
+      >
           <h1>{closed ? "Der Tag ist zu" : left > 0 ? "Was passiert mit dem Rest?" : "Nichts mehr offen"}</h1>
           <p>
             {done.length === 1 ? "Eine Aufgabe" : `${done.length} Aufgaben`} geschafft
@@ -32,11 +39,9 @@ export default async function EveningPage() {
           </p>
           <form action={closeDay}>
             <input type="hidden" name="zu" value={closed ? "0" : "1"} />
-            <Submit className="knopf gross hell">{closed ? "Tag wieder öffnen" : "Tag abschließen"}</Submit>
+            <Submit className="knopf gross">{closed ? "Tag wieder öffnen" : "Tag abschließen"}</Submit>
           </form>
-        </div>
-        <Damon mood={moodFor({ open: [], doneCount: done.length, closed, now })} />
-      </section>
+      </Stage>
 
       <div className="spalten">
         <section>
@@ -45,6 +50,7 @@ export default async function EveningPage() {
           <ul className="liste">
             {open.map((item) => (
               <li key={`${item.source}-${item.id}`} className="rest">
+                <Icon name={symbolFor(item.title)} />
                 <p className="titel">
                   {item.title}
                   <small>
@@ -60,7 +66,7 @@ export default async function EveningPage() {
                   <ActionForm action={complete}>
                     <input type="hidden" name="id" value={item.id} />
                     <input type="hidden" name="quelle" value={item.source} />
-                    <Submit>Schon erledigt</Submit>
+                    <Submit celebrate>Schon erledigt</Submit>
                   </ActionForm>
                   {item.source === "damon" && !item.routine && (
                     <>
@@ -94,8 +100,9 @@ export default async function EveningPage() {
             <ul className="liste">
               {planned.map((item) => (
                 <li key={item.id} className="aufgabe">
-                  <span className="zeit">{item.time}</span>
+                  <Icon name={symbolFor(item.title)} />
                   <span className="titel">{item.title}</span>
+                  <span className="zeit">{item.time}</span>
                 </li>
               ))}
             </ul>
@@ -106,6 +113,7 @@ export default async function EveningPage() {
               <ul className="liste">
                 {weeks.map(({ routine, dots }) => (
                   <li key={routine.id} className="aufgabe">
+                    <Icon name={symbolFor(routine.title)} />
                     <span className="titel">{routine.title}</span>
                     <WeekDots dots={dots} />
                   </li>

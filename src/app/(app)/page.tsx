@@ -2,17 +2,18 @@ import Link from "next/link";
 
 import {
   acceptSuggestion,
-  addTask,
   addToShopping,
   closeDay,
   complete,
   declineSuggestion,
   postpone,
 } from "@/aktionen";
-import { DoneTask, OpenTask, TaskFields } from "@/components/aufgabe";
-import { Damon } from "@/components/damon";
+import { DoneTask, OpenTask } from "@/components/aufgabe";
+import { Stage } from "@/components/buehne";
 import { ActionForm, Submit } from "@/components/formular";
+import { Icon } from "@/components/icon";
 import { requireLogin } from "@/lib/auth";
+import { phaseOf, pinsFor } from "@/lib/buehne";
 import { loadToday } from "@/lib/heute";
 import { dayLine, moodFor, pickNext } from "@/lib/plan";
 import { formatDay } from "@/lib/zeit";
@@ -27,13 +28,15 @@ export default async function TodayPage() {
 
   return (
     <>
-      <header>
-        <h1>{formatDay(now.day)}</h1>
-        <p>{dayLine(open, done.length, now)}</p>
-      </header>
-
-      <section className="jetzt" aria-label="Jetzt dran">
-        <div>
+      <Stage
+        mood={mood}
+        phase={closed ? "nacht" : phaseOf(now.time)}
+        time={now.time}
+        pins={pinsFor(open, done, now.day)}
+      >
+          <p className="datum">
+            {formatDay(now.day)}. {dayLine(open, done.length, now)}
+          </p>
           {next ? (
             <>
               <p className="wann">
@@ -43,12 +46,12 @@ export default async function TodayPage() {
                     ? `Jetzt dran, ${next.item.time} Uhr`
                     : "Jetzt dran"}
               </p>
-              <h2>{next.item.title}</h2>
+              <h1>{next.item.title}</h1>
               <div className="reihe">
-                <ActionForm action={complete}>
+                <ActionForm key={next.item.id} action={complete}>
                   <input type="hidden" name="id" value={next.item.id} />
                   <input type="hidden" name="quelle" value={next.item.source} />
-                  <Submit className="knopf gross">Erledigt</Submit>
+                  <Submit className="knopf gross" celebrate>Erledigt</Submit>
                 </ActionForm>
                 <form action={postpone}>
                   <input type="hidden" name="id" value={next.item.id} />
@@ -59,7 +62,7 @@ export default async function TodayPage() {
             </>
           ) : closed ? (
             <>
-              <h2>Feierabend</h2>
+              <h1>Feierabend</h1>
               <p>Bis morgen melde ich mich nicht mehr.</p>
               <form action={closeDay}>
                 <input type="hidden" name="zu" value="0" />
@@ -68,22 +71,21 @@ export default async function TodayPage() {
             </>
           ) : done.length > 0 ? (
             <>
-              <h2>Alles geschafft</h2>
+              <h1>Alles geschafft</h1>
               <Link className="knopf rand" href="/abend">Tag abschließen</Link>
             </>
           ) : (
             <>
-              <h2>Was hast du heute vor?</h2>
-              <p>Trag unten die erste Sache ein, ich erinnere dich daran.</p>
+              <h1>Was hast du heute vor?</h1>
+              <p>Trag die erste Sache ein, ich erinnere dich daran.</p>
             </>
           )}
-        </div>
-        <Damon mood={mood} time={next && !next.waiting ? next.item.time : null} />
-      </section>
+      </Stage>
 
+      <div className="spalten heute">
       {suggestions.length > 0 && (
-        <section>
-          <h2>Ich schlage vor</h2>
+        <section className="vorschlaege">
+          <h2><Icon name="idee" /> Ich schlage vor</h2>
           <ul className="liste">
             {suggestions.map((entry) => (
               <li key={entry.key} className="vorschlag">
@@ -105,7 +107,6 @@ export default async function TodayPage() {
         </section>
       )}
 
-      <div className="spalten">
         <section>
           <h2>Dein Tag</h2>
           {open.length + done.length === 0 && <p className="gedaempft">Noch nichts eingetragen.</p>}
@@ -130,23 +131,25 @@ export default async function TodayPage() {
         </section>
 
         <div>
-          <section>
-            <h2>Neue Aufgabe</h2>
-            <ActionForm action={addTask} className="felder">
-              <TaskFields day={now.day} />
-              <Submit>Eintragen</Submit>
-            </ActionForm>
-          </section>
-
           {household.status === "da" && (
             <section>
               <h2>Einkaufsliste</h2>
-              <p>{household.data.shopping.length > 0 ? household.data.shopping.join(", ") : "Die Liste ist leer."}</p>
+              {household.data.shopping.length > 0 ? (
+                <ul className="artikel">
+                  {household.data.shopping.map((name, index) => (
+                    <li key={`${name}-${index}`}>{name}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="gedaempft">Die Liste ist leer.</p>
+              )}
               <ActionForm action={addToShopping} className="zeile">
-                <input name="artikel" required maxLength={100} aria-label="Artikel" placeholder="Zum Beispiel Milch" autoComplete="off" />
-                <Submit>Dazu</Submit>
+                <input name="artikel" required maxLength={100} aria-label="Artikel" placeholder="Was fehlt?" autoComplete="off" />
+                <Submit className="rund" label="Auf die Liste setzen"><Icon name="plus" size={22} /></Submit>
               </ActionForm>
-              {household.data.meal && <p>Heute gibt es {household.data.meal}.</p>}
+              {household.data.meal && (
+                <p className="gibt-es"><Icon name="essen" /> Heute gibt es {household.data.meal}.</p>
+              )}
             </section>
           )}
           {household.status === "fehler" && (

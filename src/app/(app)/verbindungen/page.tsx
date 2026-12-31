@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 
 import { logout, setFrequency } from "@/aktionen";
 import { Submit } from "@/components/formular";
+import { Install } from "@/components/installieren";
 import { PushSwitch } from "@/components/push-schalter";
 import { setting } from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
@@ -11,7 +12,7 @@ import { loadHousehold } from "@/lib/haushalt";
 import { pushKey } from "@/lib/push";
 import { NUDGE_TIMES, parseFrequency } from "@/lib/vorschlag";
 
-export const metadata: Metadata = { title: "Verbindungen" };
+export const metadata: Metadata = { title: "Mehr" };
 export const dynamic = "force-dynamic";
 
 export default async function ConnectionsPage() {
@@ -21,9 +22,13 @@ export default async function ConnectionsPage() {
   return (
     <>
       <header>
-        <h1>Verbindungen</h1>
-        <p>Womit ich verbunden bin und was ich dort darf.</p>
+        <h1>Mehr</h1>
+        <p>App, Hinweise und womit ich verbunden bin.</p>
       </header>
+      <section>
+        <h2>Als App auf dem Handy</h2>
+        <Install />
+      </section>
       <section>
         <h2>Hinweise auf diesem Gerät</h2>
         {publicKey ? (
@@ -36,15 +41,16 @@ export default async function ConnectionsPage() {
           Aufgaben mit Uhrzeit erinnere ich pünktlich und nach {FOLLOW_UP_MINUTES} Minuten noch
           einmal. Danach ist Ruhe.
         </p>
+        <label htmlFor="haeufigkeit">Wie viele Vorschläge soll ich dir von selbst schicken?</label>
         <form action={setFrequency} className="zeile">
           <select
+            id="haeufigkeit"
             name="haeufigkeit"
-            aria-label="Wie oft soll ich von selbst Vorschläge schicken?"
             defaultValue={parseFrequency(setting("vorschlaege"))}
           >
-            <option value="oft">Vorschläge bis zu {NUDGE_TIMES.oft.length}-mal am Tag</option>
-            <option value="selten">Vorschläge einmal am Tag</option>
-            <option value="nie">Vorschläge nur in der App</option>
+            <option value="oft">Bis zu {NUDGE_TIMES.oft.length} am Tag</option>
+            <option value="selten">Einer am Tag</option>
+            <option value="nie">Nur in der App</option>
           </select>
           <Submit>Speichern</Submit>
         </form>

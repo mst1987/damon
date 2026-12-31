@@ -1,34 +1,39 @@
 "use client";
 
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { useFormStatus } from "react-dom";
 
 import type { FormState } from "@/aktionen";
-import { changeRunning } from "@/components/laeuft";
+import { changeRunning, cheer } from "@/components/laeuft";
 
 /** Der Absende-Knopf. Meldet, dass etwas läuft, und lässt sich nicht doppelt drücken. */
 export function Submit({
   children,
   className = "knopf",
   label,
-  pendingText,
+  celebrate = false,
 }: {
   children: React.ReactNode;
   className?: string;
   label?: string;
-  /** Steht auf dem Knopf, solange es läuft – für alles, was länger dauert. */
-  pendingText?: string;
+  /** Hakt etwas ab: Verschwindet der Knopf danach, hat es geklappt und Damon springt. */
+  celebrate?: boolean;
 }) {
   const { pending } = useFormStatus();
+  const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!pending) return;
+    const element = button.current;
     changeRunning(1);
-    return () => changeRunning(-1);
-  }, [pending]);
+    return () => {
+      changeRunning(-1);
+      if (celebrate) setTimeout(() => { if (!element?.isConnected) cheer(); });
+    };
+  }, [pending, celebrate]);
 
   return (
-    <button type="submit" className={className} disabled={pending} aria-label={label}>
-      {pending && pendingText ? pendingText : children}
+    <button ref={button} type="submit" className={className} disabled={pending} aria-label={label}>
+      {children}
     </button>
   );
 }

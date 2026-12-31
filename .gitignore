@@ -7,3 +7,5 @@ next-env.d.ts
 daten/
 *.db
 *.db-*
+backups/
+.env.neu

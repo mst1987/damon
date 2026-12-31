@@ -6,7 +6,7 @@ export function WeekDots({ dots }: { dots: WeekDot[] }) {
   return (
     <span className="woche" role="img" aria-label={`${done} von ${planned} Tagen geschafft`}>
       {dots.map((dot, index) => (
-        <i key={index} className={dot} />
+        <i key={index} className={dot}>{"MDMDFSS"[index]}</i>
       ))}
     </span>
   );

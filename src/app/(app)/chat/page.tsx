@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
-import { clearChat, sendMessage } from "@/aktionen";
-import { ChatEnd } from "@/components/chat-ende";
+import { clearChat } from "@/aktionen";
+import { Chat } from "@/components/chat";
 import { Damon } from "@/components/damon";
-import { ActionForm, Submit } from "@/components/formular";
+import { Submit } from "@/components/formular";
 import { chatMessages } from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
 import { hasClaude, MAX_MESSAGE } from "@/lib/gespraech";
@@ -19,38 +19,22 @@ export default async function ChatPage() {
   const ready = hasClaude();
   return (
     <div className="chat">
-      {messages.length === 0 && (
-        <section className="jetzt dunkel">
-          <div>
-            <h1>Was kann ich dir abnehmen?</h1>
-            <p>Zum Beispiel: „Plane meinen Samstag“ oder „Der Müll ist draußen, und setz Milch auf die Liste“.</p>
-          </div>
-          <Damon mood="bereit" />
-        </section>
-      )}
-      <ol className="verlauf" aria-label="Gespräch">
-        {messages.map((entry) => (
-          <li key={entry.id} className={entry.role === "user" ? "von-dir" : "von-damon"}>
-            {entry.text}
-          </li>
-        ))}
-      </ol>
-      {ready ? (
-        <ActionForm action={sendMessage} className="schreiben">
-          <textarea name="text" required maxLength={MAX_MESSAGE} rows={2} aria-label="Nachricht an Damon" placeholder="Schreib Damon" />
-          <Submit pendingText="Damon denkt nach …">Senden</Submit>
-        </ActionForm>
-      ) : (
-        <p className="gedaempft">
-          Zum Sprechen fehlt mir noch der Schlüssel für Claude (ANTHROPIC_API_KEY in der .env). Alles andere geht auch so.
-        </p>
-      )}
-      {messages.length > 0 && (
-        <form action={clearChat}>
+      {messages.length > 0 ? (
+        <form action={clearChat} className="leeren">
           <Submit className="knopf leise">Gespräch leeren</Submit>
         </form>
+      ) : (
+        <div className="empfang">
+          <Damon mood={ready ? "bereit" : "schlaeft"} />
+          <h1>{ready ? "Was kann ich dir abnehmen?" : "Zum Reden fehlt mir noch etwas"}</h1>
+          <p>
+            {ready
+              ? "Schreib, wie du sprichst. Ich plane, trage ein, verschiebe und hake ab."
+              : "Der Schlüssel für Claude ist noch nicht eingetragen. Alles andere geht schon."}
+          </p>
+        </div>
       )}
-      <ChatEnd count={messages.length} />
+      <Chat messages={messages} ready={ready} maxLength={MAX_MESSAGE} />
     </div>
   );
 }

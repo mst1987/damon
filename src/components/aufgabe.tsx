@@ -1,6 +1,8 @@
 import { complete, drop, editTask, move, reopen } from "@/aktionen";
 import { ActionForm, Submit } from "@/components/formular";
+import { Icon } from "@/components/icon";
 import { isLate, type PlanItem } from "@/lib/plan";
+import { symbolFor } from "@/lib/symbol";
 import { relativeDay, type Now } from "@/lib/zeit";
 
 function Check() {
@@ -15,21 +17,21 @@ function Check() {
 const hint = (item: PlanItem) =>
   item.source === "haushalt" ? "Haushalt" : item.routine ? "Routine" : null;
 
-/** Titel, Tag und Uhrzeit – für neue Aufgaben und zum Ändern. */
-export function TaskFields({ item, day }: { item?: PlanItem; day?: string }) {
+/** Titel, Tag und Uhrzeit zum Ändern. Neues entsteht in `neu.tsx`. */
+function TaskFields({ item }: { item: PlanItem }) {
   return (
     <>
       <label className="breit">
         Was ist zu tun?
-        <input name="titel" required maxLength={120} defaultValue={item?.title} autoComplete="off" />
+        <input name="titel" required maxLength={120} defaultValue={item.title} autoComplete="off" />
       </label>
       <label>
         Tag
-        <input type="date" name="tag" defaultValue={item ? (item.day ?? "") : day} />
+        <input type="date" name="tag" defaultValue={item.day ?? ""} />
       </label>
       <label>
         Uhrzeit
-        <input type="time" name="uhrzeit" defaultValue={item?.time ?? ""} />
+        <input type="time" name="uhrzeit" defaultValue={item.time ?? ""} />
       </label>
     </>
   );
@@ -48,18 +50,21 @@ export function OpenTask({ item, now, showDay = false }: { item: PlanItem; now: 
       <ActionForm action={complete}>
         <input type="hidden" name="id" value={item.id} />
         <input type="hidden" name="quelle" value={item.source} />
-        <Submit className="haken" label={`${item.title} abhaken`}>
+        <Submit className="haken" label={`${item.title} abhaken`} celebrate>
           <Check />
         </Submit>
       </ActionForm>
-      <span className="zeit">{item.time}</span>
+      <Icon name={symbolFor(item.title)} />
       <span className="titel">
         {item.title}
         {when.length > 0 && <small>{when.join(", ")}</small>}
       </span>
+      <span className="zeit">{item.time}</span>
       {own && (
         <details>
-          <summary aria-label={`${item.title} ändern`}>Ändern</summary>
+          <summary aria-label={`${item.title} ändern`}>
+            <i /><i /><i />
+          </summary>
           <div className="aendern">
             {!item.routine && (
               <ActionForm action={editTask} className="felder">
@@ -96,8 +101,9 @@ export function DoneTask({ item }: { item: PlanItem }) {
           <Check />
         </Submit>
       </form>
-      <span className="zeit">{item.time}</span>
+      <Icon name={symbolFor(item.title)} />
       <span className="titel">{item.title}</span>
+      <span className="zeit">{item.time}</span>
     </li>
   );
 }

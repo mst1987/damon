@@ -18,6 +18,9 @@ CSS in `src/app/globals.css`. Bewusst kein ORM und kein Tailwind: Der Server ist
 - `src/lib/gespraech.ts`: der Chat mit Claude samt Werkzeugen. Tests rufen Claude **nie** auf (`ask`)
 - `deploy.sh`: Einrichten und Aktualisieren auf dem Server
 - `src/aktionen.ts`: alle Server Actions
+- `src/components/buehne.tsx` + `src/lib/buehne.ts`: Himmel, Tageslinie, Damons Platz darauf
+- `src/components/icon.tsx`: der eigene Zeichensatz; welches Zeichen zu welcher Aufgabe passt, sagt
+  `src/lib/symbol.ts`. Neue Zeichen: ein Strich, dazu genau eine gefüllte Stelle in Glut
 - `src/components/damon.tsx`: die Figur; welche Teile sie zeigt, steuert die Klasse in `globals.css`
 
 ## Regeln
