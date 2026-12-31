@@ -28,6 +28,9 @@ elif ! has DAMON_PASSWORT; then
 fi
 if [ -n "${ANTHROPIC_API_KEY:-}" ]; then put ANTHROPIC_API_KEY "$ANTHROPIC_API_KEY"; echo "🔑 Claude-Schlüssel übernommen."; fi
 
+# Compose zieht die Umgebung der .env vor, auch wenn sie dort leer ist.
+unset DAMON_PASSWORT ANTHROPIC_API_KEY
+
 if ! has VAPID_PRIVATE_KEY; then
   PAAR="$(docker run --rm node:22-alpine node -e '
     const { privateKey } = crypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
