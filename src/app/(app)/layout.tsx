@@ -1,24 +1,20 @@
+import { TaskSheet } from "@/components/aufgabenblatt";
 import { Refresh } from "@/components/auffrischen";
-import { NewTask } from "@/components/neu";
-import { Logo, Wordmark } from "@/components/logo";
+import { Paints } from "@/components/farben";
+import { Notices } from "@/components/meldungen";
 import { Nav } from "@/components/nav";
 import { requireLogin } from "@/lib/auth";
-import { addDays, nowLocal } from "@/lib/zeit";
+import { nowLocal } from "@/lib/zeit";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   await requireLogin();
-  const { day } = nowLocal();
   return (
     <div className="app">
-      <nav aria-label="Hauptmenü">
-        <div className="marke">
-          <Logo />
-          <Wordmark />
-        </div>
-        <Nav />
-      </nav>
-      <NewTask today={day} tomorrow={addDays(day, 1)} />
+      <Paints />
+      <Nav />
       <main>{children}</main>
+      <TaskSheet now={nowLocal()} />
+      <Notices />
       <Refresh />
     </div>
   );

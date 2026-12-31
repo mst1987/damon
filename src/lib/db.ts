@@ -60,6 +60,42 @@ const MIGRATIONS = [
     text TEXT NOT NULL
   );
   `,
+  `
+  -- Was Damon in einer Antwort getan hat, als JSON (zurueck.ts).
+  ALTER TABLE chat ADD COLUMN receipts TEXT;
+  -- Jeder Artikel, der je auf der Liste stand, einmal. Daraus lernt er, was wann fehlt.
+  CREATE TABLE purchase (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    amount TEXT,
+    day TEXT NOT NULL
+  );
+  CREATE TABLE idea (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day TEXT NOT NULL,
+    text TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    action TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'offen'
+  );
+  -- Zugang für die Claude-App. Von Schlüsseln liegt hier nur der Fingerabdruck.
+  CREATE TABLE access_client (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    redirects TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE TABLE access_grant (
+    token TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    client_id TEXT NOT NULL REFERENCES access_client(id) ON DELETE CASCADE,
+    family TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '{}',
+    used INTEGER NOT NULL DEFAULT 0,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE INDEX access_family ON access_grant (family);
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

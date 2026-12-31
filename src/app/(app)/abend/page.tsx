@@ -1,121 +1,111 @@
 import type { Metadata } from "next";
 
-import { closeDay, complete, drop, move } from "@/aktionen";
+import { closeDay, completeTask, moveTask, skipTask } from "@/aktionen";
 import { Stage } from "@/components/buehne";
-import { ActionForm, Submit } from "@/components/formular";
 import { Icon } from "@/components/icon";
+import { DaySheet } from "@/components/kalenderblatt";
+import { Act } from "@/components/tun";
 import { WeekDots } from "@/components/woche";
+import { Tile } from "@/components/zeichen";
 import { routineWeek, upcomingTasks } from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
-import { loadToday } from "@/lib/heute";
-import { moodFor } from "@/lib/plan";
 import { phaseOf } from "@/lib/buehne";
-import { symbolFor } from "@/lib/symbol";
-import { addDays, formatDay, relativeDay } from "@/lib/zeit";
+import { loadToday } from "@/lib/heute";
+import { moodFor, sortPlan } from "@/lib/plan";
+import { addDays, formatDay, nextMonday, sinceDay } from "@/lib/zeit";
 
-export const metadata: Metadata = { title: "Tagesabschluss" };
+export const metadata: Metadata = { title: "Feierabend" };
 export const dynamic = "force-dynamic";
 
+/** Der Tagesabschluss: eine Entscheidung nach der anderen, dann ist Ruhe. */
 export default async function EveningPage() {
   await requireLogin();
-  const { now, open, done, closed } = await loadToday();
+  const { now, open, done, closed, ahead } = await loadToday();
   const tomorrow = addDays(now.day, 1);
-  const planned = upcomingTasks(now.day).filter((item) => item.day === tomorrow);
+  const planned = sortPlan([...upcomingTasks(now.day), ...ahead].filter((item) => item.day === tomorrow), tomorrow);
   const weeks = routineWeek(now.day);
-  const left = open.length;
+  const [first, ...rest] = open;
+  const shown = Math.min(open.length, 3);
 
   return (
-    <>
+    <div className="abendseite">
       <Stage
         line={false}
-        mood={moodFor({ open: [], doneCount: done.length, closed, now })}
+        mood={first && !closed ? "bereit" : moodFor({ open: [], doneCount: done.length, closed, now })}
         phase={closed || phaseOf(now.time) === "nacht" ? "nacht" : "abend"}
-        time={now.time}
+        now={now}
       >
-          <h1>{closed ? "Der Tag ist zu" : left > 0 ? "Was passiert mit dem Rest?" : "Nichts mehr offen"}</h1>
-          <p>
-            {done.length === 1 ? "Eine Aufgabe" : `${done.length} Aufgaben`} geschafft
-            {left > 0 ? `, ${left} noch offen.` : "."}
-          </p>
-          <form action={closeDay}>
-            <input type="hidden" name="zu" value={closed ? "0" : "1"} />
-            <Submit className="knopf gross">{closed ? "Tag wieder öffnen" : "Tag abschließen"}</Submit>
-          </form>
+        <p className="lage">{formatDay(now.day)}</p>
+        <h1>{closed ? "Gute Nacht" : first ? "Was passiert mit dem Rest?" : "Nichts mehr offen"}</h1>
+        <p>{done.length === 0 ? "Heute ist noch nichts abgehakt." : `${done.length === 1 ? "Eine Sache" : `${done.length} Dinge`} hast du heute geschafft.`}</p>
+        <div className="reihe">
+          {closed ? (
+            <Act action={closeDay.bind(null, false)} className="knopf glas">Tag wieder öffnen</Act>
+          ) : (
+            !first && <Act action={closeDay.bind(null, true)} className="knopf haupt" celebrate>Tag abschließen</Act>
+          )}
+        </div>
       </Stage>
 
-      <div className="spalten">
-        <section>
-          <h2>Noch offen</h2>
-          {left === 0 && <p className="gedaempft">Alles entschieden.</p>}
-          <ul className="liste">
-            {open.map((item) => (
-              <li key={`${item.source}-${item.id}`} className="rest">
-                <Icon name={symbolFor(item.title)} />
-                <p className="titel">
-                  {item.title}
-                  <small>
-                    {[
-                      item.day && item.day < now.day ? `Liegt seit ${relativeDay(item.day, now.day)}` : null,
-                      item.source === "haushalt" ? "Haushalt, verschieben geht nur dort" : item.routine ? "Routine" : null,
-                    ]
-                      .filter(Boolean)
-                      .join(", ")}
-                  </small>
-                </p>
-                <div className="reihe">
-                  <ActionForm action={complete}>
-                    <input type="hidden" name="id" value={item.id} />
-                    <input type="hidden" name="quelle" value={item.source} />
-                    <Submit celebrate>Schon erledigt</Submit>
-                  </ActionForm>
-                  {item.source === "damon" && !item.routine && (
-                    <>
-                      <form action={move}>
-                        <input type="hidden" name="id" value={item.id} />
-                        <Submit className="knopf leise">Morgen</Submit>
-                      </form>
-                      <form action={move}>
-                        <input type="hidden" name="id" value={item.id} />
-                        <input type="hidden" name="ziel" value="woche" />
-                        <Submit className="knopf leise">Nächste Woche</Submit>
-                      </form>
-                    </>
-                  )}
-                  {item.source === "damon" && (
-                    <form action={drop}>
-                      <input type="hidden" name="id" value={item.id} />
-                      <Submit className="knopf leise">{item.routine ? "Auslassen" : "Streichen"}</Submit>
-                    </form>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+      <div className="seite">
+        {first && !closed && (
+          <section className="stapel" style={{ "--lagen": shown - 1 } as React.CSSProperties}>
+            <article key={first.id}>
+              {first.source === "haushalt" ? <DaySheet day={first.day ?? now.day} today={now.day} size="gross" /> : <Tile title={first.title} size={56} />}
+              <h2>{first.title}</h2>
+              <p>
+                {first.source === "haushalt" ? "Haushalt, " : first.routine ? "Routine, " : ""}
+                {first.day && first.day < now.day ? `liegt ${sinceDay(first.day, now.day)}` : "war für heute geplant"}
+              </p>
+              <div className="wege-raus">
+                <Act action={completeTask.bind(null, first.source, first.id)} className="knopf hoch-damit" celebrate><Icon name="haken" size={20} />Schon erledigt</Act>
+                {(first.source === "haushalt" || !first.routine) && (
+                  <Act action={moveTask.bind(null, first.source, first.id, tomorrow)} className="knopf leise zur-seite" leaves><Icon name="morgen" size={20} />Morgen</Act>
+                )}
+                {first.source === "damon" && !first.routine && (
+                  <Act action={moveTask.bind(null, first.source, first.id, nextMonday(now.day))} className="knopf leise zur-seite" leaves><Icon name="termin" size={20} />Nächste Woche</Act>
+                )}
+                <Act action={skipTask.bind(null, first.source, first.id)} className="knopf leise weg-damit" leaves><Icon name="weg" size={20} />{first.routine ? "Auslassen" : "Streichen"}</Act>
+              </div>
+            </article>
+            <footer>
+              <span>{rest.length === 0 ? "Das ist die letzte." : `Danach noch ${rest.length}`}</span>
+              <Act action={closeDay.bind(null, true)} className="textknopf">So lassen und abschließen</Act>
+            </footer>
+          </section>
+        )}
 
-        <div>
+        <div className="spalten">
           <section>
             <h2>Morgen, {formatDay(tomorrow)}</h2>
-            {planned.length === 0 && <p className="gedaempft">Noch nichts geplant.</p>}
-            <ul className="liste">
-              {planned.map((item) => (
-                <li key={item.id} className="aufgabe">
-                  <Icon name={symbolFor(item.title)} />
-                  <span className="titel">{item.title}</span>
-                  <span className="zeit">{item.time}</span>
-                </li>
-              ))}
-            </ul>
+            {planned.length === 0 ? (
+              <p className="gedaempft">Noch nichts geplant.</p>
+            ) : (
+              <ul className="kompakt">
+                {planned.map((item) => (
+                  <li key={`${item.source}-${item.id}`}>
+                    <span className="eintrag">
+                      <Tile title={item.title} size={30} />
+                      <span className="titel">{item.title}</span>
+                      {item.source === "haushalt" && <Icon name="haus" size={18} />}
+                      {item.time && <time>{item.time}</time>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
           {weeks.length > 0 && (
             <section>
               <h2>Deine Routinen diese Woche</h2>
-              <ul className="liste">
+              <ul className="kompakt">
                 {weeks.map(({ routine, dots }) => (
-                  <li key={routine.id} className="aufgabe">
-                    <Icon name={symbolFor(routine.title)} />
-                    <span className="titel">{routine.title}</span>
-                    <WeekDots dots={dots} />
+                  <li key={routine.id}>
+                    <span className="eintrag">
+                      <Tile title={routine.title} size={30} />
+                      <span className="titel">{routine.title}</span>
+                      <WeekDots dots={dots} />
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -123,6 +113,6 @@ export default async function EveningPage() {
           )}
         </div>
       </div>
-    </>
+    </div>
   );
 }

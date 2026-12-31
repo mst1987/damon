@@ -5,32 +5,58 @@ Persönlicher Tagesplaner für eine Person. Überblick und Start: `README.md`.
 ## Stack
 
 Next.js 15 (App Router, Server Actions), TypeScript, das SQLite von Node (`node:sqlite`), schlichtes
-CSS in `src/app/globals.css`. Bewusst kein ORM und kein Tailwind: Der Server ist klein.
+CSS in `src/app/stil/`. Bewusst kein ORM und kein Tailwind: Der Server ist klein.
 
 ## Aufbau
 
-- `src/lib/zeit.ts`, `plan.ts`, `erinnerung.ts`, `eingabe.ts`, `haushalt-daten.ts`: reine Regeln, getestet
-- `src/lib/aufgaben.ts`: alles, was die Datenbank anfasst; `db.ts`: Schema und Migrationen
-- `src/lib/wecker.ts`: die innere Uhr (einmal je Minute, gestartet in `src/instrumentation.ts`)
-- `src/lib/haushalt.ts`: die Schnittstelle `/api/damon/*` des Haushaltshilfers
-- `src/lib/vorschlag.ts`: was Damon von sich aus vorschlägt (rein, getestet)
-- `src/lib/handeln.ts`: abhaken, verschieben, annehmen; für App **und** Hinweis-Knöpfe (`api/hinweis`)
-- `src/lib/gespraech.ts`: der Chat mit Claude samt Werkzeugen. Tests rufen Claude **nie** auf (`ask`)
-- `deploy.sh`: Einrichten und Aktualisieren auf dem Server
-- `src/aktionen.ts`: alle Server Actions
-- `src/components/buehne.tsx` + `src/lib/buehne.ts`: Himmel, Tageslinie, Damons Platz darauf
-- `src/components/icon.tsx`: der eigene Zeichensatz; welches Zeichen zu welcher Aufgabe passt, sagt
-  `src/lib/symbol.ts`. Neue Zeichen: ein Strich, dazu genau eine gefüllte Stelle in Glut
-- `src/components/damon.tsx`: die Figur; welche Teile sie zeigt, steuert die Klasse in `globals.css`
+**Regeln (rein, getestet):** `zeit.ts`, `plan.ts`, `erinnerung.ts`, `eingabe.ts`, `haushalt-daten.ts`,
+`verstehen.ts` („morgen um 11 Arzt“), `artikel.ts` („6 Eier, Milch“), `gewohnheit.ts`, `vorschlag.ts`,
+`karte.ts`, `ware.ts`, `zurueck.ts`, `antwort.ts`, `buehne.ts`, `symbol.ts` – alle in `src/lib/`.
+
+**Mit Datenbank oder Netz:** `db.ts` (Schema, Migrationen), `aufgaben.ts`, `alltag.ts`, `haushalt.ts`
+(die Schnittstelle `/api/damon/*` des Haushaltshilfers), `push.ts`, `wecker.ts` (die innere Uhr, einmal
+je Minute, gestartet in `src/instrumentation.ts`), `heute.ts` (der Stand des Tages für alle).
+
+- `src/lib/handeln.ts`: **jede Handlung genau einmal.** Knöpfe (`src/aktionen.ts`), Hinweise
+  (`api/hinweis`), Gespräch und Claude-App rufen dieselben Funktionen auf. Jede antwortet mit einem
+  `Outcome`: ein Satz für die Meldung und, wenn es geht, der Weg zurück (`Undo`).
+- `src/lib/gespraech.ts`: das Gespräch mit Claude samt Werkzeugen; `ideen.ts`: die Ideen am Morgen.
+  Tests rufen Claude **nie** auf (`ask` wird hineingegeben).
+- `src/lib/mcp.ts` + `src/app/mcp`: Damon für die Claude-App. `zugang.ts`: OAuth dafür. Hereingelassen
+  werden nur Rückwege zu Claude. Die Feldnamen von `heute` benutzt auch das Widget, nicht umbenennen.
+- `deploy.sh`: Einrichten und Aktualisieren auf dem Server.
+
+**Oberfläche** (`src/components/`): `tun.tsx` (`Act`, der Knopf für jede Handlung) und `laeuft.ts`
+(`perform`: ausführen, melden, jubeln) sind der einzige Weg, etwas auszulösen. `blatt.tsx` ist das
+Blatt von unten, `kalenderblatt.tsx` der Tag, an dem etwas dran war, `tagesliste.tsx` die Zeilen,
+`regal.tsx` der Einkauf.
+
+## Zeichenstil
+
+Alles Gezeichnete sieht aus wie ein Anime-Bild: **Tuschekontur (`INK`), eine Grundfarbe, ein harter
+Schatten, ein Glanzlicht, keine Verläufe.** Der Hintergrund (`szene.tsx`) ist gemalt und hat keine Tusche.
+
+- `kopf.ts`: Umrisse und Farben von Damons Kopf für Figur, Logo und App-Symbol. Wer sie ändert, ruft
+  danach `node scripts/symbole.mjs` auf. Die Hörner bleiben kurz und glatt.
+- `damon.tsx`: die Figur. Die Klasse aussen nennt die Stimmung, `figur.css` stellt die Gelenke. **Haltung
+  aussen, Bewegung innen (`.takt`)**: Chrome vergisst bei SVG die Haltung, solange am selben Element
+  eine `transform`-Bewegung läuft. Der Oberarm liegt hinter dem Pulli, der Unterarm davor.
+- `nummern.css` + `figur.tsx`: was er im Leerlauf und beim Antippen tut. Eine neue Nummer braucht ihren
+  Namen in `Trick`, ihre Dauer in `LENGTH` und einen Platz in `IDLE`.
+- `waren.ts`: die Waren im Regal; Kontur und Schatten setzt `ware.tsx`.
+- `icon.tsx`: der Zeichensatz der Oberfläche, feiner Strich, höchstens eine gefüllte Stelle.
+- Farben stehen als `light-dark()` in `grund.css`. Bewegt werden nur `transform` und `opacity`; Langsames
+  im Hintergrund läuft in Stufen (`steps`), das schont den Akku.
 
 ## Regeln
 
 - UI-Texte, Kommentare und Commits auf Deutsch mit echten Umlauten, Bezeichner auf Englisch.
 - Damon spricht in der Ich-Form und duzt. Kurz, ohne Vorwurf.
-- **Jede Seite und jede Server Action beginnt mit `requireLogin()`**, ausser `login`/`logout`. Die
-  Middleware ist nur Komfort.
+- **Jede Seite und jede Server Action beginnt mit `requireLogin()`** (bei Aktionen über `act()`), ausser
+  `login`/`logout`. Die Middleware ist nur Komfort. Eigene Routen prüfen mit `checkOwnRequest`.
 - Tage und Uhrzeiten sind Text in Ortszeit (`"2027-01-07"`, `"14:30"`), nie `Date`.
 - Schema-Änderungen ans Ende von `MIGRATIONS`, bestehende Einträge nie ändern.
 - Was von aussen kommt, wird geprüft, bevor es in den Plan geht.
 - Geld ausgeben, Nachrichten senden, Löschen: Damon fragt immer erst.
+- Wer etwas verschwinden lässt, gibt `Act` `leaves` mit, sonst sieht man den Abgang nicht.
 - Neue Logik bringt Tests mit. Vor dem Push: `npm test`, `npm run lint`, `npm run build`.

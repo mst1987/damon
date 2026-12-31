@@ -1,7 +1,8 @@
 import type { HouseholdMark } from "@/lib/aufgaben";
 import type { ReminderTask } from "@/lib/erinnerung";
+import { isDue, type Habit } from "@/lib/gewohnheit";
 import type { PlanItem } from "@/lib/plan";
-import { addDays, toMinutes, weekday, type Now } from "@/lib/zeit";
+import { addDays, enumerate, toMinutes, weekday, type Now, sinceDay } from "@/lib/zeit";
 
 /**
  * Was Damon von sich aus vorschlägt – feste Regeln, kein Sprachmodell. Jeder
@@ -15,6 +16,7 @@ export type Suggestion = {
   action:
     | { kind: "planen"; source: PlanItem["source"]; id: string; time: string }
     | { kind: "einkaufen"; time: string }
+    | { kind: "artikel"; names: string[] }
     | { kind: "routine"; title: string; days: string };
 };
 
@@ -37,16 +39,11 @@ export function freeSlot(taken: readonly string[], now: Now, notBefore = FIRST_S
   return null;
 }
 
-function age(day: string, today: string): string {
-  if (day === addDays(today, -1)) return "seit gestern";
-  const days = Math.round((Date.parse(today) - Date.parse(day)) / 86_400_000);
-  return `seit ${days} Tagen`;
-}
-
 export function suggest(input: {
   open: readonly PlanItem[];
   someday: readonly PlanItem[];
   shopping: number;
+  usual: readonly Habit[];
   repeated: readonly { title: string; days: readonly string[] }[];
   dismissed: ReadonlySet<string>;
   now: Now;
@@ -72,7 +69,7 @@ export function suggest(input: {
   // Das am längsten Liegende zuerst.
   const late = open.filter((item) => item.day && item.day < now.day);
   for (const item of [...late].sort((a, b) => a.day!.localeCompare(b.day!))) {
-    plan(item, (time) => `„${item.title}“ liegt ${age(item.day!, now.day)}. Heute um ${time}?`);
+    plan(item, (time) => `„${item.title}“ liegt ${sinceDay(item.day!, now.day)}. Heute um ${time}?`);
   }
 
   if (input.shopping >= SHOPPING_THRESHOLD && !open.some((item) => /einkauf/i.test(item.title))) {
@@ -85,6 +82,19 @@ export function suggest(input: {
       }),
       toMinutes("16:00")
     );
+  }
+
+  const missing = input.usual
+    .filter((habit) => isDue(habit) && !input.dismissed.has(`artikel:${habit.name.toLowerCase()}`))
+    .slice(0, 3)
+    .map(({ name }) => name);
+  if (missing.length > 0 && found.length < MAX_SUGGESTIONS) {
+    found.push({
+      key: `artikel:${missing.join("+").toLowerCase()}`,
+      text: `${enumerate(missing)} ${missing.length === 1 ? "wird" : "werden"} sonst um diese Zeit knapp. Auf die Liste?`,
+      accept: "Ja, drauf",
+      action: { kind: "artikel", names: missing },
+    });
   }
 
   for (const item of open.filter((entry) => entry.day === now.day && !entry.time)) {
@@ -111,9 +121,12 @@ export function suggest(input: {
   return found;
 }
 
-/** Bis wann „Nein“ gilt: ein Termin nur für heute, eine Routine für vier Wochen. */
-export function dismissedUntil(key: string, today: string): string {
-  return key.startsWith("routine:") ? addDays(today, 28) : today;
+/** Was ein „Nein“ merkt und bis wann: ein Termin nur für heute, Artikel einzeln für vier Tage. */
+export function dismissals(key: string, today: string): { key: string; until: string }[] {
+  if (key.startsWith("artikel:")) {
+    return key.slice(8).split("+").map((name) => ({ key: `artikel:${name}`, until: addDays(today, 4) }));
+  }
+  return [{ key, until: key.startsWith("routine:") ? addDays(today, 28) : today }];
 }
 
 // --- Haushalt ----------------------------------------------------------------

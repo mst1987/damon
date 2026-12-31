@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PlanItem } from "@/lib/plan";
 import {
   applyMarks,
-  dismissedUntil,
+  dismissals,
   freeSlot,
   goodMoment,
   householdReminders,
@@ -22,7 +22,7 @@ const item = (id: string, over: Partial<PlanItem> = {}): PlanItem => ({
   routine: false,
   ...over,
 });
-const base = { open: [], someday: [], shopping: 0, repeated: [], dismissed: new Set<string>(), now };
+const base = { open: [], someday: [], shopping: 0, usual: [], repeated: [], dismissed: new Set<string>(), now };
 
 describe("freeSlot", () => {
   it("nimmt die nächste freie halbe Stunde und lässt Belegtes aus", () => {
@@ -71,8 +71,23 @@ describe("suggest", () => {
   it("wiederholt nicht, was abgelehnt wurde", () => {
     const dismissed = new Set(["planen:damon:a"]);
     expect(suggest({ ...base, open: [item("a")], dismissed })).toEqual([]);
-    expect(dismissedUntil("planen:damon:a", DO)).toBe(DO);
-    expect(dismissedUntil("routine:laufen", DO)).toBe("2027-02-04");
+    expect(dismissals("planen:damon:a", DO)).toEqual([{ key: "planen:damon:a", until: DO }]);
+    expect(dismissals("routine:laufen", DO)[0].until).toBe("2027-02-04");
+  });
+
+  it("fragt nach dem, was sonst längst wieder auf der Liste stünde, und merkt sich ein Nein je Artikel", () => {
+    const habit = (name: string, since: number, times = 3) => ({ name, amount: null, times, every: 5, since });
+    const usual = [habit("Milch", 7), habit("Eier", 5), habit("Kaffee", 2), habit("Sekt", 90, 2)];
+    const [first] = suggest({ ...base, usual });
+    expect(first).toMatchObject({ key: "artikel:milch+eier", action: { kind: "artikel", names: ["Milch", "Eier"] } });
+    expect(first.text).toContain("Milch und Eier werden");
+
+    const said = dismissals(first.key, DO);
+    expect(said).toEqual([
+      { key: "artikel:milch", until: "2027-01-11" },
+      { key: "artikel:eier", until: "2027-01-11" },
+    ]);
+    expect(suggest({ ...base, usual, dismissed: new Set(said.map(({ key }) => key)) })).toEqual([]);
   });
 });
 

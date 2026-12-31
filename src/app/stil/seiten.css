@@ -1,0 +1,221 @@
+/* Heute, Feierabend, Routinen, Mehr. */
+.spalten { display: grid; gap: 30px; align-items: start; }
+.heute > .spalten { padding: 24px var(--rand) 0; }
+.tagwerk, .daneben { display: grid; gap: 26px; align-content: start; }
+.titelzeile { margin-bottom: 8px; }
+.titelzeile p { color: var(--leise); font-size: 15px; margin-top: 1px; }
+.daneben > section > h2, .seite .spalten h2 { margin-bottom: 8px; }
+
+/* Kalenderblatt: der Kopf sagt mit der Farbe, wie alt etwas ist, der Stapel mit seiner Dicke. */
+.kalender { --kopf: #3f9f7a; --blatt: #fff; flex: none; position: relative; display: block; width: 44px; height: 48px; margin: 5px 10px 9px 2px; border-radius: 9px; color: #2a0f33; background: var(--blatt); --dick: 2px; --lage: 0 0 0 var(--dick) var(--kontur); box-shadow: var(--lage); }
+.kalender .vorn { position: absolute; inset: 0; display: grid; grid-template-rows: 18px 1fr; place-items: center; overflow: clip; border-radius: inherit; background: var(--blatt); font-size: 23px; line-height: 1; font-weight: 740; letter-spacing: -.03em; }
+.kalender b { width: 100%; height: 100%; display: grid; place-items: center; background: var(--kopf); color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: 0; padding-top: 2px; box-shadow: 0 var(--dick) 0 var(--kontur); }
+/* Die beiden Ringe, an denen es hängt. */
+.kalender::before, .kalender::after { content: ""; position: absolute; z-index: 1; top: -6px; width: 4px; height: 8px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1.6px var(--kontur); }
+.kalender::before { left: 9px; } .kalender::after { right: 9px; }
+.kalender.gestern { --kopf: #e3891b; --blatt: light-dark(#fffaf0, #fff6e6); box-shadow: var(--lage), 4px 4px 0 var(--blatt), 4px 4px 0 var(--dick) var(--kontur); }
+.kalender.tage { --kopf: #e5452a; --blatt: #fff1dd; box-shadow: var(--lage), 4px 4px 0 var(--blatt), 4px 4px 0 var(--dick) var(--kontur), 8px 8px 0 var(--blatt), 8px 8px 0 var(--dick) var(--kontur); }
+.kalender.woche { --kopf: #a5172a; --blatt: #fbdfba; box-shadow: var(--lage), 4px 4px 0 var(--blatt), 4px 4px 0 var(--dick) var(--kontur), 8px 8px 0 var(--blatt), 8px 8px 0 var(--dick) var(--kontur), 12px 12px 0 var(--blatt), 12px 12px 0 var(--dick) var(--kontur); }
+.kalender.woche .vorn { border-bottom-right-radius: 16px 13px; }
+.kalender.kommt { --kopf: light-dark(#a08bb0, #8a739a); }
+.kalender.klein { width: 34px; height: 37px; margin: 4px 6px 6px 1px; border-radius: 7px; --dick: 1.6px; }
+.kalender.klein .vorn { grid-template-rows: 14px 1fr; font-size: 17px; } .kalender.klein b { font-size: 10.5px; }
+.kalender.klein::before { left: 7px; } .kalender.klein::after { right: 7px; } .kalender.klein::before, .kalender.klein::after { top: -5px; height: 6.5px; width: 3px; }
+.kalender.klein:is(.gestern, .tage, .woche) { box-shadow: var(--lage), 3px 3px 0 var(--blatt), 3px 3px 0 var(--dick) var(--kontur); }
+/* Am Regal zählt nur Tag und Farbe. */
+.kalender.mini { position: absolute; z-index: 1; left: 1px; top: 4px; width: 25px; height: 26px; margin: 0; border-radius: 6px; --dick: 1.5px; }
+.kalender.mini .vorn { grid-template-rows: 9.5px 1fr; font-size: 13.5px; } .kalender.mini b { font-size: 0; }
+.kalender.mini::before { left: 5px; } .kalender.mini::after { right: 5px; } .kalender.mini::before, .kalender.mini::after { top: -3px; width: 2.4px; height: 5.5px; }
+.kalender.mini:is(.gestern, .tage) { box-shadow: var(--lage); }
+.kalender.mini.woche { box-shadow: var(--lage), 2.5px 2.5px 0 var(--blatt), 2.5px 2.5px 0 var(--dick) var(--kontur); }
+.kalender.gross { width: 58px; height: 64px; margin: 6px 25px 14px 2px; border-radius: 12px; --dick: 2.4px; }
+.kalender.gross .vorn { grid-template-rows: 22px 1fr; font-size: 31px; } .kalender.gross b { font-size: 15px; }
+.kalender.gross::before { left: 14px; } .kalender.gross::after { right: 14px; }
+.zeile:has(.abhaken:disabled) .kalender .vorn { animation: abreissen .5s cubic-bezier(.4, 0, .8, .6) forwards; box-shadow: 0 0 0 var(--dick) var(--kontur); overflow: visible; }
+
+/* Zeilen: vorn Blatt oder Zeichen, hinten der Haken. */
+.zeile { position: relative; display: flex; align-items: center; min-height: 66px; }
+.eintrag { flex: 1; display: flex; align-items: center; gap: 13px; min-height: 58px; padding: 4px 0; border: 0; background: none; text-align: left; font-size: 17px; }
+button.eintrag { cursor: pointer; }
+button.eintrag:active { opacity: .6; }
+.titel { flex: 1; font-weight: 580; line-height: 1.26; overflow-wrap: anywhere; transition: color .2s; }
+.titel small { margin-top: 1px; font-size: 14px; }
+.eintrag time { font-size: 16px; font-weight: 640; }
+.spaet time, .spaet small { color: var(--rot); font-weight: 600; }
+.abhaken { flex: none; width: 52px; height: 56px; margin-right: -9px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
+.kreis { overflow: visible; }
+.kreis circle { fill: var(--flaeche); stroke: var(--kontur); stroke-width: 2.2; transition: fill .16s, scale .5s var(--feder); transform-box: fill-box; transform-origin: center; }
+.kreis path { fill: none; stroke: light-dark(#c9b8cf, #6d5577); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: stroke .16s; }
+@media (hover: hover) { .abhaken:hover path { stroke: #3f9f7a; } }
+.abhaken:active circle { scale: .9; }
+/* Der Haken sitzt sofort, nicht erst nach der Antwort des Servers. */
+.abhaken:disabled circle, .geschafft .kreis circle { fill: #3fae80; }
+.abhaken:disabled circle { scale: 1.12; }
+.abhaken:disabled path, .geschafft .kreis path { stroke: #fff; }
+.zeile:has(.abhaken:disabled) { animation: gehen .32s ease-in .42s forwards; }
+.zeile:has(.abhaken:disabled) .titel { color: var(--leise); }
+
+/* Ankommen: eins nach dem anderen, die Blätter schwingen an ihren Ringen nach. */
+:is(.zeile, .routinen > li, .gruppe, .spaeter, .angebote li) { animation: herein .46s var(--feder) backwards; animation-delay: calc(var(--n, 0) * 55ms); }
+.zeile .kalender, .dran .kalender { transform-origin: 50% -5px; animation: schwingen 1s ease-out backwards; animation-delay: calc(var(--n, 0) * 55ms + .1s); }
+/* Was über eine Woche liegt, wird ungeduldig. */
+.zeile .kalender.woche { animation: schwingen 1s ease-out backwards, zappeln 7s ease-in-out 3s infinite; }
+/* Funken um den Haken. */
+.abhaken { position: relative; }
+.abhaken::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; opacity: 0; pointer-events: none; box-shadow: 0 -25px #ffd24d, 18px -18px #f25538, 25px 0 #5b9bf0, 18px 18px #3fae80, 0 25px #ffd24d, -18px 18px #a08ce6, -25px 0 #f25538, -18px -18px #5b9bf0; }
+.abhaken:disabled::after { animation: funken .5s cubic-bezier(.1, .7, .3, 1); }
+
+/* Der Haushalt hat ein Dach. Darunter liegt alles, was dort offen ist. */
+.haus { position: relative; margin: 26px -6px 0; }
+.haus svg { display: block; }
+.dach { animation: aufsetzen .62s cubic-bezier(.3, 0, .3, 1) backwards; }
+.schornstein { animation: hochkommen .5s var(--feder) .5s backwards; }
+.dach { position: relative; width: 100%; height: 44px; overflow: visible; }
+.dach path { vector-effect: non-scaling-stroke; }
+.ziegel { fill: #f25538; } .seite { fill: #c93a20; } .stein { fill: #cf7a52; }
+.fugen { fill: none; stroke: #a5290f; stroke-width: 1.6; }
+.kante, .stein, .rand { stroke: var(--kontur); stroke-width: 2.4; stroke-linejoin: round; }
+.kante { fill: none; } .rand { fill: #ffcfab; }
+.schornstein { position: absolute; right: 19%; top: -26px; overflow: visible; }
+.rauch { fill: light-dark(#fff, #59426a); stroke: var(--kontur); stroke-width: 1.8; }
+.rauch circle { transform-box: fill-box; transform-origin: center; animation: rauchen 3.6s ease-in-out infinite; }
+.rauch circle:nth-child(2) { animation-delay: -1.2s; } .rauch circle:nth-child(3) { animation-delay: -2.4s; }
+.wand { margin: -1px 9px 0; padding: 14px 15px 6px; border: 2.2px solid var(--kontur); border-top: 0; border-radius: 0 0 22px 22px; background: var(--flaeche); }
+.wand header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.wand header p { font-size: 14.5px; color: var(--leise); }
+.wand li + li { border-top: 1px solid var(--linie); }
+
+.dazu-zeile { width: 100%; display: flex; align-items: center; gap: 13px; min-height: 58px; padding: 0; border: 0; background: none; color: var(--leise); font-size: 16.5px; font-weight: 540; text-align: left; cursor: pointer; }
+.dazu-zeile span { width: 42px; height: 42px; display: grid; place-items: center; border: 2px dashed var(--strang); border-radius: 32%; }
+.dazu-zeile:active { opacity: .6; }
+
+/* Der eigene Plan: ein Strang, an dem die Zeichen hängen. */
+.strang > li::before { content: ""; position: absolute; left: 20px; top: 0; bottom: 0; width: 2px; background: var(--strang); }
+.strang > li:first-child::before { top: 50%; }
+.strang > li:last-child::before { bottom: 50%; }
+.strang .zeichen { position: relative; box-shadow: 0 0 0 4px var(--grund); }
+.jetzt { position: relative; display: flex; align-items: center; height: 36px; gap: 13px; color: var(--rot); }
+.jetzt .logo { position: relative; margin-left: 7px; background: var(--grund); }
+.jetzt span { font-size: 14px; font-weight: 680; }
+.jetzt i { flex: 1; height: 1.5px; background: linear-gradient(90deg, var(--glut), transparent); }
+
+.geschafft { color: var(--leise); }
+.geschafft summary { display: flex; align-items: center; gap: 12px; min-height: 48px; list-style: none; cursor: pointer; font-size: 15.5px; font-weight: 530; }
+.geschafft summary::-webkit-details-marker { display: none; }
+.geschafft::details-content { height: 0; overflow: clip; transition: height .32s cubic-bezier(.3, 0, .1, 1), content-visibility .32s allow-discrete; }
+.geschafft[open]::details-content { height: auto; }
+.geschafft summary > .icon { margin-left: auto; transition: rotate .3s var(--feder); }
+.geschafft[open] summary > .icon { rotate: 90deg; }
+.geschafft li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; padding-left: 46px; font-size: 15.5px; }
+.geschafft li span { text-decoration: line-through 1px; overflow-wrap: anywhere; }
+
+.kompakt li { border-top: 1px solid var(--linie); }
+.kompakt li:first-child { border: 0; }
+.kompakt .eintrag { width: 100%; min-height: 48px; font-size: 15.5px; }
+.kompakt .titel { font-weight: 500; }
+.kompakt time { color: var(--leise); font-size: 14.5px; }
+.kompakt .eintrag .icon { color: var(--leise); }
+.spaeter { display: flex; align-items: flex-start; gap: 8px; }
+.spaeter .kalender { margin-top: 9px; }
+.spaeter ul { flex: 1; }
+.spaeter + .spaeter { margin-top: 6px; }
+
+/* Angebote: am Handy zum Wischen, damit sie den Tag nicht nach unten schieben. */
+.angebote ul { display: flex; gap: 10px; margin: 0 calc(var(--rand) * -1); padding: 2px var(--rand) 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: var(--rand); scrollbar-width: none; }
+.angebote li { flex: none; width: min(300px, 82%); scroll-snap-align: start; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; padding: 16px; border-radius: 20px; background: var(--flaeche); box-shadow: var(--schatten); }
+.angebote li:only-child { width: 100%; }
+.angebote p { font-size: 16px; font-weight: 520; line-height: 1.38; overflow-wrap: anywhere; }
+.angebote small { display: flex; gap: 6px; margin-top: 7px; }
+.angebote small .icon { margin-top: 1px; }
+.angebote .idee { background: light-dark(#fff3ea, #35202e); }
+/* Angenommen fliegt es nach oben, abgelehnt schrumpft es weg. */
+.angebote li:has(.leise:disabled) { animation: schrumpfen-weg .42s ease-in forwards; }
+.angebote li:has(.ja:disabled) { animation: hochfliegen .46s cubic-bezier(.5, 0, .8, .4) forwards; }
+.melden { display: grid; grid-template-columns: auto 1fr; gap: 12px 13px; padding: 16px; border-radius: 20px; background: light-dark(#ece4fb, #2f2145); }
+.melden p { font-size: 15.5px; }
+.melden .reihe { grid-column: 2; }
+.gericht { display: flex; align-items: center; gap: 13px; font-weight: 540; }
+
+/* Feierabend: eine Karte nach der anderen vom Stapel. */
+.stapel { position: relative; width: 100%; max-width: 520px; margin: 0 auto; }
+.stapel article { position: relative; z-index: 1; display: grid; justify-items: center; gap: 6px; padding: 26px 18px 18px; border-radius: 26px; background: var(--flaeche); box-shadow: 0 18px 40px -24px rgb(42 21 48 / .5), 0 0 0 1px var(--linie); text-align: center; animation: abheben .4s var(--feder); }
+.stapel article:has(.hoch-damit:disabled) { animation: karte-hoch .5s cubic-bezier(.5, 0, .8, .4) forwards; }
+.stapel article:has(.zur-seite:disabled) { animation: karte-seite .5s cubic-bezier(.5, 0, .8, .4) forwards; }
+.stapel article:has(.weg-damit:disabled) { animation: karte-weg .5s ease-in forwards; }
+.stapel::before, .stapel::after { content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 120px; border-radius: 26px; background: var(--flaeche); box-shadow: 0 0 0 1px var(--linie); translate: 0 calc(min(var(--lagen), 1) * -9px); }
+.stapel::after { left: 28px; right: 28px; z-index: -1; translate: 0 calc(var(--lagen) * -9px); opacity: .7; }
+.stapel h2 { font-size: 22px; margin-top: 8px; overflow-wrap: anywhere; }
+.stapel article p { color: var(--leise); font-size: 15px; }
+.wege-raus { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
+.wege-raus .knopf { padding: 0 8px; font-size: 15.5px; }
+.wege-raus > :first-child, .wege-raus > :last-child:nth-child(even):not(:nth-child(4)) { grid-column: 1 / -1; }
+.stapel footer { display: flex; justify-content: space-between; gap: 12px; padding: 16px 6px 0; color: var(--leise); font-size: 15px; }
+
+/* Routinen */
+.anfang { display: grid; gap: 18px; justify-items: center; max-width: 40ch; margin: 4dvh auto 0; text-align: center; color: var(--leise); }
+.anfang .damon { width: 200px; }
+.routinen { display: grid; gap: 12px; }
+.routinen > li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px 14px; padding: 16px; border-radius: 22px; background: var(--flaeche); box-shadow: var(--schatten); }
+.routinen p { color: var(--leise); font-size: 14.5px; }
+.routinen .woche { grid-column: 1 / -1; }
+.routinen footer { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; font-size: 14px; color: var(--leise); }
+.quote { display: flex; align-items: center; gap: 9px; }
+.quote i { width: 64px; height: 6px; border-radius: 6px; background: linear-gradient(90deg, var(--glut) calc(var(--anteil) * 100%), var(--mulde) 0); }
+.woche { display: flex; justify-content: space-between; gap: 4px; }
+.woche i { flex: 1; max-width: 38px; height: 34px; display: grid; place-items: center; border-radius: 11px; font-style: normal; font-size: 13px; font-weight: 600; background: var(--mulde); color: var(--leise); }
+.woche .geschafft { margin: 0; background: var(--glut); color: #2a1530; }
+.woche .frei { background: none; opacity: .55; }
+.woche .heute { box-shadow: 0 0 0 1.8px var(--tinte); }
+.kompakt .woche { flex: none; gap: 3px; }
+.kompakt .woche i { width: 21px; height: 21px; border-radius: 7px; font-size: 11px; }
+
+/* Mehr */
+.mehr { gap: 28px; }
+.gruppe h2 { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; }
+.gruppe > div { display: grid; gap: 16px; justify-items: start; padding: 17px 16px; border-radius: 22px; background: var(--flaeche); box-shadow: var(--schatten); }
+.gruppe p { font-size: 15px; }
+.schalter { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 18px; font-size: 16px; font-weight: 560; color: var(--tinte); cursor: pointer; }
+.stufen { width: 100%; }
+.stufen legend { width: 100%; padding: 0; margin-bottom: 9px; font-size: 16px; font-weight: 560; color: var(--tinte); }
+.stufen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.stufen input { position: absolute; opacity: 0; }
+.stufen span { display: grid; place-items: center; min-height: 42px; border-radius: 12px; background: var(--mulde); font-size: 14.5px; font-weight: 560; cursor: pointer; transition: background-color .2s, color .2s; }
+.stufen input:checked + span { background: var(--akzent); color: var(--auf-akzent); }
+.stufen input:focus-visible + span { outline: 2.5px solid var(--rot); outline-offset: 2px; }
+.verbindung { width: 100%; display: grid; gap: 6px; }
+.verbindung + .verbindung { padding-top: 16px; border-top: 1px solid var(--linie); }
+.verbindung h3 { display: flex; align-items: center; gap: 9px; font-size: 16px; color: var(--tinte); }
+.verbindung h3 small { margin-left: auto; font-size: 13.5px; }
+.verbindung h3 i { width: 9px; height: 9px; border-radius: 50%; background: var(--strang); }
+.verbindung h3 i.an { background: #45a566; } .verbindung h3 i.stoerung { background: var(--glut); }
+.verbindung p { color: var(--leise); }
+.kopierfeld { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin: 5px 0; padding: 0 14px; border: 0; border-radius: 13px; background: var(--mulde); cursor: pointer; text-align: left; }
+.kopierfeld code { font: 540 14px var(--mono); overflow-wrap: anywhere; }
+.zugang { display: flex; justify-content: space-between; gap: 12px; }
+.abmelden { display: flex; align-items: center; gap: 9px; color: var(--leise); }
+
+@media (min-width: 900px) {
+  .heute > .spalten { padding-top: 32px; }
+  .spalten { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 34px clamp(34px, 5vw, 72px); }
+  .angebote ul { display: grid; margin: 0; padding: 0; overflow: visible; }
+  .angebote li { width: 100%; }
+  .routinen { grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  .mehr { max-width: 760px; }
+}
+@media (min-width: 1500px) { .heute > .spalten { max-width: 1240px; } }
+
+@keyframes herein { from { opacity: 0; translate: 0 18px; } }
+@keyframes schwingen { 0% { transform: rotate(-13deg); } 28% { transform: rotate(9deg); } 52% { transform: rotate(-5deg); } 74% { transform: rotate(2.5deg); } }
+@keyframes zappeln { 0%, 8%, 100% { transform: none; } 1.5% { transform: rotate(-7deg); } 3% { transform: rotate(6deg); } 4.5% { transform: rotate(-5deg); } 6% { transform: rotate(3deg); } }
+@keyframes funken { from { opacity: 1; scale: .35; } to { opacity: 0; scale: 1.35; } }
+@keyframes aufsetzen { 0% { translate: 0 -46px; opacity: 0; rotate: -2deg; } 55% { translate: 0 0; opacity: 1; rotate: 0deg; } 72% { translate: 0 -7px; } 88% { translate: 0 0; } }
+@keyframes hochkommen { from { translate: 0 30px; opacity: 0; } }
+@keyframes schrumpfen-weg { to { opacity: 0; scale: .82; } }
+@keyframes hochfliegen { 20% { translate: 0 5px; } to { opacity: 0; translate: 0 -90px; scale: .9; } }
+@keyframes karte-hoch { 18% { translate: 0 8px; } to { translate: 0 -150px; rotate: 5deg; opacity: 0; } }
+@keyframes karte-seite { 18% { translate: -10px 0; } to { translate: 110% 0; rotate: 11deg; opacity: 0; } }
+@keyframes karte-weg { 25% { rotate: 4deg; } to { translate: -30px 190px; rotate: -17deg; scale: .8; opacity: 0; } }
+@keyframes gehen { to { opacity: 0; } }
+@keyframes abreissen { 25% { transform: rotate(-9deg) translate(-2px, -3px); } 100% { transform: rotate(-32deg) translate(-26px, 74px); opacity: 0; } }
+@keyframes rauchen { 50% { translate: 2px -4px; scale: 1.12; } }
+@keyframes abheben { from { opacity: 0; translate: 0 -12px; scale: .97; } }

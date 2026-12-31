@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { dailyDue, dueReminders, eveningText, morningText } from "@/lib/erinnerung";
-import { parseRoutine, parseTask } from "@/lib/eingabe";
+import { checkRoutine, checkTask } from "@/lib/eingabe";
 import { dayLine, isLate, moodFor, pickNext, sortPlan, type PlanItem } from "@/lib/plan";
-import { addDays, isDay, mondayOf, nextMonday, postponeTime, relativeDay, weekday } from "@/lib/zeit";
+import { addDays, dayChoices, isDay, mondayOf, nextMonday, postponeTime, relativeDay, weekday } from "@/lib/zeit";
 
 const NOW = { day: "2027-01-07", time: "10:00" };
 
@@ -123,26 +123,33 @@ describe("Erinnerungen", () => {
 });
 
 describe("Eingaben", () => {
-  const form = (entries: [string, string][]) => {
-    const data = new FormData();
-    for (const [name, value] of entries) data.append(name, value);
-    return data;
-  };
+  const task = (title: string, day = "", time = "") => checkTask({ title, day, time });
 
   it("prüft Aufgaben", () => {
-    expect(parseTask(form([["titel", " Müll "], ["tag", "2027-01-08"], ["uhrzeit", "07:00"]]))).toEqual({
+    expect(task(" Müll ", "2027-01-08", "07:00")).toEqual({
       ok: true,
       value: { title: "Müll", day: "2027-01-08", time: "07:00" },
     });
-    expect(parseTask(form([["titel", " "]])).ok).toBe(false);
-    expect(parseTask(form([["titel", "a"], ["uhrzeit", "07:00"]])).ok).toBe(false);
-    expect(parseTask(form([["titel", "a"], ["tag", "2027-02-30"]])).ok).toBe(false);
+    expect(task(" ").ok).toBe(false);
+    expect(task("a", "", "07:00").ok).toBe(false);
+    expect(task("a", "2027-02-30").ok).toBe(false);
   });
 
   it("ordnet Wochentage und verlangt mindestens einen", () => {
-    expect(parseRoutine(form([["titel", "Sport"], ["wochentag", "5"], ["wochentag", "1"], ["wochentag", "9"]]))).toMatchObject({
-      value: { days: "15" },
-    });
-    expect(parseRoutine(form([["titel", "Sport"]])).ok).toBe(false);
+    expect(checkRoutine({ title: "Sport", days: "519", time: "" })).toMatchObject({ value: { days: "15" } });
+    expect(checkRoutine({ title: "Sport", days: "", time: "" }).ok).toBe(false);
   });
+
+  it("verträgt, was gar kein Text ist", () => {
+    expect(checkTask({ title: 3, day: null, time: {} }).ok).toBe(false);
+    expect(checkRoutine({ title: "a", days: ["1"], time: null }).ok).toBe(false);
+  });
+});
+
+it("bietet die Tage an, die man meistens meint, und keinen doppelt", () => {
+  const labels = (day: string) => dayChoices(day).map(({ label }) => label);
+  // Donnerstag, Freitag, Sonntag
+  expect(labels("2027-01-07")).toEqual(["Heute", "Morgen", "Samstag", "Nächste Woche"]);
+  expect(labels("2027-01-08")).toEqual(["Heute", "Morgen", "Nächste Woche"]);
+  expect(labels("2027-01-10")).toEqual(["Heute", "Morgen"]);
 });

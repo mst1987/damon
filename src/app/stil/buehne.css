@@ -1,0 +1,141 @@
+/* Die Bühne: vier Tageszeiten am Rhein, vorn die Kaimauer als Tageslinie. */
+.buehne {
+  --o: #6f8df5; --m: #b4cbff; --u: #fff0e6; --fern: #a9b4ec; --nah: #7f7fd0; --w1: #b9d0ff; --w2: #8398ea; --glanz: #fff;
+  --wolke: #fff; --wolke2: #c3d1fb; --schleier: .5;
+  --kai: #4a2851; --kai2: #341a3a; --schrift: #240f2b; --blass: #38255a; --sonne: #fff8d8; --fensterlicht: 0; --sternlicht: 0;
+  --kaihoehe: calc(36px + var(--reihen) * 38px + min(var(--reihen), 1) * 6px);
+  position: relative; isolation: isolate; overflow: clip; display: grid; grid-template-rows: 1fr auto auto; min-height: 452px;
+  background: linear-gradient(var(--o), var(--m) 46%, var(--u) 74%); color: var(--schrift);
+}
+.buehne.frueh { --o: #f493ab; --m: #ffc3ac; --u: #fff3d4; --fern: #eba0a8; --nah: #c56f8b; --w1: #ffc6b0; --w2: #e08a9c; --glanz: #fff6e2; --wolke: #fff1e2; --wolke2: #f7a9ad; --blass: #5c2740; --sonne: #fff6c4; }
+.buehne.abend { --o: #3a1a59; --m: #a5326c; --u: #ff9a5c; --fern: #a8456b; --nah: #5b2352; --w1: #c4506a; --w2: #5c2450; --glanz: #ffcf94; --wolke: #ff9a72; --wolke2: #b23c68; --schleier: .28; --kai: #33173a; --kai2: #220e28; --schrift: #fff; --blass: #ffe3d6; --sonne: #ffdf9e; --fensterlicht: 1; }
+.buehne.nacht { --o: #120824; --m: #2b1650; --u: #6a3f86; --fern: #46296a; --nah: #21103a; --w1: #452b6b; --w2: #180b2c; --glanz: #ffcf8f; --wolke: #533379; --wolke2: #371f59; --schleier: .1; --kai: #1f0e26; --kai2: #12071a; --schrift: #fff; --blass: #dccbf0; --sonne: #fff3c9; --fensterlicht: 1; --sternlicht: 1; }
+.ohne-linie { --kaihoehe: 28px; }
+
+/* Etwas niedriger als die Bühne, damit der Dom nicht in die Überschrift ragt; der Himmel darüber darf überstehen. */
+.szene { position: absolute; z-index: -1; left: 0; bottom: calc(var(--kaihoehe) - 2px); width: 100%; height: calc((100% - var(--kaihoehe)) * .84); overflow: visible; }
+.szene .fern, .szene .baeume { fill: var(--fern); }
+.szene .nah { fill: var(--nah); }
+.szene .bruecke { fill: none; stroke: var(--nah); stroke-width: 2; }
+.szene .fenster { fill: #ffcf8f; opacity: calc(var(--fensterlicht) * .85); }
+.szene .fenster.dom { fill: none; stroke: color-mix(in oklab, #ffd9a0 calc(var(--fensterlicht) * 100%), var(--fern)); stroke-width: 1.7; opacity: .75; }
+.szene .w1 { stop-color: var(--w1); } .szene .w2 { stop-color: var(--w2); }
+.szene .ufer { stroke: var(--glanz); stroke-width: 1.6; opacity: .5; }
+.szene .glitzer { fill: var(--glanz); opacity: .6; animation: treiben 3.2s steps(8) infinite alternate; }
+.szene .sterne { fill: #fff; opacity: var(--sternlicht); }
+.szene .funkelt { animation: blinzeln 4.5s ease-in-out infinite; }
+.szene .lichtsterne { fill: #fff6d8; opacity: var(--sternlicht); }
+.szene .lichtsterne path { animation: blinzeln 3.6s ease-in-out infinite; }
+.szene .schleier { fill: #fff; opacity: var(--schleier); }
+.szene .wolken .hell { fill: var(--wolke); }
+.szene .wolken .schatten { fill: var(--wolke2); }
+.szene .wolken g { animation: ziehen 80s steps(120) infinite alternate; }
+.szene .wolken g:nth-child(2n) { animation-direction: alternate-reverse; }
+.szene .schiff { animation: fahren 110s steps(1200) infinite; }
+/* Der Zug fährt über die Brücke in den Hauptbahnhof gleich neben dem Dom, hält und kommt zurück. */
+.szene .zug { animation: zug 52s linear 4s infinite backwards; }
+.szene .zugfenster { fill: color-mix(in oklab, #ffcf8f calc(var(--fensterlicht) * 100%), #6f7fc4); }
+.szene .moewen { fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; opacity: calc(1 - var(--fensterlicht)); animation: segeln 38s linear 2s infinite backwards; }
+.szene .moewen path { transform-box: fill-box; transform-origin: 50% 100%; animation: fluegel .42s ease-in-out infinite alternate; }
+.szene .schnuppe { fill: #fff; opacity: 0; }
+.nacht .szene .schnuppe { animation: schnuppe 13s linear 3s infinite; }
+.szene .bullaugen { fill: color-mix(in oklab, #ffcf8f calc(var(--fensterlicht) * 100%), #a9b3dc); }
+.himmel { position: absolute; inset: 0; z-index: -2; }
+.gestirn { position: absolute; left: 21%; bottom: calc(var(--kaihoehe) + 118px); width: 58px; height: 58px; margin-left: -29px; border-radius: 50%; background: var(--sonne); box-shadow: 0 0 0 13px rgb(from var(--sonne) r g b / .42), 0 0 0 30px rgb(from var(--sonne) r g b / .2), 0 0 0 52px rgb(from var(--sonne) r g b / .1); }
+.platz-rechts .gestirn { left: 80%; }
+.frueh .gestirn, .abend .gestirn { bottom: calc(var(--kaihoehe) + 66px); }
+.nacht .gestirn { bottom: calc(var(--kaihoehe) + 172px); width: 40px; height: 40px; background: none; box-shadow: inset -11px -4px 0 0 var(--sonne); rotate: 16deg; filter: drop-shadow(0 0 14px rgb(253 240 255 / .5)); }
+.feuerwerk { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.feuerwerk svg { position: absolute; translate: -50% -50%; overflow: visible; }
+.feuerwerk path { fill: none; stroke-width: 2; stroke-linecap: round; stroke-dasharray: .28 1; animation: knall 4s cubic-bezier(.1, .6, .3, 1) var(--ab) infinite backwards; }
+
+.inhalt { padding: calc(var(--oben) + 12px) var(--rand) 14px; display: grid; gap: 7px; align-content: start; justify-items: start; max-width: 760px; }
+.inhalt h1 { overflow-wrap: anywhere; }
+.inhalt > p:not(.lage) { color: var(--blass); }
+.inhalt .reihe { margin-top: 10px; }
+.kopfzeile { width: 100%; display: flex; align-items: center; gap: 9px; margin-bottom: 12px; font-size: 20px; }
+.kopfzeile .wordmark { margin-right: auto; }
+.lage { font-size: 15.5px; font-weight: 600; color: var(--blass); }
+.dran { display: flex; align-items: flex-start; animation: wechseln .45s var(--feder) backwards; }
+.dran > div { flex: 1; }
+.dran .kalender { --kontur: #2a0f33; }
+.dran h1 { margin-top: 3px; }
+.buehne .glas { background: rgb(255 255 255 / .42); color: var(--schrift); backdrop-filter: blur(8px); --fleck: currentColor; }
+.abend .glas, .nacht .glas { background: rgb(255 255 255 / .15); }
+.abend .knopf.haupt, .nacht .knopf.haupt { background: var(--pfirsich); color: #2a1530; }
+.abend .fehler, .nacht .fehler { color: var(--pfirsich); }
+.nur-zeichen { width: 46px; padding: 0; }
+
+.steg { position: relative; height: 136px; }
+.inhalt { position: relative; z-index: 1; }
+.figur { position: absolute; left: var(--steht); bottom: -10px; width: 142px; margin-left: -73px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: 40px; transition: left 1.2s ease-in-out; animation: ankommen 1.15s cubic-bezier(.25, .1, .3, 1) backwards; }
+.figur .bein { animation: schritt .28s ease-in-out 4 alternate; }
+/* Sprechblase in Tusche; die Spitze sind zwei Dreiecke, das helle deckt die Naht. */
+.sagt { position: absolute; bottom: 88px; width: max-content; }
+.platz-rechts .sagt { left: calc(var(--steht) + 62px); max-width: min(240px, 100% - var(--steht) - 72px); }
+.platz-links .sagt { right: calc(100% - var(--steht) + 62px); max-width: min(240px, var(--steht) - 72px); }
+/* Beim Rufen steht das Ausrufezeichen dazwischen. */
+.platz-rechts .figur:has(.erinnert) + .sagt { margin-left: 16px; }
+.sagt span { position: relative; display: block; padding: 9px 15px; border: 2.4px solid #2a0f33; border-radius: 20px; background: #fff; color: #2a0f33; font-size: 15.5px; font-weight: 640; line-height: 1.28; animation: ploppen .34s var(--feder); }
+.sagt span::before, .sagt span::after { content: ""; position: absolute; bottom: 7px; width: 17px; height: 15px; background: #2a0f33; clip-path: polygon(100% 0, 100% 100%, 0 78%); }
+.sagt span::after { bottom: 9.5px; width: 13px; height: 10px; background: #fff; }
+.platz-rechts .sagt span { transform-origin: -10px 80%; }
+.platz-rechts .sagt span::before { left: -16px; } .platz-rechts .sagt span::after { left: -10px; }
+.platz-links .sagt span { transform-origin: calc(100% + 10px) 80%; }
+.platz-links .sagt span::before { right: -16px; scale: -1 1; } .platz-links .sagt span::after { right: -10px; scale: -1 1; }
+
+.kai { position: relative; height: var(--kaihoehe); background: linear-gradient(var(--kai), var(--kai2)); color: #fff; box-shadow: inset 0 3px 0 rgb(255 255 255 / .13); }
+.stunde { position: absolute; top: 11px; translate: -50% 0; font-size: 12.5px; font-weight: 560; color: #c9b2cf; }
+.stunde::before { content: ""; position: absolute; left: 50%; top: -8px; width: 1.5px; height: 5px; background: rgb(255 255 255 / .35); }
+.zeiger { position: absolute; left: var(--jetzt); top: 0; width: 3px; height: 100%; margin-left: -1.5px; background: linear-gradient(var(--glut), rgb(240 87 58 / .25)); transition: left 1.2s ease-in-out; }
+.nadel { position: absolute; top: calc(35px + var(--reihe) * 38px); translate: clamp(-26px, -50%, 0px) 0; width: 31px; height: 31px; display: grid; place-items: center; border-radius: 10px; background: #fff; color: #3a1d3f; box-shadow: 0 3px 8px -3px rgb(0 0 0 / .5); animation: ploppen .5s var(--feder) .5s backwards; }
+.nadel.weg { background: rgb(255 255 255 / .13); color: #d5c0da; box-shadow: none; }
+
+/* Anmelden und Freigabe */
+.anmelden .buehne { min-height: 100dvh; }
+.anmelden .inhalt { max-width: none; justify-items: center; align-content: center; gap: 26px; padding-bottom: 26px; }
+.anmelden .steg { height: clamp(150px, 27dvh, 236px); }
+.anmelden .figur { left: 50%; width: clamp(170px, 29dvh, 250px); translate: -52%; margin: 0; }
+.anmelden .sagt { left: calc(50% + 96px); right: auto; }
+.anmelden .szene { height: 68%; }
+.anmelden h1 { font-size: 50px; }
+.anmelden form { width: min(320px, 84vw); display: grid; gap: 14px; }
+.anmelden label { color: var(--schrift); }
+.anmelden input[type=password] { background: rgb(255 255 255 / .94); color: #2a1530; min-height: 52px; }
+.anmelden .knopf { min-height: 50px; }
+.getippt span:last-child { animation: aufruecken 1.4s steps(1) both; }
+.getippt i { animation: loeschen 1.4s steps(1) both, blink 1.2s steps(1) 1.6s infinite; }
+.getippt s { animation: verschwinden 1.1s steps(1) both; }
+.freigabe { min-height: 100dvh; width: min(420px, 100%); margin: auto; padding: 30px 24px; display: grid; align-content: center; justify-items: center; gap: 14px; text-align: center; }
+.freigabe p { color: var(--leise); }
+.freigabe ul { width: 100%; margin: 8px 0; padding: 6px 16px; border-radius: 18px; background: var(--flaeche); box-shadow: var(--schatten); text-align: left; }
+.freigabe li { display: flex; gap: 11px; padding: 11px 0; border-top: 1px solid var(--linie); font-size: 15.5px; }
+.freigabe li:first-child { border: 0; }
+.freigabe li .icon { color: #3f8f55; }
+.freigabe li.nicht .icon { color: var(--leise); }
+.freigabe form { width: 100%; }
+
+@media (min-width: 900px) {
+  .buehne { min-height: 470px; }
+  .inhalt { padding-top: 30px; }
+  .heute .kopfzeile { display: none; }
+  .steg { height: 164px; } .figur { width: 166px; margin-left: -85px; } .sagt { bottom: 108px; }
+  .platz-rechts .sagt { left: calc(var(--steht) + 76px); } .platz-links .sagt { right: calc(100% - var(--steht) + 76px); }
+}
+
+@keyframes treiben { from { translate: -14px 0; } to { translate: 14px 0; } }
+@keyframes blinzeln { 50% { opacity: .2; } }
+@keyframes ziehen { from { translate: -26px 0; } to { translate: 34px 0; } }
+@keyframes zug { 0% { transform: translateX(-170px); } 26%, 52% { transform: translateX(262px); } 78%, 100% { transform: translateX(-170px); } }
+@keyframes segeln { from { transform: translate(-70px, 118px); } 30% { transform: translate(210px, 78px); } 60% { transform: translate(520px, 112px); } to { transform: translate(890px, 66px); } }
+@keyframes fluegel { from { transform: scaleY(1); } to { transform: scaleY(-.35); } }
+@keyframes schnuppe { 0% { transform: translate(420px, 30px); opacity: 0; } 1% { opacity: 1; } 6% { transform: translate(600px, 88px); opacity: 0; } 100% { opacity: 0; } }
+@keyframes wechseln { from { opacity: 0; translate: 26px 0; } }
+@keyframes fahren { from { transform: translate(-90px, 251px); } to { transform: translate(870px, 251px); } }
+@keyframes knall { 0% { stroke-dashoffset: .28; opacity: 0; } 4% { opacity: 1; } 34% { stroke-dashoffset: -.72; opacity: .9; } 48%, 100% { stroke-dashoffset: -.86; opacity: 0; } }
+@keyframes ankommen { from { left: -16%; } }
+@keyframes schritt { from { transform: rotate(-13deg); } to { transform: rotate(13deg); } }
+@keyframes ploppen { from { opacity: 0; scale: .8; } }
+@keyframes aufruecken { 0%, 55% { translate: .07em 0; } }
+@keyframes loeschen { 0%, 35% { translate: .62em 0; opacity: 0; } 36% { translate: .62em 0; opacity: 1; } 55%, 100% { translate: 0 0; opacity: 1; } }
+@keyframes verschwinden { 0% { visibility: visible; } 72%, 100% { visibility: hidden; } }

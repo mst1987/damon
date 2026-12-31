@@ -5,27 +5,33 @@ Hintergrund läuft und seine Arbeit macht.
 
 ## Was er kann
 
-- **Heute:** zeigt die eine Aufgabe, die jetzt dran ist, dazu den ganzen Tag. Abhaken, um 15
-  Minuten aufschieben, auf morgen legen.
-- **Tagesabschluss:** Was offen blieb, wird entschieden: morgen, nächste Woche oder streichen.
+- **Heute:** zeigt die eine Aufgabe, die jetzt dran ist, dazu den ganzen Tag. Abhaken, aufschieben,
+  auf morgen legen, streichen. Alles lässt sich mit „Rückgängig“ zurücknehmen.
+- **Haushalt:** Was im Haushaltshilfer offen ist, steht unter einem eigenen Dach. Ein Kalenderblatt
+  zeigt den Tag, an dem es dran war; je länger es liegt, desto dicker der Stapel und röter der Kopf.
+- **Einkauf:** die gemeinsame Liste als Regal. Antippen legt in den Wagen, das Kreuz entfernt.
+  „Milch, 6 Eier, 500 g Hack“ versteht er in einem Rutsch.
+- **Feierabend:** Was offen blieb, wird Karte für Karte entschieden: erledigt, morgen, nächste Woche
+  oder streichen.
 - **Routinen:** erscheinen an den gewählten Wochentagen von selbst im Plan.
-- **Hinweise aufs Handy:** morgens der Plan, zur Uhrzeit die Aufgabe, nach 30 Minuten noch
-  einmal, abends der Abschluss. Danach ist Ruhe.
-- **Haushaltshilfer:** Aufgaben, Einkaufsliste und Essen von dort stehen mit im Plan. Damon
-  erinnert daran und hakt dort ab, auch direkt aus dem Hinweis heraus (Android und PC).
-- **Vorschläge:** Damon fragt von sich aus, etwa nach einer Uhrzeit für Liegengebliebenes, einem
-  Einkauf bei voller Liste oder einer Routine für das, was sich wiederholt.
-- **Chat:** „Plane meinen Samstag“. Läuft mit Claude und braucht einen eigenen API-Schlüssel.
+- **Hinweise aufs Handy:** morgens der Plan, zur Uhrzeit die Aufgabe, nach 30 Minuten noch einmal,
+  abends der Abschluss. Dazu die stille **Heute-Karte**, die immer das Nächste zeigt. Abhaken geht
+  direkt am Hinweis (Android und PC).
+- **Vorschläge und Ideen:** Feste Regeln fragen etwa nach einer Uhrzeit für Liegengebliebenes. Einmal
+  am Morgen sieht Claude die letzten drei Wochen an und schlägt höchstens drei Dinge vor.
+- **Gespräch:** „Plane meinen Samstag“, „Nimm die Eier von der Liste“, „Hilf mir beim Bad“. Er trägt
+  ein, streicht, sucht im Netz und schreibt fertige Texte zum Kopieren.
+- **Claude-App:** Damon lässt sich dort als eigener Konnektor verbinden, siehe unten.
 
-Damons Gesicht zeigt den Stand: bereit, arbeitet, erinnert, geschafft, schläft. Auf der Startseite
-steht er auf der Tageslinie, wo es gerade ist; der Himmel folgt der Uhrzeit.
+Damons Gesicht zeigt den Stand: bereit, arbeitet, ruft, jubelt, schläft. Ist nichts los, sucht er
+sich etwas zu tun. Auf der Startseite steht er auf der Tageslinie, wo es gerade ist; der Himmel über
+Köln folgt der Uhrzeit.
 
-Noch nicht dabei: Kalender und Mail. Erinnerungen und Vorschläge folgen festen Regeln, nur der Chat
-nutzt ein Sprachmodell.
+Noch nicht dabei: Kalender und Mail.
 
 ## Starten
 
-Braucht Node 22.13 oder neuer.
+Braucht Node 22.18 oder neuer.
 
 ```bash
 npm install
@@ -33,12 +39,24 @@ cp .env.example .env     # DAMON_PASSWORT und AUTH_SECRET setzen
 npm run dev              # http://localhost:3200
 ```
 
-| Befehl              | Zweck                   |
-| ------------------- | ----------------------- |
-| `npm test`          | Tests                   |
-| `npm run lint`      | ESLint                  |
-| `npm run typecheck` | Typprüfung              |
-| `npm run build`     | Produktions-Build       |
+| Befehl                     | Zweck                                   |
+| -------------------------- | --------------------------------------- |
+| `npm test`                 | Tests                                   |
+| `npm run lint`             | ESLint                                  |
+| `npm run typecheck`        | Typprüfung                              |
+| `npm run build`            | Produktions-Build                       |
+| `node scripts/symbole.mjs` | App-Symbole neu zeichnen                |
+
+## Claude
+
+Gespräch und Ideen brauchen einen eigenen Schlüssel aus der Claude Console (`ANTHROPIC_API_KEY`),
+am besten mit einem monatlichen Limit. Ohne ihn geht alles andere trotzdem. Kosten entstehen nur bei
+Nachrichten (höchstens 100 am Tag) und bei den Ideen (einmal am Morgen, abschaltbar unter „Mehr“).
+
+**Damon in der Claude-App:** in Claude unter Einstellungen → Konnektoren einen eigenen Konnektor mit
+der Adresse `https://<deine-domain>/mcp` hinzufügen, bei Damon anmelden und den Zugang erlauben.
+Danach kennt auch Claude deinen Tag, und ein Widget für den Startbildschirm kann ihn lesen. Unter
+„Mehr“ lässt sich der Zugang wieder entziehen.
 
 ## Auf dem Server
 
@@ -52,7 +70,8 @@ Zertifikat ein. Zum Aktualisieren: `git pull && DOMAIN=… ./deploy.sh`.
 
 Damon lauscht nur auf `127.0.0.1:3200`. Davor gehört ein Proxy mit **HTTPS**: Ohne gibt es im
 Browser keine Hinweise, und das Passwort ginge im Klartext über die Leitung. Der Proxy muss
-`Host` durchreichen, sonst lehnt Next.js die Formulare ab.
+`Host` und `X-Forwarded-Proto` durchreichen: Ohne `Host` lehnt Next.js die Formulare ab, und ohne
+das Protokoll findet die Claude-App ihren Weg nicht.
 
 Die Daten liegen im Volume `daten` in einer SQLite-Datei. Sicherung im laufenden Betrieb:
 

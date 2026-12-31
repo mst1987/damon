@@ -3,31 +3,38 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
+const LOOK = { icon: "/icons/icon-192.png", badge: "/icons/badge-96.png", lang: "de" };
+
+function show(data) {
+  const quiet = Boolean(data.quiet);
+  return self.registration.showNotification(data.title || "Damon", {
+    ...LOOK,
+    body: data.text || "Es gibt etwas zu tun.",
+    tag: data.tag,
+    // Die Heute-Karte tauscht sich still aus und bleibt liegen.
+    silent: quiet,
+    requireInteraction: quiet,
+    renotify: Boolean(data.tag) && !quiet,
+    actions: data.actions || [],
+    data: { url: data.url || "/", payload: data.payload, tag: data.tag },
+  });
+}
+
 self.addEventListener("push", (event) => {
   let data = {};
   try {
     data = event.data.json();
   } catch {
-    // Ohne sichtbare Meldung kündigen Browser das Abo, deshalb unten ein Ersatztext.
+    // Ohne sichtbare Meldung kündigen Browser das Abo, deshalb der Ersatztext in `show`.
   }
-  event.waitUntil(
-    self.registration.showNotification(data.title || "Damon", {
-      body: data.text || "Es gibt etwas zu tun.",
-      tag: data.tag,
-      renotify: Boolean(data.tag),
-      icon: "/icons/icon-192.png",
-      badge: "/icons/badge-96.png",
-      actions: data.actions || [],
-      data: { url: data.url || "/", payload: data.payload },
-    })
-  );
+  event.waitUntil(show(data));
 });
 
 self.addEventListener("notificationclick", (event) => {
+  const { url: path, payload, tag } = event.notification.data;
   event.notification.close();
-  const { url: path, payload } = event.notification.data;
   if (event.action && payload) {
-    event.waitUntil(answer(event.action, payload));
+    event.waitUntil(answer(event.action, { ...payload, tag: tag || "" }));
     return;
   }
   const url = new URL(path, self.location.origin).href;
@@ -48,14 +55,17 @@ async function answer(aktion, payload) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...payload, aktion }),
     });
-    if (response.ok) return;
+    if (response.ok) {
+      const { karte } = await response.json();
+      if (karte) await show(karte);
+      return;
+    }
   } catch {
     // Kein Netz: dieselbe Meldung wie bei einer Absage.
   }
   await self.registration.showNotification("Das hat nicht geklappt", {
+    ...LOOK,
     body: "Tippe hier und erledige es in der App.",
-    icon: "/icons/icon-192.png",
-    badge: "/icons/badge-96.png",
     data: { url: "/" },
   });
 }

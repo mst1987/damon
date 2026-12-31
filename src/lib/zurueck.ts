@@ -1,0 +1,80 @@
+import { isDay, isTime } from "@/lib/zeit";
+
+/**
+ * Wie sich ein Schritt zurücknehmen lässt. Jede Änderung in `handeln.ts` gibt
+ * so eine Beschreibung mit; Kurzmeldung und Gespräch reichen sie unverändert
+ * zurück. Sie kommt damit aus dem Browser und wird hier geprüft.
+ */
+
+export type Undo =
+  /** Eigene Aufgabe wieder so, wie sie war. */
+  | { was: "aufgabe"; id: string; title: string; day: string | null; time: string | null }
+  | { was: "aufgabe-weg"; id: string }
+  | { was: "haushalt-offen"; id: string }
+  | { was: "haushalt-termin"; id: string; due: string }
+  | { was: "haushalt-zeit"; id: string; time: string | null }
+  | { was: "artikel"; items: { name: string; amount: string | null }[]; cart: boolean }
+  | { was: "artikel-weg"; names: string[] }
+  | { was: "wagen"; ids: string[]; cart: boolean }
+  | { was: "routine"; id: string; active: boolean };
+
+/** Was Damon getan hat, als eine Zeile zum Nachlesen und Zurücknehmen. */
+export type Receipt = { text: string; undo?: Undo; undone?: boolean };
+
+const isId = (value: unknown): value is string => typeof value === "string" && value !== "" && value.length <= 100;
+const isName = (value: unknown): value is string => typeof value === "string" && value !== "" && value.length <= 120;
+const orNull = (check: (value: string) => boolean) => (value: unknown): value is string | null =>
+  value === null || (typeof value === "string" && check(value));
+const dayOrNull = orNull(isDay);
+const timeOrNull = orNull(isTime);
+const amountOrNull = orNull((value) => value.length <= 40);
+const few = (value: unknown): value is unknown[] => Array.isArray(value) && value.length > 0 && value.length <= 100;
+
+export function parseUndo(value: unknown): Undo | null {
+  if (typeof value !== "object" || value === null) return null;
+  const { was, id, title, day, time, due, items, cart, names, ids, active } = value as Record<string, unknown>;
+  switch (was) {
+    case "aufgabe":
+      return isId(id) && isName(title) && dayOrNull(day) && timeOrNull(time) ? { was, id, title, day, time } : null;
+    case "aufgabe-weg":
+    case "haushalt-offen":
+      return isId(id) ? { was, id } : null;
+    case "haushalt-termin":
+      return isId(id) && typeof due === "string" && !Number.isNaN(Date.parse(due)) ? { was, id, due } : null;
+    case "haushalt-zeit":
+      return isId(id) && timeOrNull(time) ? { was, id, time } : null;
+    case "artikel": {
+      if (!few(items) || typeof cart !== "boolean") return null;
+      const checked = items.flatMap((item) => {
+        const { name, amount } = (item ?? {}) as Record<string, unknown>;
+        return isName(name) && amountOrNull(amount) ? [{ name, amount }] : [];
+      });
+      return checked.length === items.length ? { was, items: checked, cart } : null;
+    }
+    case "artikel-weg":
+      return few(names) && names.every(isName) ? { was, names } : null;
+    case "wagen":
+      return few(ids) && ids.every(isId) && typeof cart === "boolean" ? { was, ids, cart } : null;
+    case "routine":
+      return isId(id) && typeof active === "boolean" ? { was, id, active } : null;
+    default:
+      return null;
+  }
+}
+
+/** Quittungen aus der Datenbank. Unlesbares fällt weg, statt das Gespräch zu verhindern. */
+export function parseReceipts(json: string | null): Receipt[] {
+  if (!json) return [];
+  try {
+    const value: unknown = JSON.parse(json);
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((entry): Receipt[] => {
+      const { text, undo, undone } = (entry ?? {}) as Record<string, unknown>;
+      if (typeof text !== "string") return [];
+      const checked = parseUndo(undo);
+      return [{ text, ...(checked && { undo: checked }), ...(undone === true && { undone }) }];
+    });
+  } catch {
+    return [];
+  }
+}

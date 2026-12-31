@@ -1,86 +1,106 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 
-import { logout, setFrequency } from "@/aktionen";
-import { Submit } from "@/components/formular";
+import { freshIdeas, logout, revokeAccess } from "@/aktionen";
+import { Icon, type IconName } from "@/components/icon";
 import { Install } from "@/components/installieren";
+import { CopyField } from "@/components/kopieren";
 import { PushSwitch } from "@/components/push-schalter";
+import { FrequencyChoice, Toggle } from "@/components/schalter";
+import { Act } from "@/components/tun";
 import { setting } from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
 import { EVENING_TIME, FOLLOW_UP_MINUTES, MORNING_TIME } from "@/lib/erinnerung";
 import { hasClaude, MESSAGES_PER_DAY } from "@/lib/gespraech";
 import { loadHousehold } from "@/lib/haushalt";
+import { ideasOn } from "@/lib/ideen";
 import { pushKey } from "@/lib/push";
-import { NUDGE_TIMES, parseFrequency } from "@/lib/vorschlag";
+import { parseFrequency } from "@/lib/vorschlag";
+import { cardOn } from "@/lib/wecker";
+import { connectedClients, publicOrigin } from "@/lib/zugang";
 
 export const metadata: Metadata = { title: "Mehr" };
 export const dynamic = "force-dynamic";
 
-export default async function ConnectionsPage() {
+function Group({ icon, title, children }: { icon: IconName; title: string; children: React.ReactNode }) {
+  return (
+    <section className="gruppe">
+      <h2><Icon name={icon} />{title}</h2>
+      <div>{children}</div>
+    </section>
+  );
+}
+
+function Link({ name, state, children }: { name: string; state: "an" | "aus" | "stoerung"; children: React.ReactNode }) {
+  return (
+    <div className="verbindung">
+      <h3><i className={state} aria-hidden="true" />{name}<small>{{ an: "Verbunden", aus: "Nicht eingerichtet", stoerung: "Gestört" }[state]}</small></h3>
+      <p>{children}</p>
+    </div>
+  );
+}
+
+const since = (time: number) => new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long" }).format(new Date(time));
+
+export default async function MorePage() {
   await requireLogin();
   const household = await loadHousehold();
   const publicKey = pushKey();
+  const claude = hasClaude();
+  const clients = connectedClients();
   return (
-    <>
-      <header>
-        <h1>Mehr</h1>
-        <p>App, Hinweise und womit ich verbunden bin.</p>
-      </header>
-      <section>
-        <h2>Als App auf dem Handy</h2>
-        <Install />
-      </section>
-      <section>
-        <h2>Hinweise auf diesem Gerät</h2>
-        {publicKey ? (
-          <PushSwitch publicKey={publicKey} />
-        ) : (
-          <p className="gedaempft">Noch nicht eingerichtet: In der .env fehlen die VAPID-Schlüssel.</p>
-        )}
-        <p>
-          Morgens um {MORNING_TIME} Uhr kommt dein Tagesplan, um {EVENING_TIME} Uhr der Abschluss. An
-          Aufgaben mit Uhrzeit erinnere ich pünktlich und nach {FOLLOW_UP_MINUTES} Minuten noch
-          einmal. Danach ist Ruhe.
+    <div className="seite mehr">
+      <header className="seitenkopf"><h1>Mehr</h1></header>
+
+      <Group icon="glocke" title="Hinweise">
+        {publicKey ? <PushSwitch publicKey={publicKey} /> : <p className="gedaempft">Noch nicht eingerichtet: In der .env fehlen die VAPID-Schlüssel.</p>}
+        <Toggle name="karte" on={cardOn()}>
+          Heute-Karte
+          <small>Das Nächste steht still in der Benachrichtigungsleiste und lässt sich dort abhaken.</small>
+        </Toggle>
+        <FrequencyChoice value={parseFrequency(setting("vorschlaege"))} />
+        <p className="gedaempft">
+          Um {MORNING_TIME} kommt der Plan, um {EVENING_TIME} der Abschluss. An Aufgaben mit Uhrzeit erinnere ich pünktlich und
+          nach {FOLLOW_UP_MINUTES} Minuten noch einmal.
         </p>
-        <label htmlFor="haeufigkeit">Wie viele Vorschläge soll ich dir von selbst schicken?</label>
-        <form action={setFrequency} className="zeile">
-          <select
-            id="haeufigkeit"
-            name="haeufigkeit"
-            defaultValue={parseFrequency(setting("vorschlaege"))}
-          >
-            <option value="oft">Bis zu {NUDGE_TIMES.oft.length} am Tag</option>
-            <option value="selten">Einer am Tag</option>
-            <option value="nie">Nur in der App</option>
-          </select>
-          <Submit>Speichern</Submit>
-        </form>
-      </section>
-      <section>
-        <h2>Haushaltshilfer</h2>
-        <p>
-          {household.status === "da" && "Verbunden. "}
-          {household.status === "aus" && "Noch nicht eingerichtet: In der .env fehlen HAUSHALT_URL und HAUSHALT_SECRET. "}
-          {household.status === "fehler" && `Eingerichtet, aber gestört. ${household.reason} `}
-          Ich lese deine Aufgaben von heute, die Einkaufsliste und das Essen und erinnere dich daran.
-          Auf deinen Klick hake ich dort ab und setze Artikel auf die Liste.
-        </p>
-      </section>
-      <section>
-        <h2>Claude</h2>
-        <p>
-          {hasClaude() ? "Verbunden. " : "Noch nicht eingerichtet: In der .env fehlt ANTHROPIC_API_KEY. "}
-          Damit verstehe ich im Chat, was du schreibst. Claude sieht dabei deinen Tagesplan, die
-          Einkaufsliste und unser Gespräch. Jede Nachricht kostet etwas, darum ist bei{" "}
-          {MESSAGES_PER_DAY} am Tag Schluss.
-        </p>
-      </section>
-      <section>
-        <h2>Kalender und Mail</h2>
-        <p className="gedaempft">Kommen als Nächstes, zuerst nur lesend.</p>
-      </section>
-      <form action={logout}>
-        <Submit className="knopf leise">Abmelden</Submit>
-      </form>
-    </>
+      </Group>
+
+      <Group icon="idee" title="Ideen für den Alltag">
+        <Toggle name="ideen" on={ideasOn()}>
+          Jeden Morgen neue Ideen
+          <small>Claude sieht dafür, was du in drei Wochen geschafft hast und was ansteht. Das kostet ein paar Cent am Tag.</small>
+        </Toggle>
+        {claude && <Act action={freshIdeas} className="knopf klein leise">Jetzt nachdenken</Act>}
+      </Group>
+
+      <Group icon="handy" title="Auf dem Startbildschirm"><Install /></Group>
+
+      <Group icon="stecker" title="Verbindungen">
+        <Link name="Haushaltshilfer" state={household.status === "da" ? "an" : household.status === "aus" ? "aus" : "stoerung"}>
+          {household.status === "fehler" && `${household.reason} `}
+          Aufgaben, Einkaufsliste und Essensplan. Ich hake dort ab, verschiebe und ändere die Liste, wenn du es sagst.
+        </Link>
+        <Link name="Claude" state={claude ? "an" : "aus"}>
+          Damit verstehe ich im Gespräch, was du schreibst, und finde Ideen. Claude sieht dabei deinen Tag, die Einkaufsliste und
+          unser Gespräch. Bei {MESSAGES_PER_DAY} Nachrichten am Tag ist Schluss.
+        </Link>
+        <div className="verbindung">
+          <h3><i className={clients.length > 0 ? "an" : "aus"} aria-hidden="true" />Claude-App und Widget<small>{clients.length > 0 ? "Verbunden" : "Noch offen"}</small></h3>
+          <p>
+            Dann kennt auch die Claude-App deinen Tag und kann ein Widget für den Startbildschirm bauen. In Claude unter
+            Einstellungen, Konnektoren einen eigenen Konnektor mit dieser Adresse hinzufügen:
+          </p>
+          <CopyField label="Adresse" value={`${publicOrigin(await headers())}/mcp`} />
+          {clients.map(({ id, name, since: time }) => (
+            <p key={id} className="zugang">
+              <span>{name}, seit {since(time)}</span>
+              <Act action={revokeAccess.bind(null, id)} className="textknopf">Zugang entziehen</Act>
+            </p>
+          ))}
+        </div>
+      </Group>
+
+      <form action={logout}><button className="textknopf abmelden"><Icon name="raus" size={20} />Abmelden</button></form>
+    </div>
   );
 }

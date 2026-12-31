@@ -6,6 +6,7 @@ import {
   markReminded,
   noticeSent,
   reminderTasks,
+  saveSetting,
   setting,
 } from "@/lib/aufgaben";
 import {
@@ -17,10 +18,77 @@ import {
   morningText,
   reminderText,
 } from "@/lib/erinnerung";
-import { loadToday } from "@/lib/heute";
-import { sendPush, type Message } from "@/lib/push";
+import { loadToday, type Today } from "@/lib/heute";
+import { findIdeas, IDEA_TIME, ideasOn } from "@/lib/ideen";
+import { CARD_HOURS, CARD_TAG, dayCard } from "@/lib/karte";
+import { hasDevices, sendPush, type Message } from "@/lib/push";
+import { symbolFor } from "@/lib/symbol";
 import { goodMoment, householdReminders, NUDGE_TIMES, parseFrequency } from "@/lib/vorschlag";
 import { nowLocal, type Now } from "@/lib/zeit";
+
+export const cardOn = () => setting("karte") !== "aus";
+export const switchCard = (on: boolean) => saveSetting("karte", on ? "an" : "aus");
+
+const DO_IT = [
+  { action: "erledigt", title: "Erledigt" },
+  { action: "spaeter", title: "15 Min. später" },
+] satisfies Message["actions"];
+
+/** Der Gang zum Einkaufen führt zur Liste, alles andere zum Tag. */
+const pageFor = (title: string) => (symbolFor(title) === "einkauf" ? "/einkauf" : "/");
+
+/** Die Heute-Karte als Nachricht – oder `null`, wenn sich seit der letzten nichts geändert hat. */
+export function nextCard(today: Pick<Today, "open" | "done" | "closed" | "now">): Message | null {
+  const { open, done, closed, now } = today;
+  if (!cardOn() || now.time < CARD_HOURS.from || now.time > CARD_HOURS.to) return null;
+  const card = dayCard({ open, doneCount: done.length, closed, now });
+  if (!card) return null;
+  const mark = `${now.day} ${card.title} ${card.text}`;
+  if (setting("karte-stand") === mark) return null;
+  saveSetting("karte-stand", mark);
+  return {
+    title: card.title,
+    text: card.text,
+    url: "/",
+    tag: CARD_TAG,
+    quiet: true,
+    ...(card.item && { actions: DO_IT, payload: { id: card.item.id, quelle: card.item.source } }),
+  };
+}
+
+/** Von selbst gemeldet wird abwechselnd ein Vorschlag aus festen Regeln und eine Idee. */
+function nudge({ suggestions, ideas }: Today, preferIdea: boolean): Message | null {
+  const [top] = suggestions;
+  const [idea] = ideas;
+  if (idea && (preferIdea || !top)) {
+    const talk = idea.action.kind === "tipp";
+    return {
+      title: "Damon hat eine Idee",
+      text: idea.text,
+      url: talk ? `/chat?idee=${idea.id}` : "/",
+      tag: "vorschlag",
+      ...(!talk && {
+        actions: [
+          { action: "ja" as const, title: "Gute Idee" },
+          { action: "nein" as const, title: "Nichts für mich" },
+        ],
+        payload: { idee: String(idea.id) },
+      }),
+    };
+  }
+  if (!top) return null;
+  return {
+    title: "Ein Vorschlag von Damon",
+    text: top.text,
+    url: "/",
+    tag: "vorschlag",
+    actions: [
+      { action: "ja", title: top.accept },
+      { action: "nein", title: "Heute nicht" },
+    ],
+    payload: { key: top.key, zeit: "time" in top.action ? top.action.time : "" },
+  };
+}
 
 /**
  * Damons innere Uhr: einmal je Minute nachsehen, was fällig ist. Läuft im
@@ -30,21 +98,23 @@ import { nowLocal, type Now } from "@/lib/zeit";
  * soll hier nicht mehr klingeln.
  */
 export async function tick(now: Now = nowLocal()): Promise<void> {
-  const { closed, open, shared, marks, done, suggestions } = await loadToday(now);
+  const today = await loadToday(now);
+  const { closed, open, shared, marks, done } = today;
+
+  // Auch nach dem Abschluss: Die Karte soll dann „Feierabend“ sagen.
+  const card = hasDevices() ? nextCard(today) : null;
+  if (card && (await sendPush(card)) === 0) saveSetting("karte-stand", "");
   if (closed) return;
 
   const tasks = [...reminderTasks(now.day), ...householdReminders(shared, marks)];
   for (const due of dueReminders(tasks, now)) {
-    const { id, source } = due.task;
+    const { id, source, title } = due.task;
     if (due.send) {
       const accepted = await sendPush({
         ...reminderText(due),
-        url: "/",
+        url: pageFor(title),
         tag: id,
-        actions: [
-          { action: "erledigt", title: "Erledigt" },
-          { action: "spaeter", title: "15 Min. später" },
-        ],
+        actions: DO_IT,
         payload: { id, quelle: source },
       });
       // Kam sie nirgends an, versucht es die nächste Minute erneut.
@@ -61,6 +131,12 @@ export async function tick(now: Now = nowLocal()): Promise<void> {
     markNotice(kind, now.day);
   };
 
+  // Einmal am Tag, und schon vor dem Aufruf vermerkt: Ein Fehler soll nicht jede Minute Geld kosten.
+  if (ideasOn() && dailyDue(IDEA_TIME, now, noticeSent("ideen", now.day))) {
+    markNotice("ideen", now.day);
+    await findIdeas(today).catch((error: Error) => console.error("ideen:", error.message));
+  }
+
   // Wer morgens schon etwas abgehakt hat, kennt seinen Tag.
   if (done.length === 0) {
     await daily("morgen", MORNING_TIME, () => {
@@ -70,22 +146,7 @@ export async function tick(now: Now = nowLocal()): Promise<void> {
   }
   if (goodMoment(open, now)) {
     for (const time of NUDGE_TIMES[parseFrequency(setting("vorschlaege"))]) {
-      await daily(`vorschlag-${time}`, time, () => {
-        const top = suggestions[0];
-        return top
-          ? {
-              title: "Ein Vorschlag von Damon",
-              text: top.text,
-              url: "/",
-              tag: "vorschlag",
-              actions: [
-                { action: "ja", title: top.accept },
-                { action: "nein", title: "Heute nicht" },
-              ],
-              payload: { key: top.key, zeit: "time" in top.action ? top.action.time : "" },
-            }
-          : null;
-      });
+      await daily(`vorschlag-${time}`, time, () => nudge(today, time === "14:00"));
     }
   }
   await daily("abend", EVENING_TIME, () => {

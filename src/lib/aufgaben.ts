@@ -8,6 +8,7 @@ import type { RoutineInput, TaskInput } from "@/lib/eingabe";
 import type { ReminderTask } from "@/lib/erinnerung";
 import type { PlanItem } from "@/lib/plan";
 import { addDays, mondayOf, postponeTime, weekday, type Now } from "@/lib/zeit";
+import { parseReceipts, type Receipt } from "@/lib/zurueck";
 
 /**
  * Aufgaben und Routinen. Eine Routine legt je Tag eine gewöhnliche Aufgabe an;
@@ -124,6 +125,18 @@ export function dropTask(id: string, db: DatabaseSync = database()): void {
   db.prepare(`UPDATE task SET dropped = 1 WHERE id = ? AND ${OPEN}`).run(id);
 }
 
+export function taskById(id: string, db: DatabaseSync = database()): PlanItem | null {
+  const row = db.prepare(`SELECT ${COLUMNS} FROM task WHERE id = ?`).get(id) as TaskRow | undefined;
+  return row ? toItem(row) : null;
+}
+
+/** Stellt eine Aufgabe so wieder her, wie sie vor dem letzten Schritt war: offen, mit altem Termin. */
+export function restoreTask(id: string, input: TaskInput, db: DatabaseSync = database()): void {
+  db.prepare(
+    "UPDATE task SET title = ?, day = ?, time = ?, done_day = NULL, dropped = 0, reminded = 0 WHERE id = ?"
+  ).run(input.title, input.day, input.time, id);
+}
+
 export function postponeTask(id: string, now: Now, minutes: number, db: DatabaseSync = database()): void {
   const row = db.prepare(`SELECT day, time FROM task WHERE id = ? AND ${OPEN}`).get(id) as
     | { day: string | null; time: string | null }
@@ -178,7 +191,7 @@ export function householdMarks(day: string, db: DatabaseSync = database()): Map<
 }
 
 /** Damons eigene Uhrzeit für heute. Im Haushaltshilfer ändert sich dadurch nichts. */
-export function scheduleHousehold(id: string, day: string, time: string, db: DatabaseSync = database()): void {
+export function scheduleHousehold(id: string, day: string, time: string | null, db: DatabaseSync = database()): void {
   db.prepare(
     `INSERT INTO household_mark (id, day, time) VALUES (?, ?, ?)
      ON CONFLICT (id, day) DO UPDATE SET time = excluded.time, reminded = 0`
@@ -214,27 +227,50 @@ export function saveSetting(name: string, value: string, db: DatabaseSync = data
 
 // --- Gespräch ----------------------------------------------------------------
 
-export type ChatMessage = { id: number; role: "user" | "assistant"; text: string };
+export type ChatMessage = { id: number; role: "user" | "assistant"; text: string; receipts: Receipt[] };
 
 /** Die letzten Nachrichten, älteste zuerst. */
 export function chatMessages(limit: number, db: DatabaseSync = database()): ChatMessage[] {
-  const rows = db
-    .prepare("SELECT id, role, text FROM chat ORDER BY id DESC LIMIT ?")
-    .all(limit) as ChatMessage[];
-  return rows.map((row) => ({ ...row })).reverse();
+  const rows = db.prepare("SELECT id, role, text, receipts FROM chat ORDER BY id DESC LIMIT ?").all(limit) as (Omit<
+    ChatMessage,
+    "receipts"
+  > & { receipts: string | null })[];
+  return rows.map((row) => ({ ...row, receipts: parseReceipts(row.receipts) })).reverse();
 }
 
-export function addChatMessage(role: ChatMessage["role"], text: string, day: string, db: DatabaseSync = database()): void {
-  db.prepare("INSERT INTO chat (day, role, text) VALUES (?, ?, ?)").run(day, role, text);
+export function addChatMessage(
+  role: ChatMessage["role"],
+  text: string,
+  day: string,
+  receipts: readonly Receipt[] = [],
+  db: DatabaseSync = database()
+): void {
+  db.prepare("INSERT INTO chat (day, role, text, receipts) VALUES (?, ?, ?, ?)").run(
+    day,
+    role,
+    text,
+    receipts.length > 0 ? JSON.stringify(receipts) : null
+  );
+}
+
+/** Vermerkt, dass eine Quittung zurückgenommen ist, und gibt sie zurück – einmal, nicht zweimal. */
+export function takeReceipt(messageId: number, index: number, db: DatabaseSync = database()): Receipt | null {
+  const row = db.prepare("SELECT receipts FROM chat WHERE id = ?").get(messageId) as { receipts: string | null } | undefined;
+  const receipts = parseReceipts(row?.receipts ?? null);
+  const receipt = receipts[index];
+  if (!receipt?.undo || receipt.undone) return null;
+  receipts[index] = { ...receipt, undone: true };
+  db.prepare("UPDATE chat SET receipts = ? WHERE id = ?").run(JSON.stringify(receipts), messageId);
+  return receipt;
 }
 
 export function clearChat(db: DatabaseSync = database()): void {
   db.exec("DELETE FROM chat");
 }
 
-/** Zählt mit und sagt, ob heute noch eine Nachricht frei ist. Leeren setzt das nicht zurück. */
-export function takeChatTurn(day: string, limit: number, db: DatabaseSync = database()): boolean {
-  const name = "chat-zaehler";
+/** Zählt mit, was Geld kostet, und sagt, ob heute noch etwas frei ist. */
+export function takeTurn(kind: "chat" | "ideen", day: string, limit: number, db: DatabaseSync = database()): boolean {
+  const name = `${kind}-zaehler`;
   const [countedDay, count] = (setting(name, db) ?? "").split(" ");
   const used = countedDay === day ? Number(count) : 0;
   if (used >= limit) return false;
@@ -256,13 +292,17 @@ export function listRoutines(db: DatabaseSync = database()): Routine[] {
   return rows.map((row) => ({ ...row }));
 }
 
-export function createRoutine(input: RoutineInput, today: string, db: DatabaseSync = database()): void {
-  db.prepare("INSERT INTO routine (id, title, time, days) VALUES (?, ?, ?, ?)").run(
-    randomUUID(),
-    input.title,
-    input.time,
-    input.days
-  );
+export function createRoutine(input: RoutineInput, today: string, db: DatabaseSync = database()): string {
+  const id = randomUUID();
+  db.prepare("INSERT INTO routine (id, title, time, days) VALUES (?, ?, ?, ?)").run(id, input.title, input.time, input.days);
+  ensureRoutines(today, db);
+  return id;
+}
+
+/** Nimmt das Beenden zurück. Der Eintrag von heute kommt dabei wieder, er war nur gestrichen. */
+export function resumeRoutine(id: string, today: string, db: DatabaseSync = database()): void {
+  db.prepare("UPDATE routine SET active = 1 WHERE id = ?").run(id);
+  db.prepare("UPDATE task SET dropped = 0 WHERE routine_id = ? AND day = ? AND done_day IS NULL").run(id, today);
   ensureRoutines(today, db);
 }
 
@@ -273,6 +313,17 @@ export function endRoutine(id: string, db: DatabaseSync = database()): void {
 }
 
 export type WeekDot = "geschafft" | "offen" | "frei";
+
+/** Wie verlässlich eine Routine läuft: geschafft und fällig in den letzten vier Wochen, ohne heute. */
+export function routineRate(today: string, db: DatabaseSync = database()): Map<string, { done: number; due: number }> {
+  const rows = db
+    .prepare(
+      `SELECT routine_id AS id, count(done_day) AS done, count(*) AS due FROM task
+       WHERE routine_id IS NOT NULL AND day >= ? AND day < ? GROUP BY routine_id`
+    )
+    .all(addDays(today, -28), today) as { id: string; done: number; due: number }[];
+  return new Map(rows.map(({ id, done, due }) => [id, { done, due }]));
+}
 
 /** Je Routine die laufende Woche, Montag bis Sonntag. */
 export function routineWeek(

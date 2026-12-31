@@ -1,31 +1,35 @@
-import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 
-import { accept, complete, decline, later } from "@/lib/handeln";
-import { SESSION_COOKIE, sessionEnv, sessionValid } from "@/lib/sitzung";
+import { checkOwnRequest } from "@/lib/auth";
+import * as handeln from "@/lib/handeln";
+import { loadToday } from "@/lib/heute";
+import { CARD_TAG } from "@/lib/karte";
+import { nextCard } from "@/lib/wecker";
 
 export const runtime = "nodejs";
 
-/** Die Knöpfe direkt am Hinweis. Der Aufruf kommt aus `public/sw.js`. */
+/**
+ * Die Knöpfe direkt am Hinweis. Der Aufruf kommt aus `public/sw.js`. Hängt er an
+ * der Heute-Karte, kommt gleich die nächste mit zurück.
+ */
 export async function POST(request: Request) {
-  // Das Cookie allein genügt nicht: Eine Nachbar-Subdomain schickte es mit.
-  if (request.headers.get("sec-fetch-site") !== "same-origin") {
-    return Response.json({ ok: false }, { status: 403 });
-  }
-  const token = (await cookies()).get(SESSION_COOKIE)?.value;
-  if (!(await sessionValid(token, sessionEnv()))) return Response.json({ ok: false }, { status: 401 });
+  const denied = await checkOwnRequest(request);
+  if (denied) return denied;
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
   const text = (name: string) => (typeof body?.[name] === "string" ? (body[name] as string) : "");
+  const idea = Number(text("idee"));
 
-  let ok = false;
-  if (text("aktion") === "erledigt") ok = await complete(text("quelle"), text("id"));
-  else if (text("aktion") === "spaeter") ok = await later(text("quelle"), text("id"));
-  else if (text("aktion") === "ja") ok = await accept(text("key"), text("zeit"));
-  else if (text("aktion") === "nein") {
-    decline(text("key"));
-    ok = true;
+  let outcome: handeln.Outcome = { ok: false, error: "Das kenne ich nicht." };
+  if (text("aktion") === "erledigt") outcome = await handeln.complete(text("quelle"), text("id"));
+  else if (text("aktion") === "spaeter") outcome = await handeln.later(text("quelle"), text("id"));
+  else if (text("aktion") === "ja") {
+    outcome = idea > 0 ? await handeln.acceptIdea(idea) : await handeln.accept(text("key"), text("zeit"));
+  } else if (text("aktion") === "nein") {
+    outcome = idea > 0 ? handeln.declineIdea(idea) : handeln.decline(text("key"));
   }
   revalidatePath("/", "layout");
-  return Response.json({ ok }, { status: ok ? 200 : 409 });
+
+  const card = outcome.ok && text("tag") === CARD_TAG ? nextCard(await loadToday()) : null;
+  return Response.json({ ok: outcome.ok, karte: card }, { status: outcome.ok ? 200 : 409 });
 }

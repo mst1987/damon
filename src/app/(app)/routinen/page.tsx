@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
 
-import { addRoutine, stopRoutine } from "@/aktionen";
-import { ActionForm, Submit } from "@/components/formular";
-import { Icon } from "@/components/icon";
+import { stopRoutine } from "@/aktionen";
+import { AliveDamon } from "@/components/figur";
+import { NewRoutine } from "@/components/routine-neu";
+import { Act } from "@/components/tun";
 import { WeekDots } from "@/components/woche";
-import { routineWeek } from "@/lib/aufgaben";
+import { Tile } from "@/components/zeichen";
+import { routineRate, routineWeek } from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
-import { symbolFor } from "@/lib/symbol";
-import { nowLocal } from "@/lib/zeit";
+import { loadToday } from "@/lib/heute";
+import { weekday } from "@/lib/zeit";
 
 export const metadata: Metadata = { title: "Routinen" };
 export const dynamic = "force-dynamic";
@@ -23,60 +25,49 @@ function dayText(days: string): string {
 
 export default async function RoutinesPage() {
   await requireLogin();
-  const weeks = routineWeek(nowLocal().day);
+  // Legt nebenbei die Einträge für heute an, sonst fehlte der Punkt.
+  const { now } = await loadToday();
+  const weeks = routineWeek(now.day);
+  const rates = routineRate(now.day);
   return (
-    <>
-      <header>
+    <div className="seite">
+      <header className="seitenkopf">
         <h1>Routinen</h1>
-        <p>Was regelmäßig gut tut. Ich trage es an den passenden Tagen in deinen Plan ein.</p>
+        {weeks.length > 0 && <NewRoutine />}
       </header>
-      <div className="spalten">
-        <section>
-          <h2>Diese Woche</h2>
-          {weeks.length === 0 && <p className="gedaempft">Noch keine Routine. Fang mit einer kleinen an.</p>}
-          <ul className="liste">
-            {weeks.map(({ routine, dots }) => (
-              <li key={routine.id} className="aufgabe">
-                <Icon name={symbolFor(routine.title)} />
-                <span className="titel">
-                  {routine.title}
-                  <small>{dayText(routine.days)}{routine.time ? `, ${routine.time} Uhr` : ""}</small>
-                </span>
-                <WeekDots dots={dots} />
-                <form action={stopRoutine}>
-                  <input type="hidden" name="id" value={routine.id} />
-                  <Submit className="knopf leise" label={`${routine.title} beenden`}>Beenden</Submit>
-                </form>
+      {weeks.length === 0 ? (
+        <div className="anfang">
+          <AliveDamon mood="bereit" />
+          <p>Was du regelmäßig tun willst, trage ich an den passenden Tagen von selbst in deinen Plan ein. Fang mit einer kleinen Sache an.</p>
+          <NewRoutine />
+        </div>
+      ) : (
+        <ul className="routinen">
+          {weeks.map(({ routine, dots }) => {
+            const rate = rates.get(routine.id);
+            return (
+              <li key={routine.id}>
+                <Tile title={routine.title} size={44} />
+                <div>
+                  <h2>{routine.title}</h2>
+                  <p>{dayText(routine.days)}{routine.time ? `, ${routine.time} Uhr` : ""}</p>
+                </div>
+                <WeekDots dots={dots} today={weekday(now.day)} />
+                <footer>
+                  {rate && rate.due > 0 ? (
+                    <span className="quote" style={{ "--anteil": rate.done / rate.due } as React.CSSProperties}>
+                      <i aria-hidden="true" />{rate.done} von {rate.due} in vier Wochen
+                    </span>
+                  ) : (
+                    <span>Läuft seit Kurzem</span>
+                  )}
+                  <Act action={stopRoutine.bind(null, routine.id)} className="textknopf" label={`${routine.title} beenden`}>Beenden</Act>
+                </footer>
               </li>
-            ))}
-          </ul>
-        </section>
-        <section>
-          <h2>Neue Routine</h2>
-          <ActionForm action={addRoutine} className="felder">
-            <label className="breit">
-              Was möchtest du regelmäßig tun?
-              <input name="titel" required maxLength={120} autoComplete="off" />
-            </label>
-            <fieldset className="breit">
-              <legend>An welchen Tagen?</legend>
-              <div className="tage">
-                {DAYS.map((label, index) => (
-                  <label key={label}>
-                    <input type="checkbox" name="wochentag" value={index + 1} defaultChecked={index < 5} />
-                    <span>{label}</span>
-                  </label>
-                ))}
-              </div>
-            </fieldset>
-            <label>
-              Uhrzeit
-              <input type="time" name="uhrzeit" />
-            </label>
-            <Submit>Anlegen</Submit>
-          </ActionForm>
-        </section>
-      </div>
-    </>
+            );
+          })}
+        </ul>
+      )}
+    </div>
   );
 }

@@ -4,13 +4,15 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { parseArticles } from "@/lib/artikel";
 import * as aufgaben from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
-import { parseRoutine, parseTask } from "@/lib/eingabe";
-import { converse, describeError, hasClaude, MAX_MESSAGE, MESSAGES_PER_DAY } from "@/lib/gespraech";
+import { checkRoutine, checkTask } from "@/lib/eingabe";
+import { describeError, hasClaude } from "@/lib/gespraech";
 import * as handeln from "@/lib/handeln";
-import { addShoppingItem } from "@/lib/haushalt";
+import type { Outcome } from "@/lib/handeln";
 import { loadToday } from "@/lib/heute";
+import { findIdeas, switchIdeas } from "@/lib/ideen";
 import { removeSubscription, saveSubscription, sendPush, type Subscription } from "@/lib/push";
 import {
   createSession,
@@ -21,21 +23,38 @@ import {
   sessionEnv,
 } from "@/lib/sitzung";
 import { parseFrequency } from "@/lib/vorschlag";
-import { addDays, nextMonday, nowLocal } from "@/lib/zeit";
+import { switchCard } from "@/lib/wecker";
+import { isDay, nowLocal } from "@/lib/zeit";
+import { revokeClient } from "@/lib/zugang";
+import { parseUndo } from "@/lib/zurueck";
 
-/** Jede Action ausser der Anmeldung beginnt mit `requireLogin`. */
+/**
+ * Was die Oberfläche auslösen kann. Getan wird es in `handeln.ts`; hier stehen
+ * Anmeldung, Prüfung der Eingaben und das Auffrischen der Seiten.
+ *
+ * Jede Action beginnt mit `requireLogin` – selbst oder über `act`.
+ */
 
-export type FormState = { error?: string; ok?: number };
+export type FormState = { error?: string };
 
 const throttle = createThrottle();
-const id = (form: FormData) => String(form.get("id") ?? "");
 const refresh = () => revalidatePath("/", "layout");
+/** Argumente kommen aus dem Browser, der Typ ist dort nur ein Versprechen. */
+const str = (value: unknown) => (typeof value === "string" ? value : "");
+const strings = (value: unknown) => (Array.isArray(value) ? value.filter((entry) => typeof entry === "string") : []);
+
+async function act(run: () => Outcome | Promise<Outcome>): Promise<Outcome> {
+  await requireLogin();
+  const outcome = await run();
+  refresh();
+  return outcome;
+}
 
 export async function login(_prev: FormState, form: FormData): Promise<FormState> {
   const env = sessionEnv();
   if (!env) return { error: "Damon ist noch nicht eingerichtet: DAMON_PASSWORT oder AUTH_SECRET fehlt." };
   if (throttle.blocked()) return { error: "Zu viele Versuche. Bitte in fünf Minuten noch einmal." };
-  if (!(await passwordMatches(String(form.get("passwort") ?? ""), env))) {
+  if (!(await passwordMatches(str(form.get("passwort")), env))) {
     throttle.fail();
     return { error: "Das Passwort stimmt nicht." };
   }
@@ -47,7 +66,9 @@ export async function login(_prev: FormState, form: FormData): Promise<FormState
     path: "/",
     maxAge: SESSION_DAYS * 86_400,
   });
-  redirect("/");
+  // Nur zurück zu einer eigenen Seite, nie zu einer fremden Adresse.
+  const next = str(form.get("weiter"));
+  redirect(/^\/(?![/\\])/.test(next) ? next : "/");
 }
 
 export async function logout(): Promise<void> {
@@ -57,141 +78,165 @@ export async function logout(): Promise<void> {
 
 // --- Aufgaben ----------------------------------------------------------------
 
-export async function addTask(prev: FormState, form: FormData): Promise<FormState> {
-  await requireLogin();
-  const parsed = parseTask(form);
-  if (!parsed.ok) return { error: parsed.error };
-  aufgaben.createTask(parsed.value);
-  refresh();
-  return { ok: (prev.ok ?? 0) + 1 };
+type TaskFields = { title: string; day: string; time: string };
+
+export async function createTask(fields: TaskFields): Promise<Outcome> {
+  return act(() => {
+    const checked = checkTask(fields);
+    return checked.ok ? handeln.create(checked.value) : checked;
+  });
 }
 
-export async function editTask(prev: FormState, form: FormData): Promise<FormState> {
-  await requireLogin();
-  const parsed = parseTask(form);
-  if (!parsed.ok) return { error: parsed.error };
-  aufgaben.updateTask(id(form), parsed.value);
-  refresh();
-  return { ok: (prev.ok ?? 0) + 1 };
+export async function editTask(id: string, fields: TaskFields): Promise<Outcome> {
+  return act(() => {
+    const checked = checkTask(fields);
+    return checked.ok ? handeln.edit(str(id), checked.value) : checked;
+  });
 }
 
-export async function complete(prev: FormState, form: FormData): Promise<FormState> {
-  await requireLogin();
-  if (!(await handeln.complete(String(form.get("quelle")), id(form)))) {
-    return { error: "Das hat der Haushaltshilfer nicht angenommen. Bitte dort abhaken." };
-  }
-  refresh();
-  return { ok: (prev.ok ?? 0) + 1 };
+export async function completeTask(source: string, id: string): Promise<Outcome> {
+  return act(() => handeln.complete(str(source), str(id)));
 }
 
-export async function reopen(form: FormData): Promise<void> {
-  await requireLogin();
-  aufgaben.reopenTask(id(form), nowLocal().day);
-  refresh();
+export async function reopenTask(source: string, id: string): Promise<Outcome> {
+  return act(() => handeln.reopen(str(source), str(id)));
 }
 
-export async function postpone(form: FormData): Promise<void> {
-  await requireLogin();
-  await handeln.later(String(form.get("quelle")), id(form));
-  refresh();
+export async function laterTask(source: string, id: string, minutes = 15): Promise<Outcome> {
+  return act(() => handeln.later(str(source), str(id), Math.min(Math.max(Number(minutes) || 15, 5), 600)));
 }
 
-export async function move(form: FormData): Promise<void> {
-  await requireLogin();
-  const today = nowLocal().day;
-  aufgaben.moveTask(id(form), form.get("ziel") === "woche" ? nextMonday(today) : addDays(today, 1));
-  refresh();
+export async function scheduleTask(source: string, id: string, time: string): Promise<Outcome> {
+  return act(() => handeln.schedule(str(source), str(id), str(time)));
 }
 
-export async function drop(form: FormData): Promise<void> {
-  await requireLogin();
-  aufgaben.dropTask(id(form));
-  refresh();
+export async function moveTask(source: string, id: string, day: string): Promise<Outcome> {
+  return act(() =>
+    isDay(str(day)) ? handeln.move(str(source), str(id), day) : { ok: false, error: "Diesen Tag gibt es nicht." }
+  );
 }
 
-export async function closeDay(form: FormData): Promise<void> {
-  await requireLogin();
-  aufgaben.setClosed(nowLocal().day, form.get("zu") === "1");
-  refresh();
+export async function skipTask(source: string, id: string): Promise<Outcome> {
+  return act(() => handeln.skip(str(source), str(id)));
 }
 
-export async function addToShopping(prev: FormState, form: FormData): Promise<FormState> {
-  await requireLogin();
-  const name = String(form.get("artikel") ?? "").trim();
-  if (!name || name.length > 100) return { error: "Bitte einen Artikel nennen." };
-  if (!(await addShoppingItem(name))) return { error: "Der Haushaltshilfer hat das nicht angenommen." };
-  refresh();
-  return { ok: (prev.ok ?? 0) + 1 };
+export async function closeDay(closed: boolean): Promise<Outcome> {
+  return act(() => {
+    aufgaben.setClosed(nowLocal().day, closed === true);
+    return { ok: true, text: closed === true ? "Schönen Feierabend" : "Weiter geht’s" };
+  });
 }
 
-// --- Gespräch ----------------------------------------------------------------
-
-export async function sendMessage(prev: FormState, form: FormData): Promise<FormState> {
-  await requireLogin();
-  const text = String(form.get("text") ?? "").trim();
-  if (!text || text.length > MAX_MESSAGE) return { error: "Bitte schreib mir etwas, höchstens 4000 Zeichen." };
-  if (!hasClaude()) return { error: "Der Schlüssel für Claude fehlt noch." };
-  const today = await loadToday();
-  if (!aufgaben.takeChatTurn(today.now.day, MESSAGES_PER_DAY)) {
-    return { error: "Für heute ist die Grenze erreicht. Morgen geht es weiter." };
-  }
-
-  // Zuerst speichern: Fällt Claude aus, ist die Nachricht nicht verloren.
-  aufgaben.addChatMessage("user", text, today.now.day);
-  try {
-    const reply = await converse(aufgaben.chatMessages(40), today);
-    aufgaben.addChatMessage("assistant", reply, today.now.day);
-  } catch (error) {
-    console.error("gespräch:", (error as { status?: number }).status ?? "", (error as Error).message);
-    refresh();
-    return { error: describeError(error) };
-  }
-  refresh();
-  return { ok: (prev.ok ?? 0) + 1 };
-}
-
-export async function clearChat(): Promise<void> {
-  await requireLogin();
-  aufgaben.clearChat();
-  refresh();
-}
-
-// --- Vorschläge --------------------------------------------------------------
-
-export async function acceptSuggestion(prev: FormState, form: FormData): Promise<FormState> {
-  await requireLogin();
-  const ok = await handeln.accept(String(form.get("key")), String(form.get("zeit")));
-  refresh();
-  return ok ? { ok: (prev.ok ?? 0) + 1 } : { error: "Der Vorschlag passt nicht mehr." };
-}
-
-export async function declineSuggestion(form: FormData): Promise<void> {
-  await requireLogin();
-  handeln.decline(String(form.get("key") ?? ""));
-  refresh();
-}
-
-export async function setFrequency(form: FormData): Promise<void> {
-  await requireLogin();
-  aufgaben.saveSetting("vorschlaege", parseFrequency(form.get("haeufigkeit")));
-  refresh();
+/** Nimmt den letzten Schritt zurück. */
+export async function takeBack(undo: unknown): Promise<Outcome> {
+  return act(() => {
+    const checked = parseUndo(undo);
+    return checked ? handeln.takeBack(checked) : { ok: false, error: "Das lässt sich nicht mehr zurücknehmen." };
+  });
 }
 
 // --- Routinen ----------------------------------------------------------------
 
-export async function addRoutine(prev: FormState, form: FormData): Promise<FormState> {
-  await requireLogin();
-  const parsed = parseRoutine(form);
-  if (!parsed.ok) return { error: parsed.error };
-  aufgaben.createRoutine(parsed.value, nowLocal().day);
-  refresh();
-  return { ok: (prev.ok ?? 0) + 1 };
+export async function addRoutine(fields: { title: string; days: string; time: string }): Promise<Outcome> {
+  return act(() => {
+    const checked = checkRoutine(fields);
+    return checked.ok ? handeln.startRoutine(checked.value) : checked;
+  });
 }
 
-export async function stopRoutine(form: FormData): Promise<void> {
-  await requireLogin();
-  aufgaben.endRoutine(id(form));
-  refresh();
+export async function stopRoutine(id: string): Promise<Outcome> {
+  return act(() => handeln.endRoutine(str(id)));
+}
+
+// --- Einkauf -----------------------------------------------------------------
+
+export async function addArticles(text: string): Promise<Outcome> {
+  return act(() => handeln.addArticles(parseArticles(str(text).slice(0, 2000))));
+}
+
+export async function moveArticles(ids: string[], cart: boolean): Promise<Outcome> {
+  return act(() => handeln.moveArticles(strings(ids), cart === true));
+}
+
+export async function removeArticles(ids: string[]): Promise<Outcome> {
+  return act(() => handeln.removeArticles(strings(ids)));
+}
+
+export async function clearCart(): Promise<Outcome> {
+  return act(() => handeln.clearCart());
+}
+
+// --- Vorschläge und Ideen ----------------------------------------------------
+
+export async function acceptSuggestion(key: string, time: string): Promise<Outcome> {
+  return act(() => handeln.accept(str(key), str(time)));
+}
+
+export async function declineSuggestion(key: string): Promise<Outcome> {
+  return act(() => handeln.decline(str(key)));
+}
+
+export async function acceptIdea(id: number): Promise<Outcome> {
+  return act(() => handeln.acceptIdea(Number(id)));
+}
+
+export async function declineIdea(id: number): Promise<Outcome> {
+  return act(() => handeln.declineIdea(Number(id)));
+}
+
+export async function freshIdeas(): Promise<Outcome> {
+  return act(async () => {
+    if (!hasClaude()) return { ok: false, error: "Der Schlüssel für Claude fehlt noch." };
+    try {
+      const count = await findIdeas(await loadToday());
+      if (count === null) return { ok: false, error: "Für heute reicht es mit Ideen. Morgen habe ich neue." };
+      return { ok: true, text: count === 0 ? "Gerade fällt mir nichts Gutes ein" : "Da sind neue Ideen" };
+    } catch (error) {
+      console.error("ideen:", (error as Error).message);
+      return { ok: false, error: describeError(error) };
+    }
+  });
+}
+
+// --- Gespräch ----------------------------------------------------------------
+
+export async function clearChat(): Promise<Outcome> {
+  return act(() => {
+    aufgaben.clearChat();
+    return { ok: true, text: "Gespräch geleert" };
+  });
+}
+
+/** Nimmt zurück, was Damon in einer Antwort getan hat. */
+export async function takeBackReceipt(messageId: number, index: number): Promise<Outcome> {
+  return act(() => {
+    const undo = aufgaben.takeReceipt(Number(messageId), Number(index))?.undo;
+    return undo ? handeln.takeBack(undo) : { ok: false, error: "Das ist schon zurückgenommen." };
+  });
+}
+
+// --- Einstellungen -----------------------------------------------------------
+
+export async function setFrequency(value: string): Promise<Outcome> {
+  return act(() => {
+    aufgaben.saveSetting("vorschlaege", parseFrequency(value));
+    return { ok: true, text: "Gespeichert" };
+  });
+}
+
+export async function setSwitch(name: "karte" | "ideen", on: boolean): Promise<Outcome> {
+  return act(() => {
+    if (name === "karte") switchCard(on === true);
+    if (name === "ideen") switchIdeas(on === true);
+    return { ok: true, text: "Gespeichert" };
+  });
+}
+
+export async function revokeAccess(clientId: string): Promise<Outcome> {
+  return act(() => {
+    revokeClient(str(clientId));
+    return { ok: true, text: "Zugang entzogen" };
+  });
 }
 
 // --- Push --------------------------------------------------------------------
@@ -202,12 +247,14 @@ export async function subscribe(subscription: Subscription): Promise<boolean> {
   if (typeof endpoint !== "string" || !endpoint.startsWith("https://")) return false;
   if (typeof keys?.p256dh !== "string" || typeof keys.auth !== "string") return false;
   saveSubscription({ endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } });
+  // Das neue Gerät soll die Heute-Karte gleich bekommen, nicht erst bei der nächsten Änderung.
+  aufgaben.saveSetting("karte-stand", "");
   return true;
 }
 
 export async function unsubscribe(endpoint: string): Promise<void> {
   await requireLogin();
-  removeSubscription(String(endpoint));
+  removeSubscription(str(endpoint));
 }
 
 export async function testPush(): Promise<number> {

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { Icon } from "@/components/icon";
+
 type InstallEvent = Event & { prompt: () => Promise<unknown> };
 
 /** Damon als App ablegen. Android und PC bieten einen Knopf, das iPhone nur den Weg von Hand. */
@@ -10,8 +12,7 @@ export function Install() {
   const [state, setState] = useState<"unklar" | "drin" | "iphone">("unklar");
 
   useEffect(() => {
-    const standalone = matchMedia("(display-mode: standalone)").matches;
-    if (standalone) setState("drin");
+    if (matchMedia("(display-mode: standalone)").matches) setState("drin");
     else if (/iPhone|iPad/.test(navigator.userAgent)) setState("iphone");
     const remember = (event: Event) => {
       event.preventDefault();
@@ -26,12 +27,15 @@ export function Install() {
     };
   }, []);
 
-  if (state === "drin") return <p>Damon liegt schon als App auf diesem Gerät.</p>;
+  if (state === "drin") return <p>Damon liegt schon als App auf diesem Gerät. Lang auf sein Symbol drücken führt direkt zum Einkauf und ins Gespräch.</p>;
   if (offer) {
     return (
-      <div className="reihe">
-        <button className="knopf" onClick={async () => { await offer.prompt(); setOffer(null); }}>Als App ablegen</button>
-      </div>
+      <>
+        <p>Als App startet Damon ohne Browserleiste und darf sich melden.</p>
+        <button type="button" className="knopf klein" onClick={async () => { await offer.prompt(); setOffer(null); }}>
+          <Icon name="plus" size={18} />Als App ablegen
+        </button>
+      </>
     );
   }
   return state === "iphone" ? (

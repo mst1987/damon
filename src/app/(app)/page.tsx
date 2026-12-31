@@ -1,167 +1,125 @@
 import Link from "next/link";
 
-import {
-  acceptSuggestion,
-  addToShopping,
-  closeDay,
-  complete,
-  declineSuggestion,
-  postpone,
-} from "@/aktionen";
-import { DoneTask, OpenTask } from "@/components/aufgabe";
+import { closeDay, completeTask, laterTask } from "@/aktionen";
+import { NewTask } from "@/components/aufgabenblatt";
 import { Stage } from "@/components/buehne";
-import { ActionForm, Submit } from "@/components/formular";
 import { Icon } from "@/components/icon";
+import { Wordmark } from "@/components/logo";
+import { PushHint } from "@/components/push-schalter";
+import { MiniShelf } from "@/components/regal";
+import { DaySheet } from "@/components/kalenderblatt";
+import { DayList, DoneList, HomeList, LaterList } from "@/components/tagesliste";
+import { Act } from "@/components/tun";
+import { Proposals } from "@/components/vorschlaege";
 import { requireLogin } from "@/lib/auth";
-import { phaseOf, pinsFor } from "@/lib/buehne";
+import { greetingFor, phaseOf, pinsFor } from "@/lib/buehne";
 import { loadToday } from "@/lib/heute";
-import { dayLine, moodFor, pickNext } from "@/lib/plan";
-import { formatDay } from "@/lib/zeit";
+import { dayLine, moodFor, pickNext, type PlanItem } from "@/lib/plan";
+import { pushKey } from "@/lib/push";
+import { addDays, formatDay, sinceDay, type Now } from "@/lib/zeit";
 
 export const dynamic = "force-dynamic";
 
+/** Warum gerade diese Aufgabe oben steht. */
+function reason({ item, waiting }: { item: PlanItem; waiting: boolean }, now: Now): string {
+  if (waiting) return `Als Nächstes, um ${item.time}`;
+  if (item.day && item.day < now.day) return `${item.source === "haushalt" ? "Haushalt, liegt" : "Liegt"} ${sinceDay(item.day, now.day)}`;
+  return item.time ? `Jetzt dran, seit ${item.time}` : item.source === "haushalt" ? "Haushalt, heute dran" : "Jetzt dran";
+}
+
 export default async function TodayPage() {
   await requireLogin();
-  const { now, household, open, done, closed, upcoming, suggestions } = await loadToday();
+  const { now, household, open, done, closed, upcoming, ahead, suggestions, ideas } = await loadToday();
   const next = closed ? null : pickNext(open, now);
   const mood = moodFor({ open, doneCount: done.length, closed, now });
+  const home = household.status === "da" ? household.data : null;
+  const [fromHome, own] = [open.filter(({ source }) => source === "haushalt"), open.filter(({ source }) => source === "damon")];
+  const publicKey = pushKey();
+  const tomorrowMeal = home?.meals.find(({ day }) => day === addDays(now.day, 1));
 
   return (
-    <>
-      <Stage
-        mood={mood}
-        phase={closed ? "nacht" : phaseOf(now.time)}
-        time={now.time}
-        pins={pinsFor(open, done, now.day)}
-      >
-          <p className="datum">
-            {formatDay(now.day)}. {dayLine(open, done.length, now)}
-          </p>
-          {next ? (
-            <>
-              <p className="wann">
-                {next.waiting
-                  ? `Als Nächstes, um ${next.item.time} Uhr`
-                  : next.item.time && next.item.day === now.day
-                    ? `Jetzt dran, ${next.item.time} Uhr`
-                    : "Jetzt dran"}
-              </p>
-              <h1>{next.item.title}</h1>
-              <div className="reihe">
-                <ActionForm key={next.item.id} action={complete}>
-                  <input type="hidden" name="id" value={next.item.id} />
-                  <input type="hidden" name="quelle" value={next.item.source} />
-                  <Submit className="knopf gross" celebrate>Erledigt</Submit>
-                </ActionForm>
-                <form action={postpone}>
-                  <input type="hidden" name="id" value={next.item.id} />
-                  <input type="hidden" name="quelle" value={next.item.source} />
-                  <Submit className="knopf gross rand">15 Min. später</Submit>
-                </form>
+    <div className="heute">
+      <Stage mood={mood} phase={closed ? "nacht" : phaseOf(now.time)} now={now} pins={pinsFor(open, done, now.day)} greeting={greetingFor(now, open.length)}>
+        <div className="kopfzeile">
+          <Wordmark />
+          <Link href="/abend" className="glas rund" aria-label="Tag abschließen"><Icon name="abend" /></Link>
+          <NewTask className="glas rund"><Icon name="plus" size={26} /></NewTask>
+        </div>
+        {next ? (
+          <>
+            <div className="dran" key={next.item.id}>
+              {next.item.source === "haushalt" && <DaySheet day={next.item.day ?? now.day} today={now.day} size="gross" />}
+              <div>
+                <p className="lage">{reason(next, now)}</p>
+                <h1>{next.item.title}</h1>
               </div>
-            </>
-          ) : closed ? (
-            <>
-              <h1>Feierabend</h1>
-              <p>Bis morgen melde ich mich nicht mehr.</p>
-              <form action={closeDay}>
-                <input type="hidden" name="zu" value="0" />
-                <Submit className="knopf rand">Tag wieder öffnen</Submit>
-              </form>
-            </>
-          ) : done.length > 0 ? (
-            <>
-              <h1>Alles geschafft</h1>
-              <Link className="knopf rand" href="/abend">Tag abschließen</Link>
-            </>
-          ) : (
-            <>
-              <h1>Was hast du heute vor?</h1>
-              <p>Trag die erste Sache ein, ich erinnere dich daran.</p>
-            </>
-          )}
+            </div>
+            <div className="reihe" key={next.item.id}>
+              <Act action={completeTask.bind(null, next.item.source, next.item.id)} className="knopf haupt" celebrate>Erledigt</Act>
+              <Act action={laterTask.bind(null, next.item.source, next.item.id, 15)} className="knopf glas">15 Min. später</Act>
+              <Link href={`/chat?hilfe=${encodeURIComponent(`${next.item.source}:${next.item.id}`)}`} className="knopf glas nur-zeichen" aria-label="Hilf mir dabei"><Icon name="hilfe" /></Link>
+            </div>
+          </>
+        ) : closed ? (
+          <>
+            <p className="lage">{formatDay(now.day)}</p>
+            <h1>Feierabend</h1>
+            <div className="reihe"><Act action={closeDay.bind(null, false)} className="knopf glas">Tag wieder öffnen</Act></div>
+          </>
+        ) : (
+          <>
+            <p className="lage">{formatDay(now.day)}</p>
+            <h1>{done.length > 0 ? "Alles geschafft" : "Was hast du heute vor?"}</h1>
+            <div className="reihe">
+              {done.length > 0 ? (
+                <Link className="knopf glas" href="/abend">Tag abschließen</Link>
+              ) : (
+                <Link className="knopf glas" href="/chat">Mit Damon planen</Link>
+              )}
+            </div>
+          </>
+        )}
       </Stage>
 
-      <div className="spalten heute">
-      {suggestions.length > 0 && (
-        <section className="vorschlaege">
-          <h2><Icon name="idee" /> Ich schlage vor</h2>
-          <ul className="liste">
-            {suggestions.map((entry) => (
-              <li key={entry.key} className="vorschlag">
-                <p>{entry.text}</p>
-                <div className="reihe">
-                  <ActionForm action={acceptSuggestion}>
-                    <input type="hidden" name="key" value={entry.key} />
-                    <input type="hidden" name="zeit" value={"time" in entry.action ? entry.action.time : ""} />
-                    <Submit>{entry.accept}</Submit>
-                  </ActionForm>
-                  <form action={declineSuggestion}>
-                    <input type="hidden" name="key" value={entry.key} />
-                    <Submit className="knopf leise">Nein</Submit>
-                  </form>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <div className="spalten">
+        <div className="tagwerk">
+          {publicKey && <PushHint publicKey={publicKey} />}
+          <header className="titelzeile">
+            <h2>{formatDay(now.day)}</h2>
+            <p>{dayLine(open, done.length, now)}</p>
+          </header>
+          {fromHome.length > 0 && <HomeList open={fromHome} now={now} />}
+          <section>
+            <h2>Dein Plan</h2>
+            {own.length > 0 && <DayList open={own} now={now} />}
+            <NewTask className="dazu-zeile"><span><Icon name="plus" size={22} /></span>Etwas eintragen</NewTask>
+          </section>
+          <DoneList items={done} />
+        </div>
 
-        <section>
-          <h2>Dein Tag</h2>
-          {open.length + done.length === 0 && <p className="gedaempft">Noch nichts eingetragen.</p>}
-          <ul className="liste">
-            {open.map((item) => (
-              <OpenTask key={`${item.source}-${item.id}`} item={item} now={now} />
-            ))}
-            {done.map((item) => (
-              <DoneTask key={item.id} item={item} />
-            ))}
-          </ul>
-          {upcoming.length > 0 && (
-            <>
-              <h2>Später</h2>
-              <ul className="liste">
-                {upcoming.map((item) => (
-                  <OpenTask key={item.id} item={item} now={now} showDay />
-                ))}
-              </ul>
-            </>
-          )}
-        </section>
-
-        <div>
-          {household.status === "da" && (
-            <section>
-              <h2>Einkaufsliste</h2>
-              {household.data.shopping.length > 0 ? (
-                <ul className="artikel">
-                  {household.data.shopping.map((name, index) => (
-                    <li key={`${name}-${index}`}>{name}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="gedaempft">Die Liste ist leer.</p>
-              )}
-              <ActionForm action={addToShopping} className="zeile">
-                <input name="artikel" required maxLength={100} aria-label="Artikel" placeholder="Was fehlt?" autoComplete="off" />
-                <Submit className="rund" label="Auf die Liste setzen"><Icon name="plus" size={22} /></Submit>
-              </ActionForm>
-              {household.data.meal && (
-                <p className="gibt-es"><Icon name="essen" /> Heute gibt es {household.data.meal}.</p>
-              )}
-            </section>
+        <div className="daneben">
+          <Proposals suggestions={suggestions} ideas={ideas} />
+          {home && <MiniShelf articles={home.shopping} cart={home.cart.length} />}
+          {home && (home.meal || tomorrowMeal) && (
+            <p className="gericht">
+              <Icon name="essen" size={26} />
+              <span>
+                {home.meal ? `Heute gibt es ${home.meal}` : "Heute ist nichts geplant"}
+                {tomorrowMeal && <small>Morgen {tomorrowMeal.title}</small>}
+              </span>
+            </p>
           )}
           {household.status === "fehler" && (
+            <p className="stoerung"><Icon name="achtung" size={20} />Die Haushaltsaufgaben fehlen gerade. {household.reason}</p>
+          )}
+          {upcoming.length + ahead.length > 0 && (
             <section>
-              <h2>Haushalt</h2>
-              <p className="gedaempft">
-                Die Haushaltsaufgaben fehlen gerade. {household.reason}
-              </p>
+              <h2>Demnächst</h2>
+              <LaterList items={[...upcoming, ...ahead]} now={now} />
             </section>
           )}
         </div>
       </div>
-    </>
+    </div>
   );
 }

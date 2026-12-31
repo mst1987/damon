@@ -13,6 +13,8 @@ export type Message = {
   actions?: { action: "erledigt" | "spaeter" | "ja" | "nein"; title: string }[];
   /** Geht mit dem Knopfdruck an `/api/hinweis`. */
   payload?: Record<string, string>;
+  /** Ohne Ton und Vibration, und sie bleibt liegen. Für die Heute-Karte. */
+  quiet?: boolean;
 };
 export type Subscription = { endpoint: string; keys: { p256dh: string; auth: string } };
 
@@ -38,6 +40,10 @@ function subscriptions(): Subscription[] {
     auth: string;
   }[];
   return rows.map(({ endpoint, p256dh, auth }) => ({ endpoint, keys: { p256dh, auth } }));
+}
+
+export function hasDevices(): boolean {
+  return pushKey() !== null && database().prepare("SELECT 1 FROM push_subscription LIMIT 1").get() !== undefined;
 }
 
 /** Schickt an alle Geräte. Rückgabe: wie viele die Nachricht angenommen haben. */

@@ -1,6 +1,12 @@
 import "@fontsource-variable/schibsted-grotesk";
 import "@fontsource-variable/jetbrains-mono";
-import "./globals.css";
+import "./stil/grund.css";
+import "./stil/figur.css";
+import "./stil/nummern.css";
+import "./stil/buehne.css";
+import "./stil/seiten.css";
+import "./stil/einkauf.css";
+import "./stil/chat.css";
 
 import type { Metadata, Viewport } from "next";
 
@@ -17,7 +23,12 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#3a1d3f",
+  // Die Tastatur schiebt das Schreibfeld hoch, statt es zu verdecken.
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f8f3f9" },
+    { media: "(prefers-color-scheme: dark)", color: "#150b18" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

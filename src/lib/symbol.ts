@@ -3,7 +3,7 @@
 export type TaskSymbol =
   | "muell" | "einkauf" | "putzen" | "telefon" | "brief" | "sport" | "geld" | "haus" | "pflanze"
   | "buch" | "arbeit" | "werkzeug" | "arzt" | "auto" | "essen" | "pfote" | "termin" | "geschenk"
-  | "waesche" | "schlaf" | "aufgabe";
+  | "waesche" | "schlaf" | "schuh" | "aufgabe";
 
 /**
  * Das erste Treffende gewinnt, deshalb steht das Besondere vor dem Allgemeinen:
@@ -18,7 +18,8 @@ const WORDS: [TaskSymbol, RegExp][] = [
   ["geld", /rechnung|steuer|überweis|bezahl|konto|\bbank|versicherung|vertrag|kündig/],
   ["telefon", /anruf|telefon|zurückrufen/],
   ["brief", /\be?-?mail|brief|\bpost\b|paket|schreiben|antwort|formular|antrag/],
-  ["sport", /sport|training|trainieren|joggen|laufen gehen|\blaufen\b|fitness|yoga|spazier|schwimm|radfahren/],
+  ["schuh", /spazier|joggen|laufen gehen|\blaufen\b|wander|schritte/],
+  ["sport", /sport|training|trainieren|fitness|yoga|schwimm|radfahren/],
   ["auto", /\bauto|tanken|reifen|tüv|werkstatt|bahn|fahren/],
   ["pflanze", /gießen|pflanz|garten|rasen|blumen|balkon/],
   ["essen", /kochen|essen|backen|frühstück|küche|spülmaschine|abwasch|geschirr/],
@@ -31,6 +32,14 @@ const WORDS: [TaskSymbol, RegExp][] = [
   ["termin", /termin|treffen|meeting|besprechung|besuch|verabred/],
   ["haus", /haus|wohnung|keller|zimmer|miete/],
 ];
+
+/** Die Farbe zum Zeichen; daran erkennt man eine Aufgabe, bevor man sie liest. */
+export const TONES: Record<TaskSymbol, string> = {
+  muell: "#6f9a5d", einkauf: "#ef8a3c", putzen: "#3f9fd0", telefon: "#2fa38b", brief: "#8b74d8", sport: "#e8593f",
+  geld: "#d19a1c", haus: "#b0704e", pflanze: "#4ea464", buch: "#5a7fd6", arbeit: "#7a5bb8", werkzeug: "#8a7f93",
+  arzt: "#e0607c", auto: "#4a86d6", essen: "#e07a3a", pfote: "#a8714a", termin: "#d8506a", geschenk: "#c45bb0",
+  waesche: "#3fa6be", schlaf: "#6c64c8", schuh: "#3d9c8c", aufgabe: "#8a6a92",
+};
 
 export function symbolFor(title: string): TaskSymbol {
   // `\b` kennt keine Umlaute; hier stehen sie nur im Wortinneren.

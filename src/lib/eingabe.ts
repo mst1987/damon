@@ -4,10 +4,10 @@ import { isDay, isTime } from "@/lib/zeit";
 
 export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
 
-const text = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
+const clean = (value: unknown) => (typeof value === "string" ? value.trim() : "");
 
-function checkTitle(form: FormData): Checked<string> {
-  const title = text(form, "titel");
+function checkTitle(value: unknown): Checked<string> {
+  const title = clean(value);
   if (!title) return { ok: false, error: "Bitte sag kurz, was zu tun ist." };
   if (title.length > 120) return { ok: false, error: "Das ist zu lang, bitte höchstens 120 Zeichen." };
   return { ok: true, value: title };
@@ -15,12 +15,12 @@ function checkTitle(form: FormData): Checked<string> {
 
 export type TaskInput = { title: string; day: string | null; time: string | null };
 
-export function parseTask(form: FormData): Checked<TaskInput> {
-  const title = checkTitle(form);
+export function checkTask(input: { title: unknown; day: unknown; time: unknown }): Checked<TaskInput> {
+  const title = checkTitle(input?.title);
   if (!title.ok) return title;
 
-  const day = text(form, "tag") || null;
-  const time = text(form, "uhrzeit") || null;
+  const day = clean(input.day) || null;
+  const time = clean(input.time) || null;
   if (day && !isDay(day)) return { ok: false, error: "Diesen Tag gibt es nicht." };
   if (time && !isTime(time)) return { ok: false, error: "Diese Uhrzeit gibt es nicht." };
   if (time && !day) return { ok: false, error: "Zur Uhrzeit fehlt noch der Tag." };
@@ -30,14 +30,14 @@ export function parseTask(form: FormData): Checked<TaskInput> {
 /** `days` sind die Wochentage als Ziffern, "12345" heisst Montag bis Freitag. */
 export type RoutineInput = { title: string; time: string | null; days: string };
 
-export function parseRoutine(form: FormData): Checked<RoutineInput> {
-  const title = checkTitle(form);
+export function checkRoutine(input: { title: unknown; days: unknown; time: unknown }): Checked<RoutineInput> {
+  const title = checkTitle(input?.title);
   if (!title.ok) return title;
 
-  const time = text(form, "uhrzeit") || null;
+  const time = clean(input.time) || null;
   if (time && !isTime(time)) return { ok: false, error: "Diese Uhrzeit gibt es nicht." };
 
-  const chosen = new Set(form.getAll("wochentag").map(String));
+  const chosen = new Set(clean(input.days));
   const days = ["1", "2", "3", "4", "5", "6", "7"].filter((day) => chosen.has(day)).join("");
   if (!days) return { ok: false, error: "Bitte mindestens einen Wochentag wählen." };
   return { ok: true, value: { title: title.value, time, days } };

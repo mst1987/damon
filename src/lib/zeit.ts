@@ -75,3 +75,43 @@ export function relativeDay(day: string, today: string): string {
   if (day === addDays(today, -1)) return "Gestern";
   return formatDay(day);
 }
+
+/** Wie viele Tage `day` vor `today` liegt; in der Zukunft negativ. */
+export function daysAgo(day: string, today: string): number {
+  return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86_400_000);
+}
+
+/** Wie lange etwas schon liegt: "heute", "seit gestern", "seit 3 Tagen", "seit 2 Wochen". */
+export function sinceDay(day: string, today: string): string {
+  const days = daysAgo(day, today);
+  if (days <= 0) return "heute";
+  if (days === 1) return "seit gestern";
+  if (days < 14) return `seit ${days} Tagen`;
+  return days < 60 ? `seit ${Math.floor(days / 7)} Wochen` : `seit ${Math.floor(days / 30)} Monaten`;
+}
+
+/** Dasselbe in Stufen. Daran hängen Farbe und Dicke eines Kalenderblatts. */
+export type Age = "kommt" | "heute" | "gestern" | "tage" | "woche";
+
+export function ageOf(day: string, today: string): Age {
+  const days = daysAgo(day, today);
+  if (days < 0) return "kommt";
+  return days === 0 ? "heute" : days === 1 ? "gestern" : days < 7 ? "tage" : "woche";
+}
+
+/** Die Tage, die man meistens meint. Was auf morgen oder heute fällt, steht nicht doppelt da. */
+export function dayChoices(today: string): { label: string; day: string }[] {
+  const tomorrow = addDays(today, 1);
+  const saturday = addDays(mondayOf(today), 5);
+  return [
+    { label: "Heute", day: today },
+    { label: "Morgen", day: tomorrow },
+    ...(saturday > tomorrow ? [{ label: "Samstag", day: saturday }] : []),
+    ...(nextMonday(today) > tomorrow ? [{ label: "Nächste Woche", day: nextMonday(today) }] : []),
+  ];
+}
+
+/** "Milch", "Milch und Brot", "Milch, Brot und Eier" */
+export function enumerate(names: readonly string[]): string {
+  return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} und ${names.at(-1)}`;
+}

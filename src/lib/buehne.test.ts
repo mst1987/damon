@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { phaseOf, pinsFor, position } from "@/lib/buehne";
+import { greetingFor, isNewYear, phaseOf, pinsFor, position } from "@/lib/buehne";
 import type { PlanItem } from "@/lib/plan";
 import { symbolFor } from "@/lib/symbol";
 
@@ -42,5 +42,21 @@ describe("symbolFor", () => {
       Irgendwas: "aufgabe",
     };
     for (const [title, symbol] of Object.entries(cases)) expect([title, symbolFor(title)]).toEqual([title, symbol]);
+  });
+});
+
+describe("Besondere Tage", () => {
+  it("zünden das Feuerwerk nur um den Jahreswechsel", () => {
+    expect(isNewYear({ day: "2026-12-31", time: "17:59" })).toBe(false);
+    expect(isNewYear({ day: "2026-12-31", time: "23:50" })).toBe(true);
+    expect(isNewYear({ day: "2027-01-01", time: "00:10" })).toBe(true);
+    expect(isNewYear({ day: "2027-01-01", time: "12:00" })).toBe(false);
+    expect(isNewYear({ day: "2027-01-02", time: "00:10" })).toBe(false);
+  });
+
+  it("bekommen ihren eigenen Gruß", () => {
+    expect(greetingFor({ day: "2027-01-01", time: "10:00" }, 3)).toBe("Frohes neues Jahr 2027!");
+    expect(greetingFor({ day: "2027-01-07", time: "07:00" }, 3)).toBe("Guten Morgen!");
+    expect(greetingFor({ day: "2027-01-07", time: "18:00" }, 1)).toContain("Eins noch");
   });
 });

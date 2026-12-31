@@ -1,10 +1,10 @@
 import "server-only";
 
-import { parseHousehold, type Household } from "@/lib/haushalt-daten";
+import { parseHistory, parseHousehold, type Household } from "@/lib/haushalt-daten";
 
 /**
  * Die Verbindung zum Haushaltshilfer (`/api/damon/*` dort). Damon speichert
- * nichts davon: Die Aufgaben gehören dem Haushalt, hier werden sie nur
+ * die Aufgaben nicht: Sie gehören dem Haushalt, hier werden sie nur
  * eingeplant. Ist er nicht erreichbar, läuft der Rest des Tages weiter.
  */
 
@@ -21,18 +21,32 @@ function connection(): { url: string; secret: string } | null {
   return url && secret ? { url, secret } : null;
 }
 
-async function call(path: string, init: RequestInit = {}): Promise<Response> {
+async function call(path: string, method = "GET", body?: unknown): Promise<Response> {
   const target = connection();
   if (!target) throw new Error("nicht eingerichtet");
   return fetch(`${target.url}/api/damon/${path}`, {
-    ...init,
+    method,
     headers: { Authorization: `Bearer ${target.secret}` },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
     cache: "no-store",
     // Der Schlüssel soll keiner Weiterleitung zu einer anderen Adresse folgen.
     redirect: "error",
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 }
+
+/** Für Änderungen: der Inhalt der Antwort oder `null`, wenn es nicht geklappt hat. */
+async function change(path: string, method: string, body?: unknown): Promise<Record<string, unknown> | null> {
+  try {
+    const response = await call(path, method, body);
+    return response.ok ? ((await response.json()) as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+const task = (id: string) => `aufgaben/${encodeURIComponent(id)}`;
+const article = (id: string) => `einkauf/${encodeURIComponent(id)}`;
 
 export async function loadHousehold(): Promise<HouseholdState> {
   if (!connection()) return { status: "aus" };
@@ -50,19 +64,50 @@ export async function loadHousehold(): Promise<HouseholdState> {
   }
 }
 
-export async function completeHouseholdTask(id: string): Promise<boolean> {
-  try {
-    return (await call(`aufgaben/${encodeURIComponent(id)}/erledigt`, { method: "POST" })).ok;
-  } catch {
-    return false;
-  }
+export async function loadHistory(): Promise<{ day: string; title: string }[]> {
+  return parseHistory(await change("verlauf", "GET"));
 }
 
-export async function addShoppingItem(name: string): Promise<boolean> {
-  try {
-    const body = JSON.stringify({ artikel: [{ name }] });
-    return (await call("einkauf", { method: "POST", body })).ok;
-  } catch {
-    return false;
-  }
+export async function completeHouseholdTask(id: string): Promise<boolean> {
+  return (await change(`${task(id)}/erledigt`, "POST")) !== null;
+}
+
+/** `before` ist die alte Fälligkeit; nur damit lässt sich der Schritt zurücknehmen. */
+export async function shiftHouseholdTask(
+  id: string,
+  aktion: "morgen" | "auslassen"
+): Promise<{ before: string | null } | null> {
+  const answer = await change(task(id), "PATCH", { aktion });
+  return answer && { before: typeof answer.vorher === "string" ? answer.vorher : null };
+}
+
+export async function reopenHouseholdTask(id: string): Promise<boolean> {
+  return (await change(task(id), "PATCH", { aktion: "oeffnen" })) !== null;
+}
+
+export async function restoreHouseholdTask(id: string, due: string): Promise<boolean> {
+  return (await change(task(id), "PATCH", { aktion: "zurueck", faellig: due })) !== null;
+}
+
+export async function addArticles(
+  articles: readonly { name: string; amount: string | null }[]
+): Promise<{ added: string[]; already: string[] } | null> {
+  const names = (value: unknown) =>
+    Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === "string") : [];
+  const answer = await change("einkauf", "POST", {
+    artikel: articles.map(({ name, amount }) => ({ name, ...(amount && { menge: amount }) })),
+  });
+  return answer && { added: names(answer.hinzugefuegt), already: names(answer.schonDa) };
+}
+
+export async function putInCart(id: string, imWagen: boolean): Promise<boolean> {
+  return (await change(article(id), "PATCH", { imWagen })) !== null;
+}
+
+export async function removeArticle(id: string): Promise<boolean> {
+  return (await change(article(id), "DELETE")) !== null;
+}
+
+export async function clearCart(): Promise<boolean> {
+  return (await change("einkauf", "DELETE")) !== null;
 }
