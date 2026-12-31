@@ -1,0 +1,148 @@
+import { describe, expect, it } from "vitest";
+
+import { dailyDue, dueReminders, eveningText, morningText } from "@/lib/erinnerung";
+import { parseRoutine, parseTask } from "@/lib/eingabe";
+import { dayLine, isLate, moodFor, pickNext, sortPlan, type PlanItem } from "@/lib/plan";
+import { addDays, isDay, mondayOf, nextMonday, postponeTime, relativeDay, weekday } from "@/lib/zeit";
+
+const NOW = { day: "2027-01-07", time: "10:00" };
+
+const item = (title: string, time: string | null = null, day: string | null = NOW.day): PlanItem => ({
+  id: title,
+  source: "damon",
+  title,
+  day,
+  time,
+  routine: false,
+});
+
+describe("zeit", () => {
+  it("rechnet über Monate und die Zeitumstellung hinweg", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2027-03-27", 1)).toBe("2027-03-28");
+    expect(addDays("2027-03-28", 1)).toBe("2027-03-29");
+  });
+
+  it("kennt Wochentage und Montage", () => {
+    expect(weekday("2027-01-03")).toBe(7);
+    expect(mondayOf("2027-01-03")).toBe("2026-12-28");
+    expect(nextMonday("2027-01-07")).toBe("2027-01-11");
+    expect(nextMonday("2027-01-11")).toBe("2027-01-18");
+  });
+
+  it("lehnt Tage ab, die es nicht gibt", () => {
+    expect(isDay("2027-02-30")).toBe(false);
+    expect(isDay("2028-02-29")).toBe(true);
+  });
+
+  it("schiebt ab der späteren von Uhrzeit und jetzt auf, höchstens bis 23:55", () => {
+    expect(postponeTime("09:00", "10:02", 15)).toBe("10:20");
+    expect(postponeTime("14:00", "10:02", 15)).toBe("14:15");
+    expect(postponeTime(null, "23:50", 30)).toBe("23:55");
+  });
+
+  it("nennt nahe Tage beim Namen", () => {
+    expect(relativeDay("2027-01-08", NOW.day)).toBe("Morgen");
+    expect(relativeDay("2027-01-11", NOW.day)).toBe("Montag, 11. Januar");
+  });
+});
+
+describe("pickNext", () => {
+  it("nimmt, was seine Uhrzeit erreicht hat, vor allem anderen", () => {
+    const next = pickNext([item("frei"), item("alt", null, "2027-01-05"), item("neun", "09:00")], NOW);
+    expect(next).toMatchObject({ item: { title: "neun" }, waiting: false });
+  });
+
+  it("zieht eine Uhrzeit eine Viertelstunde vor", () => {
+    expect(pickNext([item("frei"), item("gleich", "10:15")], NOW)?.item.title).toBe("gleich");
+    expect(pickNext([item("frei"), item("später", "10:20")], NOW)?.item.title).toBe("frei");
+  });
+
+  it("holt Liegengebliebenes vor Aufgaben ohne Uhrzeit", () => {
+    expect(pickNext([item("frei"), item("alt", "18:00", "2027-01-05")], NOW)?.item.title).toBe("alt");
+  });
+
+  it("kündigt den nächsten Termin nur an, wenn sonst nichts da ist", () => {
+    expect(pickNext([item("abends", "18:00")], NOW)).toMatchObject({ waiting: true });
+    expect(pickNext([], NOW)).toBeNull();
+  });
+});
+
+describe("Tagesbild", () => {
+  it("sortiert Liegengebliebenes nach vorn und Uhrzeitloses nach hinten", () => {
+    const sorted = sortPlan([item("frei"), item("b", "12:00"), item("a", "08:00"), item("alt", null, "2027-01-01")], NOW.day);
+    expect(sorted.map((entry) => entry.title)).toEqual(["alt", "a", "b", "frei"]);
+  });
+
+  it("wählt Damons Stimmung", () => {
+    const base = { doneCount: 1, closed: false, now: NOW };
+    expect(moodFor({ ...base, open: [], closed: true })).toBe("schlaeft");
+    expect(moodFor({ ...base, open: [] })).toBe("fertig");
+    expect(moodFor({ ...base, open: [], doneCount: 0 })).toBe("bereit");
+    expect(moodFor({ ...base, open: [item("a", "09:00")] })).toBe("erinnert");
+    expect(moodFor({ ...base, open: [item("a", "11:00")] })).toBe("bereit");
+  });
+
+  it("nennt, was von früher liegt", () => {
+    expect(dayLine([item("a"), item("b", null, "2027-01-01")], 0, NOW)).toBe(
+      "2 Dinge stehen noch an, eine davon von früher."
+    );
+    expect(dayLine([], 2, NOW)).toContain("geschafft");
+    expect(isLate(item("ohne Tag", null, null), NOW)).toBe(false);
+  });
+});
+
+describe("Erinnerungen", () => {
+  const task = (time: string, reminded: number, day = NOW.day) => ({ id: "a", title: "A", day, time, reminded });
+
+  it("meldet sich zur Uhrzeit, nach einer halben Stunde noch einmal, dann nicht mehr", () => {
+    expect(dueReminders([task("10:01", 0)], NOW)).toEqual([]);
+    expect(dueReminders([task("10:00", 0)], NOW)).toMatchObject([{ stage: 1, send: true }]);
+    expect(dueReminders([task("09:45", 1)], NOW)).toEqual([]);
+    expect(dueReminders([task("09:30", 1)], NOW)).toMatchObject([{ stage: 2, send: true }]);
+    expect(dueReminders([task("09:00", 2)], NOW)).toEqual([]);
+  });
+
+  it("vermerkt lange Verpasstes nur und lässt andere Tage in Ruhe", () => {
+    expect(dueReminders([task("07:00", 0)], NOW)).toMatchObject([{ stage: 2, send: false }]);
+    expect(dueReminders([task("09:00", 0, "2027-01-06")], NOW)).toEqual([]);
+  });
+
+  it("schickt Tagesmeldungen einmal und nicht verspätet", () => {
+    expect(dailyDue("07:30", { ...NOW, time: "07:29" }, false)).toBe(false);
+    expect(dailyDue("07:30", { ...NOW, time: "07:31" }, false)).toBe(true);
+    expect(dailyDue("07:30", { ...NOW, time: "07:31" }, true)).toBe(false);
+    expect(dailyDue("07:30", NOW, false)).toBe(false);
+  });
+
+  it("schweigt, wenn nichts ansteht", () => {
+    expect(morningText([])).toBeNull();
+    expect(eveningText(0)).toBeNull();
+    expect(morningText(["A", "B", "C"])?.text).toBe("Zuerst: A, dann 2 weitere.");
+  });
+});
+
+describe("Eingaben", () => {
+  const form = (entries: [string, string][]) => {
+    const data = new FormData();
+    for (const [name, value] of entries) data.append(name, value);
+    return data;
+  };
+
+  it("prüft Aufgaben", () => {
+    expect(parseTask(form([["titel", " Müll "], ["tag", "2027-01-08"], ["uhrzeit", "07:00"]]))).toEqual({
+      ok: true,
+      value: { title: "Müll", day: "2027-01-08", time: "07:00" },
+    });
+    expect(parseTask(form([["titel", " "]])).ok).toBe(false);
+    expect(parseTask(form([["titel", "a"], ["uhrzeit", "07:00"]])).ok).toBe(false);
+    expect(parseTask(form([["titel", "a"], ["tag", "2027-02-30"]])).ok).toBe(false);
+  });
+
+  it("ordnet Wochentage und verlangt mindestens einen", () => {
+    expect(parseRoutine(form([["titel", "Sport"], ["wochentag", "5"], ["wochentag", "1"], ["wochentag", "9"]]))).toMatchObject({
+      value: { days: "15" },
+    });
+    expect(parseRoutine(form([["titel", "Sport"]])).ok).toBe(false);
+  });
+});

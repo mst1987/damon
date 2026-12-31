@@ -1,0 +1,37 @@
+# Start:  docker compose up -d --build
+services:
+  damon:
+    build:
+      context: .
+      args:
+        NODE_HEAP_MB: ${NODE_HEAP_MB:-1536}
+    image: damon
+    container_name: damon
+    restart: unless-stopped
+    mem_limit: 384m
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    environment:
+      # Ohne diese beiden startet der Container gar nicht erst.
+      DAMON_PASSWORT: ${DAMON_PASSWORT:?fehlt in der .env}
+      AUTH_SECRET: ${AUTH_SECRET:?fehlt in der .env}
+      TZ: ${TZ:-Europe/Berlin}
+      HAUSHALT_URL: ${HAUSHALT_URL:-}
+      HAUSHALT_SECRET: ${HAUSHALT_SECRET:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+    volumes:
+      - daten:/daten
+    # Nur auf dem Server selbst erreichbar. Davor gehört ein Proxy mit HTTPS.
+    ports: ["${HTTP_PORT:-127.0.0.1:3200}:3200"]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3200/api/gesund"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+volumes:
+  daten:
