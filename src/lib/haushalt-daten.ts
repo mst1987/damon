@@ -13,7 +13,7 @@ export function parseHousehold(value: unknown): Household | null {
 
   return {
     tasks: aufgaben.flatMap((entry): PlanItem[] => {
-      const { id, titel, faellig, uhrzeit, wiederkehrend } = record(entry);
+      const { id, titel, faellig, uhrzeit, wiederkehrend, erinnert } = record(entry);
       if (typeof id !== "string" || typeof titel !== "string") return [];
       return [
         {
@@ -23,6 +23,7 @@ export function parseHousehold(value: unknown): Household | null {
           day: typeof faellig === "string" && isDay(faellig) ? faellig : null,
           time: typeof uhrzeit === "string" && isTime(uhrzeit) ? uhrzeit : null,
           routine: wiederkehrend === true,
+          ...(erinnert === true && { notified: true }),
         },
       ];
     }),

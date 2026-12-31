@@ -86,7 +86,7 @@ export function reminderTasks(today: string, db: DatabaseSync = database()): Rem
   const rows = db
     .prepare(`SELECT ${COLUMNS} FROM task WHERE ${OPEN} AND day = ? AND time IS NOT NULL ORDER BY time`)
     .all(today) as TaskRow[];
-  return rows.map(({ id, title, day, time, reminded }) => ({ id, title, day, time, reminded }));
+  return rows.map(({ id, title, day, time, reminded }) => ({ id, source: "damon", title, day, time, reminded }));
 }
 
 export function markReminded(id: string, stage: number, db: DatabaseSync = database()): void {
@@ -139,6 +139,107 @@ export function moveTask(id: string, day: string, db: DatabaseSync = database())
   db.prepare(
     `UPDATE task SET day = ?, reminded = 0 WHERE id = ? AND routine_id IS NULL AND ${OPEN}`
   ).run(day, id);
+}
+
+/** Gibt einer Aufgabe heute eine Uhrzeit, auch wenn sie von früher liegt. */
+export function scheduleTask(id: string, now: Now, time: string, db: DatabaseSync = database()): void {
+  db.prepare(`UPDATE task SET day = ?, time = ?, reminded = 0 WHERE id = ? AND ${OPEN}`).run(
+    now.day,
+    time,
+    id
+  );
+}
+
+/** Von Hand Eingetragenes, das in den letzten vier Wochen an mindestens drei Tagen geschafft wurde. */
+export function repeatedTasks(
+  today: string,
+  db: DatabaseSync = database()
+): { title: string; days: string[] }[] {
+  const rows = db
+    .prepare(
+      `SELECT min(title) AS title, group_concat(DISTINCT done_day) AS days FROM task
+       WHERE routine_id IS NULL AND done_day > ?
+         AND lower(title) NOT IN (SELECT lower(title) FROM routine)
+       GROUP BY lower(title) HAVING count(DISTINCT done_day) >= 3 ORDER BY title`
+    )
+    .all(addDays(today, -28)) as { title: string; days: string }[];
+  return rows.map((row) => ({ title: row.title, days: row.days.split(",") }));
+}
+
+// --- Haushalt ----------------------------------------------------------------
+
+export type HouseholdMark = { time: string | null; reminded: number };
+
+export function householdMarks(day: string, db: DatabaseSync = database()): Map<string, HouseholdMark> {
+  const rows = db
+    .prepare("SELECT id, time, reminded FROM household_mark WHERE day = ?")
+    .all(day) as (HouseholdMark & { id: string })[];
+  return new Map(rows.map(({ id, time, reminded }) => [id, { time, reminded }]));
+}
+
+/** Damons eigene Uhrzeit für heute. Im Haushaltshilfer ändert sich dadurch nichts. */
+export function scheduleHousehold(id: string, day: string, time: string, db: DatabaseSync = database()): void {
+  db.prepare(
+    `INSERT INTO household_mark (id, day, time) VALUES (?, ?, ?)
+     ON CONFLICT (id, day) DO UPDATE SET time = excluded.time, reminded = 0`
+  ).run(id, day, time);
+}
+
+export function markHouseholdReminded(id: string, day: string, stage: number, db: DatabaseSync = database()): void {
+  db.prepare(
+    `INSERT INTO household_mark (id, day, reminded) VALUES (?, ?, ?)
+     ON CONFLICT (id, day) DO UPDATE SET reminded = excluded.reminded`
+  ).run(id, day, stage);
+}
+
+// --- Vorschläge --------------------------------------------------------------
+
+export function dismissedKeys(today: string, db: DatabaseSync = database()): Set<string> {
+  const rows = db.prepare("SELECT key FROM dismissed WHERE until >= ?").all(today) as { key: string }[];
+  return new Set(rows.map((row) => row.key));
+}
+
+export function dismiss(key: string, until: string, db: DatabaseSync = database()): void {
+  db.prepare("INSERT OR REPLACE INTO dismissed (key, until) VALUES (?, ?)").run(key, until);
+}
+
+export function setting(name: string, db: DatabaseSync = database()): string | null {
+  const row = db.prepare("SELECT value FROM setting WHERE name = ?").get(name) as { value: string } | undefined;
+  return row?.value ?? null;
+}
+
+export function saveSetting(name: string, value: string, db: DatabaseSync = database()): void {
+  db.prepare("INSERT OR REPLACE INTO setting (name, value) VALUES (?, ?)").run(name, value);
+}
+
+// --- Gespräch ----------------------------------------------------------------
+
+export type ChatMessage = { id: number; role: "user" | "assistant"; text: string };
+
+/** Die letzten Nachrichten, älteste zuerst. */
+export function chatMessages(limit: number, db: DatabaseSync = database()): ChatMessage[] {
+  const rows = db
+    .prepare("SELECT id, role, text FROM chat ORDER BY id DESC LIMIT ?")
+    .all(limit) as ChatMessage[];
+  return rows.map((row) => ({ ...row })).reverse();
+}
+
+export function addChatMessage(role: ChatMessage["role"], text: string, day: string, db: DatabaseSync = database()): void {
+  db.prepare("INSERT INTO chat (day, role, text) VALUES (?, ?, ?)").run(day, role, text);
+}
+
+export function clearChat(db: DatabaseSync = database()): void {
+  db.exec("DELETE FROM chat");
+}
+
+/** Zählt mit und sagt, ob heute noch eine Nachricht frei ist. Leeren setzt das nicht zurück. */
+export function takeChatTurn(day: string, limit: number, db: DatabaseSync = database()): boolean {
+  const name = "chat-zaehler";
+  const [countedDay, count] = (setting(name, db) ?? "").split(" ");
+  const used = countedDay === day ? Number(count) : 0;
+  if (used >= limit) return false;
+  saveSetting(name, `${day} ${used + 1}`, db);
+  return true;
 }
 
 // --- Routinen ----------------------------------------------------------------

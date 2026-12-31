@@ -13,6 +13,10 @@ CSS in `src/app/globals.css`. Bewusst kein ORM und kein Tailwind: Der Server ist
 - `src/lib/aufgaben.ts`: alles, was die Datenbank anfasst; `db.ts`: Schema und Migrationen
 - `src/lib/wecker.ts`: die innere Uhr (einmal je Minute, gestartet in `src/instrumentation.ts`)
 - `src/lib/haushalt.ts`: die Schnittstelle `/api/damon/*` des Haushaltshilfers
+- `src/lib/vorschlag.ts`: was Damon von sich aus vorschlägt (rein, getestet)
+- `src/lib/handeln.ts`: abhaken, verschieben, annehmen; für App **und** Hinweis-Knöpfe (`api/hinweis`)
+- `src/lib/gespraech.ts`: der Chat mit Claude samt Werkzeugen. Tests rufen Claude **nie** auf (`ask`)
+- `deploy.sh`: Einrichten und Aktualisieren auf dem Server
 - `src/aktionen.ts`: alle Server Actions
 - `src/components/damon.tsx`: die Figur; welche Teile sie zeigt, steuert die Klasse in `globals.css`
 

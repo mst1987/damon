@@ -8,6 +8,8 @@ export type PlanItem = {
   day: string | null;
   time: string | null;
   routine: boolean;
+  /** Der Haushaltshilfer klingelt zur Uhrzeit schon selbst. */
+  notified?: boolean;
 };
 
 export type Mood = "bereit" | "arbeitet" | "erinnert" | "fertig" | "schlaeft";

@@ -93,7 +93,7 @@ describe("Tagesbild", () => {
 });
 
 describe("Erinnerungen", () => {
-  const task = (time: string, reminded: number, day = NOW.day) => ({ id: "a", title: "A", day, time, reminded });
+  const task = (time: string, reminded: number, day = NOW.day) => ({ id: "a", source: "damon" as const, title: "A", day, time, reminded });
 
   it("meldet sich zur Uhrzeit, nach einer halben Stunde noch einmal, dann nicht mehr", () => {
     expect(dueReminders([task("10:01", 0)], NOW)).toEqual([]);

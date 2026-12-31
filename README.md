@@ -11,11 +11,16 @@ Hintergrund läuft und seine Arbeit macht.
 - **Routinen:** erscheinen an den gewählten Wochentagen von selbst im Plan.
 - **Hinweise aufs Handy:** morgens der Plan, zur Uhrzeit die Aufgabe, nach 30 Minuten noch
   einmal, abends der Abschluss. Danach ist Ruhe.
-- **Haushaltshilfer:** Aufgaben, Einkaufsliste und Essen von dort stehen mit im Plan.
+- **Haushaltshilfer:** Aufgaben, Einkaufsliste und Essen von dort stehen mit im Plan. Damon
+  erinnert daran und hakt dort ab, auch direkt aus dem Hinweis heraus (Android und PC).
+- **Vorschläge:** Damon fragt von sich aus, etwa nach einer Uhrzeit für Liegengebliebenes, einem
+  Einkauf bei voller Liste oder einer Routine für das, was sich wiederholt.
+- **Chat:** „Plane meinen Samstag“. Läuft mit Claude und braucht einen eigenen API-Schlüssel.
 
 Damons Gesicht zeigt den Stand: bereit, arbeitet, erinnert, geschafft, schläft.
 
-Noch nicht dabei: Kalender, Mail und ein Sprachmodell. Die Planung folgt festen Regeln.
+Noch nicht dabei: Kalender und Mail. Erinnerungen und Vorschläge folgen festen Regeln, nur der Chat
+nutzt ein Sprachmodell.
 
 ## Starten
 
@@ -37,9 +42,12 @@ npm run dev              # http://localhost:3200
 ## Auf dem Server
 
 ```bash
-cp .env.example .env && nano .env
-docker compose up -d --build
+git clone https://github.com/mst1987/damon /opt/damon && cd /opt/damon
+DOMAIN=damon.example.org DAMON_PASSWORT='…' ./deploy.sh
 ```
+
+Das Skript erzeugt alle Schlüssel, sichert die Datenbank, baut, startet und richtet Nginx samt
+Zertifikat ein. Zum Aktualisieren: `git pull && DOMAIN=… ./deploy.sh`.
 
 Damon lauscht nur auf `127.0.0.1:3200`. Davor gehört ein Proxy mit **HTTPS**: Ohne gibt es im
 Browser keine Hinweise, und das Passwort ginge im Klartext über die Leitung. Der Proxy muss

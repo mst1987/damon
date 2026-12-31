@@ -1,3 +1,4 @@
+import type { PlanItem } from "@/lib/plan";
 import { toMinutes, type Now } from "@/lib/zeit";
 
 /**
@@ -16,6 +17,7 @@ export const EVENING_TIME = "20:30";
 
 export type ReminderTask = {
   id: string;
+  source: PlanItem["source"];
   title: string;
   day: string | null;
   time: string | null;

@@ -42,6 +42,24 @@ const MIGRATIONS = [
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
   );
   `,
+  `
+  -- Was Damon sich zu Haushaltsaufgaben merkt. Die Aufgaben selbst bleiben dort.
+  CREATE TABLE household_mark (
+    id TEXT NOT NULL,
+    day TEXT NOT NULL,
+    time TEXT,
+    reminded INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (id, day)
+  );
+  CREATE TABLE dismissed (key TEXT PRIMARY KEY, until TEXT NOT NULL);
+  CREATE TABLE setting (name TEXT PRIMARY KEY, value TEXT NOT NULL);
+  CREATE TABLE chat (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day TEXT NOT NULL,
+    role TEXT NOT NULL,
+    text TEXT NOT NULL
+  );
+  `,
 ];
 
 export function openDatabase(path: string): DatabaseSync {

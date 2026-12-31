@@ -1,14 +1,12 @@
 import "server-only";
 
 import {
-  doneTasks,
-  ensureRoutines,
-  isClosed,
+  markHouseholdReminded,
   markNotice,
   markReminded,
   noticeSent,
-  openTasks,
   reminderTasks,
+  setting,
 } from "@/lib/aufgaben";
 import {
   dailyDue,
@@ -19,48 +17,81 @@ import {
   morningText,
   reminderText,
 } from "@/lib/erinnerung";
-import { loadHousehold } from "@/lib/haushalt";
-import { sortPlan } from "@/lib/plan";
-import { sendPush } from "@/lib/push";
+import { loadToday } from "@/lib/heute";
+import { sendPush, type Message } from "@/lib/push";
+import { goodMoment, householdReminders, NUDGE_TIMES, parseFrequency } from "@/lib/vorschlag";
 import { nowLocal, type Now } from "@/lib/zeit";
 
 /**
  * Damons innere Uhr: einmal je Minute nachsehen, was fällig ist. Läuft im
  * Serverprozess selbst, ein Cron ist nicht nötig.
  *
- * An Haushaltsaufgaben erinnert Damon nicht einzeln – das tut der
- * Haushaltshilfer schon, und zweimal klingeln will niemand. In den beiden
- * Tagesmeldungen zählen sie mit.
+ * Der Haushalt wird jedes Mal frisch geholt: Was dort inzwischen abgehakt ist,
+ * soll hier nicht mehr klingeln.
  */
 export async function tick(now: Now = nowLocal()): Promise<void> {
-  ensureRoutines(now.day);
-  if (isClosed(now.day)) return;
+  const { closed, open, shared, marks, done, suggestions } = await loadToday(now);
+  if (closed) return;
 
-  for (const due of dueReminders(reminderTasks(now.day), now)) {
+  const tasks = [...reminderTasks(now.day), ...householdReminders(shared, marks)];
+  for (const due of dueReminders(tasks, now)) {
+    const { id, source } = due.task;
     if (due.send) {
-      const accepted = await sendPush({ ...reminderText(due), url: "/", tag: due.task.id });
+      const accepted = await sendPush({
+        ...reminderText(due),
+        url: "/",
+        tag: id,
+        actions: [
+          { action: "erledigt", title: "Erledigt" },
+          { action: "spaeter", title: "15 Min. später" },
+        ],
+        payload: { id, quelle: source },
+      });
       // Kam sie nirgends an, versucht es die nächste Minute erneut.
       if (accepted === 0) continue;
     }
-    markReminded(due.task.id, due.stage);
+    if (source === "haushalt") markHouseholdReminded(id, now.day, due.stage);
+    else markReminded(id, due.stage);
   }
 
-  const daily = async (
-    kind: string,
-    time: string,
-    url: string,
-    text: (titles: string[]) => { title: string; text: string } | null
-  ) => {
+  const daily = async (kind: string, time: string, build: () => Message | null) => {
     if (!dailyDue(time, now, noticeSent(kind, now.day))) return;
-    const household = await loadHousehold();
-    const open = [...openTasks(now.day), ...(household.status === "da" ? household.data.tasks : [])];
-    const message = text(sortPlan(open, now.day).map((item) => item.title));
-    if (message && (await sendPush({ ...message, url, tag: kind })) === 0) return;
+    const message = build();
+    if (message && (await sendPush(message)) === 0) return;
     markNotice(kind, now.day);
   };
+
   // Wer morgens schon etwas abgehakt hat, kennt seinen Tag.
-  if (doneTasks(now.day).length === 0) await daily("morgen", MORNING_TIME, "/", morningText);
-  await daily("abend", EVENING_TIME, "/abend", (titles) => eveningText(titles.length));
+  if (done.length === 0) {
+    await daily("morgen", MORNING_TIME, () => {
+      const text = morningText(open.map((item) => item.title));
+      return text && { ...text, url: "/", tag: "morgen" };
+    });
+  }
+  if (goodMoment(open, now)) {
+    for (const time of NUDGE_TIMES[parseFrequency(setting("vorschlaege"))]) {
+      await daily(`vorschlag-${time}`, time, () => {
+        const top = suggestions[0];
+        return top
+          ? {
+              title: "Ein Vorschlag von Damon",
+              text: top.text,
+              url: "/",
+              tag: "vorschlag",
+              actions: [
+                { action: "ja", title: top.accept },
+                { action: "nein", title: "Heute nicht" },
+              ],
+              payload: { key: top.key, zeit: "time" in top.action ? top.action.time : "" },
+            }
+          : null;
+      });
+    }
+  }
+  await daily("abend", EVENING_TIME, () => {
+    const text = eveningText(open.length);
+    return text && { ...text, url: "/abend", tag: "abend" };
+  });
 }
 
 const shared = globalThis as unknown as { damonWecker?: NodeJS.Timeout };

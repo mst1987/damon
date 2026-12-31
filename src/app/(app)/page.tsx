@@ -1,10 +1,17 @@
 import Link from "next/link";
 
-import { addTask, addToShopping, closeDay, complete, postpone } from "@/aktionen";
+import {
+  acceptSuggestion,
+  addTask,
+  addToShopping,
+  closeDay,
+  complete,
+  declineSuggestion,
+  postpone,
+} from "@/aktionen";
 import { DoneTask, OpenTask, TaskFields } from "@/components/aufgabe";
 import { Damon } from "@/components/damon";
 import { ActionForm, Submit } from "@/components/formular";
-import { upcomingTasks } from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
 import { loadToday } from "@/lib/heute";
 import { dayLine, moodFor, pickNext } from "@/lib/plan";
@@ -14,10 +21,9 @@ export const dynamic = "force-dynamic";
 
 export default async function TodayPage() {
   await requireLogin();
-  const { now, household, open, done, closed } = await loadToday();
+  const { now, household, open, done, closed, upcoming, suggestions } = await loadToday();
   const next = closed ? null : pickNext(open, now);
   const mood = moodFor({ open, doneCount: done.length, closed, now });
-  const upcoming = upcomingTasks(now.day);
 
   return (
     <>
@@ -44,12 +50,11 @@ export default async function TodayPage() {
                   <input type="hidden" name="quelle" value={next.item.source} />
                   <Submit className="knopf gross">Erledigt</Submit>
                 </ActionForm>
-                {next.item.source === "damon" && (
-                  <form action={postpone}>
-                    <input type="hidden" name="id" value={next.item.id} />
-                    <Submit className="knopf gross rand">15 Min. später</Submit>
-                  </form>
-                )}
+                <form action={postpone}>
+                  <input type="hidden" name="id" value={next.item.id} />
+                  <input type="hidden" name="quelle" value={next.item.source} />
+                  <Submit className="knopf gross rand">15 Min. später</Submit>
+                </form>
               </div>
             </>
           ) : closed ? (
@@ -75,6 +80,30 @@ export default async function TodayPage() {
         </div>
         <Damon mood={mood} time={next && !next.waiting ? next.item.time : null} />
       </section>
+
+      {suggestions.length > 0 && (
+        <section>
+          <h2>Ich schlage vor</h2>
+          <ul className="liste">
+            {suggestions.map((entry) => (
+              <li key={entry.key} className="vorschlag">
+                <p>{entry.text}</p>
+                <div className="reihe">
+                  <ActionForm action={acceptSuggestion}>
+                    <input type="hidden" name="key" value={entry.key} />
+                    <input type="hidden" name="zeit" value={"time" in entry.action ? entry.action.time : ""} />
+                    <Submit>{entry.accept}</Submit>
+                  </ActionForm>
+                  <form action={declineSuggestion}>
+                    <input type="hidden" name="key" value={entry.key} />
+                    <Submit className="knopf leise">Nein</Submit>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="spalten">
         <section>

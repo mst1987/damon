@@ -1,0 +1,171 @@
+import type { HouseholdMark } from "@/lib/aufgaben";
+import type { ReminderTask } from "@/lib/erinnerung";
+import type { PlanItem } from "@/lib/plan";
+import { addDays, toMinutes, weekday, type Now } from "@/lib/zeit";
+
+/**
+ * Was Damon von sich aus vorschlägt – feste Regeln, kein Sprachmodell. Jeder
+ * Vorschlag ist eine Frage mit einem fertigen „Ja“; ausgeführt wird erst danach.
+ */
+
+export type Suggestion = {
+  key: string;
+  text: string;
+  accept: string;
+  action:
+    | { kind: "planen"; source: PlanItem["source"]; id: string; time: string }
+    | { kind: "einkaufen"; time: string }
+    | { kind: "routine"; title: string; days: string };
+};
+
+export const MAX_SUGGESTIONS = 3;
+/** Ab so vielen Artikeln lohnt sich der Weg. */
+export const SHOPPING_THRESHOLD = 5;
+const FIRST_SLOT = toMinutes("08:00");
+const LAST_SLOT = toMinutes("20:00");
+const SLOT = 30;
+
+const clock = (minutes: number) =>
+  `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+
+/** Die nächste halbe Stunde, in der noch nichts steht. Nach 20 Uhr ist Schluss. */
+export function freeSlot(taken: readonly string[], now: Now, notBefore = FIRST_SLOT): string | null {
+  const start = Math.max(notBefore, Math.ceil((toMinutes(now.time) + 15) / SLOT) * SLOT);
+  for (let slot = start; slot <= LAST_SLOT; slot += SLOT) {
+    if (taken.every((time) => Math.abs(toMinutes(time) - slot) >= SLOT)) return clock(slot);
+  }
+  return null;
+}
+
+function age(day: string, today: string): string {
+  if (day === addDays(today, -1)) return "seit gestern";
+  const days = Math.round((Date.parse(today) - Date.parse(day)) / 86_400_000);
+  return `seit ${days} Tagen`;
+}
+
+export function suggest(input: {
+  open: readonly PlanItem[];
+  someday: readonly PlanItem[];
+  shopping: number;
+  repeated: readonly { title: string; days: readonly string[] }[];
+  dismissed: ReadonlySet<string>;
+  now: Now;
+}): Suggestion[] {
+  const { open, now } = input;
+  const found: Suggestion[] = [];
+  const taken = open.flatMap((item) => (item.time && item.day === now.day ? [item.time] : []));
+
+  const add = (key: string, build: (time: string) => Omit<Suggestion, "key">, notBefore?: number) => {
+    if (input.dismissed.has(key) || found.length >= MAX_SUGGESTIONS) return;
+    const time = freeSlot(taken, now, notBefore);
+    if (!time) return;
+    found.push({ key, ...build(time) });
+    taken.push(time);
+  };
+  const plan = (item: PlanItem, text: (time: string) => string) =>
+    add(`planen:${item.source}:${item.id}`, (time) => ({
+      text: text(time),
+      accept: `Ja, um ${time}`,
+      action: { kind: "planen", source: item.source, id: item.id, time },
+    }));
+
+  // Das am längsten Liegende zuerst.
+  const late = open.filter((item) => item.day && item.day < now.day);
+  for (const item of [...late].sort((a, b) => a.day!.localeCompare(b.day!))) {
+    plan(item, (time) => `„${item.title}“ liegt ${age(item.day!, now.day)}. Heute um ${time}?`);
+  }
+
+  if (input.shopping >= SHOPPING_THRESHOLD && !open.some((item) => /einkauf/i.test(item.title))) {
+    add(
+      "einkaufen",
+      (time) => ({
+        text: `Auf der Einkaufsliste stehen ${input.shopping} Dinge. Heute um ${time} einkaufen?`,
+        accept: `Ja, um ${time}`,
+        action: { kind: "einkaufen", time },
+      }),
+      toMinutes("16:00")
+    );
+  }
+
+  for (const item of open.filter((entry) => entry.day === now.day && !entry.time)) {
+    plan(item, (time) => `„${item.title}“ hat noch keine Zeit. Um ${time}?`);
+  }
+
+  const idea = open.length <= 1 ? input.someday.find((item) => item.day === null) : undefined;
+  if (idea) plan(idea, (time) => `Heute ist Luft. Wie wäre es um ${time} mit „${idea.title}“?`);
+
+  for (const { title, days } of input.repeated) {
+    const key = `routine:${title.toLowerCase()}`;
+    if (input.dismissed.has(key) || found.length >= MAX_SUGGESTIONS) continue;
+    found.push({
+      key,
+      text: `„${title}“ machst du immer wieder. Soll eine Routine daraus werden?`,
+      accept: "Ja, als Routine",
+      action: {
+        kind: "routine",
+        title,
+        days: [...new Set(days.map((day) => String(weekday(day))))].sort().join(""),
+      },
+    });
+  }
+  return found;
+}
+
+/** Bis wann „Nein“ gilt: ein Termin nur für heute, eine Routine für vier Wochen. */
+export function dismissedUntil(key: string, today: string): string {
+  return key.startsWith("routine:") ? addDays(today, 28) : today;
+}
+
+// --- Haushalt ----------------------------------------------------------------
+
+/** Setzt Damons eigene Uhrzeit ein. Damit gilt auch Liegengebliebenes für heute. */
+export function applyMarks(
+  items: readonly PlanItem[],
+  marks: ReadonlyMap<string, HouseholdMark>,
+  today: string
+): PlanItem[] {
+  return items.map((item) => {
+    const time = marks.get(item.id)?.time;
+    return time ? { ...item, day: today, time, notified: false } : item;
+  });
+}
+
+/**
+ * Haushaltsaufgaben für die Erinnerung. Klingelt der Haushaltshilfer zur selben
+ * Uhrzeit schon selbst, übernimmt Damon nur das Nachhaken eine halbe Stunde später.
+ */
+export function householdReminders(
+  items: readonly PlanItem[],
+  marks: ReadonlyMap<string, HouseholdMark>
+): ReminderTask[] {
+  return items.map(({ id, source, title, day, time, notified }) => ({
+    id,
+    source,
+    title,
+    day,
+    time,
+    reminded: Math.max(marks.get(id)?.reminded ?? 0, notified ? 1 : 0),
+  }));
+}
+
+// --- Von selbst melden -------------------------------------------------------
+
+export const NUDGE_TIMES = {
+  oft: ["10:30", "14:00", "17:30"],
+  selten: ["14:00"],
+  nie: [],
+} as const satisfies Record<string, readonly string[]>;
+export type Frequency = keyof typeof NUDGE_TIMES;
+
+export const parseFrequency = (value: unknown): Frequency =>
+  typeof value === "string" && Object.hasOwn(NUDGE_TIMES, value) ? (value as Frequency) : "oft";
+
+/** Steht gleich oder gerade etwas mit Uhrzeit an, hält Damon sich zurück. */
+export function goodMoment(open: readonly PlanItem[], now: Now): boolean {
+  return !open.some(
+    (item) =>
+      item.day === now.day &&
+      item.time !== null &&
+      Math.abs(toMinutes(item.time) - toMinutes(now.time)) < 30
+  );
+}

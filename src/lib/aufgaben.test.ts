@@ -36,7 +36,7 @@ describe("Aufgaben", () => {
     aufgaben.markReminded(id, 2, db);
     aufgaben.postponeTask(id, { day: DO, time: "09:31" }, 15, db);
     expect(aufgaben.reminderTasks(DO, db)).toEqual([
-      { id, title: "a", day: DO, time: "09:50", reminded: 0 },
+      { id, source: "damon", title: "a", day: DO, time: "09:50", reminded: 0 },
     ]);
   });
 
@@ -85,5 +85,32 @@ describe("Tagesabschluss", () => {
     expect(aufgaben.isClosed(DO, db)).toBe(true);
     aufgaben.setClosed(DO, false, db);
     expect(aufgaben.isClosed(DO, db)).toBe(false);
+  });
+});
+
+describe("Haushalt und Vorschläge", () => {
+  it("merkt sich Uhrzeit und Hinweise je Tag; eine neue Uhrzeit erinnert von vorn", () => {
+    aufgaben.markHouseholdReminded("h", DO, 1, db);
+    expect(aufgaben.householdMarks(DO, db).get("h")).toEqual({ time: null, reminded: 1 });
+    aufgaben.scheduleHousehold("h", DO, "17:00", db);
+    expect(aufgaben.householdMarks(DO, db).get("h")).toEqual({ time: "17:00", reminded: 0 });
+    expect(aufgaben.householdMarks(FR, db).size).toBe(0);
+  });
+
+  it("erkennt Wiederholtes ab drei Tagen und nur ohne Routine", () => {
+    for (const day of ["2027-01-04", "2027-01-05", "2027-01-05", "2027-01-06"]) {
+      const id = aufgaben.createTask({ title: "Laufen", day, time: null }, db);
+      aufgaben.completeTask(id, day, db);
+    }
+    expect(aufgaben.repeatedTasks(DO, db)).toHaveLength(1);
+    expect(aufgaben.repeatedTasks(DO, db)[0].days).toHaveLength(3);
+    aufgaben.createRoutine({ title: "laufen", time: null, days: "1" }, DO, db);
+    expect(aufgaben.repeatedTasks(DO, db)).toEqual([]);
+  });
+
+  it("vergisst ein Nein, wenn seine Frist um ist", () => {
+    aufgaben.dismiss("k", DO, db);
+    expect(aufgaben.dismissedKeys(DO, db).has("k")).toBe(true);
+    expect(aufgaben.dismissedKeys(FR, db).has("k")).toBe(false);
   });
 });

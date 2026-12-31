@@ -4,7 +4,16 @@ import webpush from "web-push";
 
 import { database } from "@/lib/db";
 
-export type Message = { title: string; text: string; url: string; tag: string };
+export type Message = {
+  title: string;
+  text: string;
+  url: string;
+  tag: string;
+  /** Knöpfe am Hinweis; das iPhone zeigt keine, dort öffnet das Antippen die App. */
+  actions?: { action: "erledigt" | "spaeter" | "ja" | "nein"; title: string }[];
+  /** Geht mit dem Knopfdruck an `/api/hinweis`. */
+  payload?: Record<string, string>;
+};
 export type Subscription = { endpoint: string; keys: { p256dh: string; auth: string } };
 
 export function pushKey(): string | null {

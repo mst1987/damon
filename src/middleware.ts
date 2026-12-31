@@ -14,6 +14,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Was zur installierbaren App gehört, darf nicht hinter einer Weiterleitung liegen.
-  matcher: ["/((?!api/gesund|_next/|icons/|sw\\.js|manifest\\.webmanifest|icon\\.svg).*)"],
+  // Die Schnittstellen prüfen selbst und antworten ohne Umleitung. Was zur installierbaren App gehört, darf nicht hinter einer Weiterleitung liegen.
+  matcher: ["/((?!api/|_next/|icons/|sw\\.js|manifest\\.webmanifest|icon\\.svg).*)"],
 };

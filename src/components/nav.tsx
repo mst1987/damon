@@ -5,9 +5,10 @@ import { usePathname } from "next/navigation";
 
 const ITEMS = [
   { href: "/", label: "Heute" },
+  { href: "/chat", label: "Chat" },
   { href: "/abend", label: "Abschluss" },
   { href: "/routinen", label: "Routinen" },
-  { href: "/verbindungen", label: "Verbindungen" },
+  { href: "/verbindungen", label: "Mehr" },
 ];
 
 export function Nav() {

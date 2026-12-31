@@ -11,10 +11,13 @@ export function Submit({
   children,
   className = "knopf",
   label,
+  pendingText,
 }: {
   children: React.ReactNode;
   className?: string;
   label?: string;
+  /** Steht auf dem Knopf, solange es läuft – für alles, was länger dauert. */
+  pendingText?: string;
 }) {
   const { pending } = useFormStatus();
   useEffect(() => {
@@ -25,7 +28,7 @@ export function Submit({
 
   return (
     <button type="submit" className={className} disabled={pending} aria-label={label}>
-      {children}
+      {pending && pendingText ? pendingText : children}
     </button>
   );
 }

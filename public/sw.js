@@ -17,14 +17,20 @@ self.addEventListener("push", (event) => {
       renotify: Boolean(data.tag),
       icon: "/icons/icon-192.png",
       badge: "/icons/badge-96.png",
-      data: { url: data.url || "/" },
+      actions: data.actions || [],
+      data: { url: data.url || "/", payload: data.payload },
     })
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = new URL(event.notification.data.url, self.location.origin).href;
+  const { url: path, payload } = event.notification.data;
+  if (event.action && payload) {
+    event.waitUntil(answer(event.action, payload));
+    return;
+  }
+  const url = new URL(path, self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window" }).then(async (windows) => {
       if (windows.length === 0) return self.clients.openWindow(url);
@@ -33,3 +39,23 @@ self.addEventListener("notificationclick", (event) => {
     })
   );
 });
+
+/** Ein Knopf am Hinweis. Klappt es nicht, muss man das sehen. */
+async function answer(aktion, payload) {
+  try {
+    const response = await fetch("/api/hinweis", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...payload, aktion }),
+    });
+    if (response.ok) return;
+  } catch {
+    // Kein Netz: dieselbe Meldung wie bei einer Absage.
+  }
+  await self.registration.showNotification("Das hat nicht geklappt", {
+    body: "Tippe hier und erledige es in der App.",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/badge-96.png",
+    data: { url: "/" },
+  });
+}
