@@ -119,6 +119,13 @@ const FACES: Record<Face, (pen: Pen, moment: Time) => void> = {
     line(pen, "M68 58.5Q80 50.5 93 55.5M142 58.5Q130 50.5 117 55.5", 4.6);
     egg(pen, 105, 112, 7.2, 7.8, GLOW); egg(pen, 105, 112, 4.8, 5.4, RED_MOUTH);
   },
+  eifrig(pen, moment) {
+    // Die Brauen zusammen, die Zunge im Mundwinkel.
+    line(pen, "M76 72L94 86L76 100", 9.5);
+    cursor(pen, 0.9 * blink(moment), false);
+    line(pen, "M66 60L92 68M146 60L118 67", 4.8);
+    line(pen, "M94 109Q104 112.5 115 108.5", 4.2); fill(pen, "M108 111.5C113 110.5 117.5 108.5 119.5 110.5C121.5 113 119 117 115 117C111.5 117 109 114.5 108 111.5Z", TONGUE);
+  },
   freut(pen) {
     line(pen, "M69 86Q81 70 93 86M117 86Q129 70 141 86", 7.4); line(pen, "M93 102Q105 113 117 102", 4.8);
     blush(pen, 59); blush(pen, 136);
@@ -143,13 +150,13 @@ const FACES: Record<Face, (pen: Pen, moment: Time) => void> = {
 };
 
 /** Der Cursor aus dem Logo ist Damons offenes Auge. */
-function cursor(pen: Pen, open: number) {
+function cursor(pen: Pen, open: number, brow = true) {
   around(pen, 129, 99, 1, open, () => {
     box(pen, 119, 64, 20, 36, 4.5, HOT);
     fill(pen, "M119 68.5Q119 64 123.5 64H134.5Q139 64 139 68.5V74Q129 70.5 119 74Z", "#c22f13");
     box(pen, 122, 67.5, 7, 11, 3, "#fff"); box(pen, 132, 91, 4, 4.6, 1.8, "#fff");
   });
-  line(pen, "M116.5 58.5Q129 51.5 142.5 58", 4.6);
+  if (brow) line(pen, "M116.5 58.5Q129 51.5 142.5 58", 4.6);
 }
 
 /** Diese Gesichter bewegen sich ständig, die anderen zwinkern nur. */

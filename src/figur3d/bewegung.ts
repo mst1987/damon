@@ -1,6 +1,8 @@
-import { ankleOf, armTo, besideHead, handOf, headFrame, hipOf, lookAt, REST, shoulderOf, type Look, type Moment, type Pose } from "@/figur3d/haltung";
+import type { Hands } from "@/components/kleider";
+import { ankleOf, armTo, headFrame, hipOf, HOME, lookAt, REST, shoulderOf, wristOf, type Hand, type Look, type Moment, type Pose, type Prop } from "@/figur3d/haltung";
 import { BONES } from "@/figur3d/koerper";
-import { add, clamp, dot, ease, normal, sub, times, type V3 } from "@/figur3d/mathe";
+import { PUFFS } from "@/figur3d/requisiten";
+import { add, between, clamp, dot, ease, length, normal, sub, times, type V3 } from "@/figur3d/mathe";
 
 /**
  * Vom Wollen zur Bewegung. `haltung.ts` sagt, wie er stehen will; hier kommt er
@@ -25,9 +27,10 @@ for (const [stiff, damp, keys] of [
   [9, 1, "x z"],
   [14, 0.64, "lx ly lz lFar lElbow lBig rx ry rz rFar rElbow rBig"],
   [12, 0.42, "lw rw"],
+  [13, 0.8, "lp rp"],
   [18, 1, "y pitch roll squash lfx lfy lfz lfp lfw rfx rfy rfz rfp rfw"],
   [10, 0.8, "tailA tailB tailUp tailSide"],
-  [15, 0.78, "cap phones keys gum drop yoyo stars"],
+  [15, 0.78, "cap phones gum drop yoyo stars"],
 ] as const) for (const key of keys.split(" ")) SPRING.set(key as Key, [stiff, damp]);
 /** Was im Sprung sofort gehorcht, sonst verwischte die Feder den Absprung. */
 const SHARP = new Set<Key>(["y", "hip", "pitch", "lfp", "rfp", "lfy", "rfy", "lfz", "rfz"]);
@@ -37,6 +40,9 @@ const ARMS = new Set<Key>(["lx", "ly", "lz", "lFar", "rx", "ry", "rz", "rFar", "
 const SPIN = 3.8, EFFORT = 24;
 /** Weiter als so dreht und schiebt sich das Becken nicht über die Füsse hinaus, und weiter als so der Kopf nicht über die Schultern. */
 const HIPS = 0.62, LEAN = 9, NECK = 1.1;
+
+/** So lange steht ein Wölkchen in der Luft. */
+const PUFF = 0.46;
 
 type Spot = { x: number; z: number; yaw: number };
 type Foot = Spot & {
@@ -73,6 +79,14 @@ export class Motion {
   /** Wohin die Ellbogen gerade zeigen, links und rechts. */
   private elbows: [V3, V3] | null = null;
   private tail = { yaw: REST.yaw, turning: 0, y: 0, falling: 0 };
+  /** Wie weit jede Hand in der Tasche steckt, und in welcher Art Tasche. */
+  private tuck: [number, number] = [0, 0];
+  private hands: Hands = "bauch";
+  /** Wie lange jede Hand schon aus der Tasche ist. Erst draussen geht sie auf. */
+  private out: [number, number] = [0, 0];
+  private formed: [Hand, Hand] = ["fist", "fist"];
+  /** Was er in der Hand hat, auch wenn er es eben weglegt: ob es da ist, und seit wann. */
+  private held: readonly { prop: Prop; here: boolean; since: number }[] = [];
   private blink = { left: 0, rest: 0 };
   private pace = 0;
   private step = 0;
@@ -85,6 +99,9 @@ export class Motion {
     for (const key of KEYS) this.speed[key] = 0;
     this.head = { yaw: this.now.yaw + this.now.turn, speed: 0, reach: NECK };
     this.elbows = null;
+    this.hands = moment.hands ?? "bauch";
+    this.held = [];
+    this.tuck = ([-1, 1] as const).map((side) => (HOME[this.hands].door && this.atHome(look.pose, side) ? 1 : 0)) as [number, number];
     this.tail = { yaw: this.now.yaw, turning: 0, y: this.now.y, falling: 0 };
     for (const one of this.feet) { const home = this.home(one); Object.assign(one, { x: home.x, z: home.z, yaw: home.yaw, swing: null }); }
   }
@@ -102,11 +119,80 @@ export class Motion {
     if (gait) this.step += Math.abs(way) / gait.stride;
 
     const look = lookAt({ ...wish, walk: this.walk, step: this.step, pace: clamp(this.pace / 250, 0, 1) });
-    this.follow(look, dt);
+    this.follow({ ...look, pose: this.reachIn(look.pose, wish.hands ?? "bauch", dt) }, dt);
+    this.slide(look.pose, dt);
     const grounded = !look.free && this.now.y < 0.6 && Math.abs(around(this.now.pitch)) < 0.05;
     this.place(look, dt, way, gait, grounded);
     this.trail(dt);
-    return { ...look, pose: this.shown, elbows: this.bend(dt) };
+    return { ...look, pose: this.shown, elbows: this.bend(dt), props: this.hold(look.props ?? [], dt), tuck: [...this.tuck], left: this.shape(-1, look.left, look.pose, dt), right: this.shape(1, look.right, look.pose, dt) };
+  }
+
+  private atHome(pose: Pose, side: -1 | 1): boolean {
+    const [x, y, z] = HOME[this.hands].at, hand: V3 = side < 0 ? [-pose.lx, pose.ly, pose.lz] : [pose.rx, pose.ry, pose.rz];
+    return length(sub(hand, [x, y, z])) < 3;
+  }
+  /**
+   * In die Tasche geht es nur durch den Eingriff: Die Hand kommt erst davor an
+   * und gleitet dann hinein. Will sie heraus, gleitet sie zuerst zurück. Hier
+   * steht, wohin sie gerade strebt; das Gleiten selbst macht `slide`.
+   */
+  private reachIn(to: Pose, hands: Hands, dt: number): Pose {
+    if (hands !== this.hands) { this.hands = hands; this.tuck = [0, 0]; }
+    const { door } = HOME[hands], { now, tuck } = this;
+    if (!door) { this.tuck = [0, 0]; return to; }
+    const aim = { ...to };
+    for (const side of [-1, 1] as const) {
+      const which = side < 0 ? 0 : 1, home = this.atHome(to, side), here: V3 = side < 0 ? [-now.lx, now.ly, now.lz] : [now.rx, now.ry, now.rz];
+      if (!home) { tuck[which] = Math.max(0, tuck[which] - dt / 0.22); continue; }
+      if (tuck[which] > 0 || length(sub(here, door)) < 6) { tuck[which] = Math.min(1, tuck[which] + dt / 0.3); continue; }
+      const far = length(sub(door, [shoulderOf(1)[0], shoulderOf(1)[1], shoulderOf(1)[2]]));
+      Object.assign(aim, side < 0 ? { lx: -door[0], ly: door[1], lz: door[2], lFar: far } : { rx: door[0], ry: door[1], rz: door[2], rFar: far });
+    }
+    return aim;
+  }
+  /** Zwischen Eingriff und Tasche führt der Stoff die Hand, nicht die Feder. */
+  private slide(to: Pose, dt: number) {
+    const { door, at } = HOME[this.hands], { now, speed, tuck } = this;
+    if (!door) return;
+    for (const side of [-1, 1] as const) {
+      const within = tuck[side < 0 ? 0 : 1];
+      if (within <= 0) continue;
+      const inside: V3 = this.atHome(to, side) ? (side < 0 ? [-to.lx, to.ly, to.lz] : [to.rx, to.ry, to.rz]) : at;
+      // Hinein wird er langsamer, heraus schneller.
+      const [x, y, z] = between(door, inside, 1 - (1 - within) ** 2), far = length(sub([x, y, z], shoulderOf(1))), goal = side < 0 ? { lx: -x, ly: y, lz: z, lFar: far } : { rx: x, ry: y, rz: z, rFar: far };
+      for (const [key, value] of Object.entries(goal) as [Key, number][]) { speed[key] = clamp((value - now[key]) / dt, -260, 260); now[key] = value; }
+    }
+  }
+
+  /**
+   * In der Tasche und gleich daneben bleibt die Hand zu: Gespreizte Finger
+   * passen durch keinen Eingriff. Auf geht sie erst, wenn sie fast dort ist, wo
+   * sie hinwill.
+   */
+  private shape(side: -1 | 1, wanted: Hand, to: Pose, dt: number): Hand {
+    const which = side < 0 ? 0 : 1, { now } = this, [here, goal]: V3[] = [now, to].map((pose) => (side < 0 ? [-pose.lx, pose.ly, pose.lz] : [pose.rx, pose.ry, pose.rz])), { at, door } = HOME[this.hands];
+    this.out[which] = this.tuck[which] > 0 ? 0 : this.out[which] + dt;
+    return this.out[which] < 0.05 || length(sub(here, door ?? at)) < 13 || (this.formed[which] !== wanted && length(sub(here, goal)) > 24) ? (this.formed[which] = "fist") : (this.formed[which] = wanted);
+  }
+
+  /**
+   * Nichts wächst ihm aus der Hand: Was grösser ist, steckt auf einmal in einem
+   * Wölkchen, und wenn es sich verzieht, ist es da. Genauso geht es wieder weg,
+   * auch wenn er mitten in der Nummer unterbrochen wird.
+   */
+  private hold(wanted: readonly Prop[], dt: number): readonly Prop[] {
+    const big = (prop: Prop) => prop.name in PUFFS, here = (prop: Prop) => (prop.there ?? 1) > 0.5 && prop.size > 0;
+    const before = this.held.map((one) => ({ ...one, since: one.since + dt }));
+    const kept = before.map((one) => {
+      const now = wanted.find(({ name }) => name === one.prop.name), there = now !== undefined && here(now);
+      return { prop: now ?? one.prop, here: there, since: there === one.here ? one.since : 0 };
+    });
+    const fresh = wanted.filter((prop) => big(prop) && here(prop) && !before.some((one) => one.prop.name === prop.name)).map((prop) => ({ prop, here: true, since: 0 }));
+    this.held = [...kept, ...fresh].filter((one) => one.here || one.since < PUFF);
+    return [
+      ...wanted.filter((prop) => !big(prop) && prop.size > 0.02),
+      ...this.held.map(({ prop, here: there, since }): Prop => ({ ...prop, grown: there ? 0.5 * ease(since, 0.05, 0.07) + 0.5 * ease(since, 0.07, 0.2) : 1 - ease(since, 0.05, 0.1), ...(since < PUFF && { puff: since / PUFF }) })),
+    ];
   }
 
   private follow({ pose: to, leap = false, free = false, spin = false }: Look, dt: number) {
@@ -293,7 +379,7 @@ export class Motion {
   private bend(dt: number): [V3, V3] {
     const { shown } = this, head = headFrame(shown), soft = 1 - Math.exp(-dt * 16);
     const turned = ([-1, 1] as const).map((side): V3 => {
-      const shoulder = shoulderOf(side), { joint, end } = armTo(shoulder, besideHead(handOf(shown, side), head), side, side < 0 ? shown.lElbow : shown.rElbow), along = normal(sub(end, shoulder));
+      const shoulder = shoulderOf(side), { joint, end } = armTo(shoulder, wristOf(shown, side, head, this.tuck[side < 0 ? 0 : 1]), side, side < 0 ? shown.lElbow : shown.rElbow), along = normal(sub(end, shoulder));
       const flat = (way: V3): V3 => normal(sub(way, times(along, dot(way, along)))), goal = flat(sub(joint, shoulder));
       const before = this.elbows && flat(this.elbows[side < 0 ? 0 : 1]);
       if (!before) return goal;

@@ -1,4 +1,4 @@
-import { add, cross, dot, length, normal, sub, times, type V3 } from "@/figur3d/mathe";
+import { add, cross, dot, length, normal, point, sub, times, type M4, type V3 } from "@/figur3d/mathe";
 
 /**
  * Körper aus Zahlen: Ringe, Kugeln und Schläuche werden zu Dreiecken. Jede Ecke
@@ -20,7 +20,7 @@ export type Tone = {
 /** Ort, Richtung, Kontur, Licht, Schatten, Glanz. */
 export const STRIDE = 16;
 export type Mesh = { data: Float32Array; index: Uint16Array };
-type Shape = { points: V3[]; faces: [number, number, number][] };
+export type Shape = { points: V3[]; faces: [number, number, number][] };
 
 export const rgb = (hex: string): Rgb => {
   const value = Number.parseInt(hex.slice(1), 16);
@@ -139,6 +139,9 @@ export function patch(columns: number, rows: number, front: (u: number, v: numbe
   return { points, faces };
 }
 
+/** Dieselbe Form an anderer Stelle oder gedreht. */
+export const placed = ({ points, faces }: Shape, at: M4): Shape => ({ points: points.map((one) => point(at, one)), faces });
+
 /** Dasselbe im Spiegel, für die andere Seite. */
 export const mirror = ({ points, faces }: Shape): Shape => ({
   points: points.map(([x, y, z]): V3 => [-x, y, z]),
@@ -199,12 +202,17 @@ export function join(...parts: readonly Mesh[]): Mesh {
  * Ein Schlauch, der sich jedes Bild neu biegt: Ärmel, Beine, Schweif. Die
  * Dreiecke bleiben, `bend` schreibt nur die Orte neu.
  */
-export function bendable(steps: number, around: number, { base, dark, gloss = 0 }: Tone): Mesh & { bend: (line: readonly V3[], radius: readonly number[]) => void } {
+export function bendable(steps: number, around: number): Mesh & { bend: (line: readonly V3[], radius: readonly number[]) => void; dye: (toneAt: (step: number) => Tone) => void } {
   const levels = steps + 4, data = new Float32Array(levels * around * STRIDE), index: number[] = [];
-  for (let level = 0; level < levels; level += 1) {
+  /** Färbt ihn, Ring für Ring: So kann ein Ärmel auf halbem Weg aufhören. */
+  const dye = (toneAt: (step: number) => Tone) => {
+    for (let level = 0; level < levels; level += 1) {
+      const { base, dark, gloss = 0 } = toneAt(Math.min(Math.max(level - 2, 0), steps - 1));
+      for (let side = 0; side < around; side += 1) data.set([...base, ...dark, gloss], (level * around + side) * STRIDE + 9);
+    }
+  };
+  for (let level = 0; level < levels - 1; level += 1) {
     for (let side = 0; side < around; side += 1) {
-      data.set([...base, ...dark, gloss], (level * around + side) * STRIDE + 9);
-      if (level === levels - 1) continue;
       const [a, b] = [level * around + side, level * around + ((side + 1) % around)];
       index.push(a, b, b + around, a, b + around, a + around);
     }
@@ -215,17 +223,20 @@ export function bendable(steps: number, around: number, { base, dark, gloss = 0 
     // Zwei Ringe an jedem Ende runden es ab.
     for (let level = 0; level < levels; level += 1) {
       const step = Math.min(Math.max(level - 2, 0), last), over = level < 2 ? (2 - level) / 2 : level > last + 2 ? (level - last - 2) / 2 : 0;
+      // Wo er scharf abbiegt, ist innen weniger Platz als sein halber Umfang. Dort liegt der Stoff an, statt sich zu überschlagen.
+      const inner = step > 0 && step < last ? sub(add(line[step - 1], line[step + 1]), times(line[step], 2)) : ([0, 0, 0] as V3), sharp = length(inner), toward = normal(inner), gap = step > 0 && step < last ? (length(sub(line[step + 1], line[step - 1])) / 2) ** 2 / Math.max(sharp, 1e-4) : 1e4;
       const { across, over: up } = sides[step], dir = cross(across, up), push = (level < 2 ? -1 : 1) * Math.sin(over * 1.5), width = Math.cos(over * 1.5), r = radius[step];
       for (let side = 0; side < around; side += 1) {
         const [c, s] = circle[side], at = (level * around + side) * STRIDE;
+        const inside = ((across[0] * toward[0] + across[1] * toward[1] + across[2] * toward[2]) * c + (up[0] * toward[0] + up[1] * toward[1] + up[2] * toward[2]) * s) * width * r, back = Math.max(0, inside - Math.max(0.3 * gap, gap - 5));
         for (let axis = 0; axis < 3; axis += 1) {
           const n = (across[axis] * c + up[axis] * s) * width + dir[axis] * push;
-          data[at + axis] = line[step][axis] + n * r;
+          data[at + axis] = line[step][axis] + n * r - toward[axis] * back;
           data[at + 3 + axis] = n;
           data[at + 6 + axis] = n;
         }
       }
     }
   };
-  return { data, index: new Uint16Array(index), bend };
+  return { data, index: new Uint16Array(index), bend, dye };
 }
