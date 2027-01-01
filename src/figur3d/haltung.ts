@@ -22,11 +22,11 @@ export const REST = {
   // Kopf, und wie weit das Lid zu ist.
   nod: 0, turn: 0, tilt: 0, lid: 0,
   // Handgelenke und wie weit sie von der Schulter weg sind. In Ruhe hängen die Arme neben ihm, leicht angewinkelt.
-  lx: -49, ly: 35, lz: 7, lFar: 0, rx: 49, ry: 35, rz: 7, rFar: 0,
+  lx: -37.5, ly: 36.5, lz: 9, lFar: 0, rx: 37.5, ry: 36.5, rz: 9, rFar: 0,
   // Die Hand am Gelenk: seitlich gekippt, zur Handfläche gebeugt. Und der Unterarm gedreht: über 0 kommt die Handfläche nach unten, darunter nach oben.
-  lw: 0, lBend: 0, lPalm: 0, rw: 0, rBend: 0, rPalm: 0,
+  lw: 0, lBend: 0.08, lPalm: 0.3, rw: 0, rBend: 0.08, rPalm: 0.3,
   // Wohin die Ellbogen ausweichen: -1 nach hinten, 0 nach aussen, 1 nach unten.
-  lElbow: -0.2, rElbow: -0.2,
+  lElbow: -0.72, rElbow: -0.72,
   // Füsse: seitlich, Höhe der Sohle über dem Boden, nach vorn, wie weit die Spitze sich senkt, wohin sie zeigt.
   lfx: -15.5, lfy: 0, lfz: 2, lfp: 0, lfw: -0.5, rfx: 15.5, rfy: 0, rfz: -1, rfp: 0, rfw: 0.5,
   // Sitzt er? Dann kommen die Beine nach vorn aus dem Pulli heraus, von 0 bis 1.
@@ -427,9 +427,9 @@ const TRICKS: Record<Trick, (pose: Pose, t: number, moment: Moment) => Partial<O
  */
 function walkPose({ pace, walk, time }: Moment): Look {
   const pose: Pose = { ...REST }, to = walk as -1 | 1, run = ease(pace, 0.76, 1.06);
-  for (const side of SIDES) bring(pose, side, [44 - 5 * run, 29 + 20 * run, 15 + 11 * run], 1, { elbow: -0.85, bend: 0.1 * run });
+  for (const side of SIDES) bring(pose, side, [37.5 - 3 * run, 35 + 15 * run, 10 + 15 * run], 1, { elbow: -0.85, palm: 0.3, bend: 0.08 });
   Object.assign(pose, {
-    yaw: to * 1.3, turn: to * -0.3, lean: 0.045 + 0.05 * pace + 0.11 * run, nod: -0.03 - 0.04 * pace - 0.06 * run, breath: 0.014 * wave(time, 1.9),
+    yaw: to * 1.3, turn: to * -0.3, lean: 0.015 + 0.04 * pace + 0.15 * run, nod: -0.01 - 0.03 * pace - 0.09 * run, breath: 0.014 * wave(time, 1.9),
     // Die Füsse gehen dichter beieinander, als sie stehen. Der Schweif weht hinter ihm her statt an der Seite.
     lfx: -10.5, rfx: 10.5, lfz: 0, rfz: 0, lfw: -0.13, rfw: 0.13, tailSide: to * 0.25, tailUp: -1.3 + 0.9 * pace,
   });
@@ -513,7 +513,16 @@ export function bow(from: V3, joint: V3, end: V3, steps: number): V3[] {
 }
 
 export const shoulderOf = (side: -1 | 1): V3 => [JOINTS.shoulder[0] * side, JOINTS.shoulder[1], JOINTS.shoulder[2]];
-export const armTo = (shoulder: V3, hand: V3, side: -1 | 1, elbow: number | V3 = 0) => reach(shoulder, hand, BONES.upperArm, BONES.lowerArm, typeof elbow === "number" ? between([side, -0.25, -0.3], elbow < 0 ? [side * 0.35, -0.15, -1] : [side * 0.3, -1, -0.15], Math.abs(elbow)) : elbow);
+/** So viel bleibt von der Länge der Arme, wenn er sie locker hängen lässt, und so viel von ihrem Abstand an der Seite: Dort drücken sie sich in den weichen Stoff. */
+export const HANGS = 0.84, SNUG = 0.32;
+/**
+ * Der Arm von der Schulter zur Hand. Lässt er ihn locker hängen, ist er ein Stück
+ * kürzer als ausgestreckt: So hängt er fast gerade und reicht nur bis zum Saum.
+ */
+export function armTo(shoulder: V3, hand: V3, side: -1 | 1, elbow: number | V3 = 0) {
+  const far = length(sub(hand, shoulder)), loose = 1 - (1 - HANGS) * ease((shoulder[1] - hand[1]) / (far || 1), 0.5, 0.85) * (1 - ease(far, 44.5, 53));
+  return reach(shoulder, hand, BONES.upperArm * loose, BONES.lowerArm * loose, typeof elbow === "number" ? between([side, -0.25, -0.3], elbow < 0 ? [side * 0.35, -0.15, -1] : [side * 0.3, -1, -0.15], Math.abs(elbow)) : elbow);
+}
 /** Wie lang Ober- und Unterschenkel gerade sind. */
 export const legsOf = (seat: number): readonly [thigh: number, shin: number] => [BONES.thigh + (SEATED.thigh - BONES.thigh) * seat, BONES.shin + (SEATED.shin - BONES.shin) * seat];
 /** Ganz gestreckt ist ein Bein nie: Kurz davor gibt es ein klein wenig nach, sonst schnappte das Knie von Bild zu Bild. */
@@ -527,9 +536,9 @@ export function handOf(pose: Pose, side: -1 | 1): V3 {
   return far > 1 && length(way) > 1 ? add(shoulder, times(normal(way), far)) : add(shoulder, way);
 }
 
-/** Schiebt einen Punkt aus dem Pulli heraus, bis `room` Platz dazwischen ist. `pouch` zählt die Bauchtasche mit, von 0 bis 1. */
+/** Schiebt einen Punkt aus dem Pulli heraus, bis `room` Platz dazwischen ist; an der Seite liegt er enger an. `pouch` zählt die Bauchtasche mit, von 0 bis 1. */
 export function outside([x, y, z]: V3, room: number, pouch = 0): V3 {
-  const [wide, deep] = torsoHalf(y), a = Math.abs(x) / (wide + 2.2 + room), b = Math.abs(z) / (deep + 2.2 + room);
+  const [wide, deep] = torsoHalf(y), a = Math.abs(x) / (wide + 2.2 + room * SNUG), b = Math.abs(z) / (deep + 2.2 + room);
   // Meist ist er klar daneben; dann spart er sich die Wurzel.
   const gap = a < 1 && b < 1 ? (a ** 2.4 + b ** 2.4) ** (1 / 2.4) : 1, inside = gap > 0.01 && gap < 1, px = inside ? x / gap : x, pz = inside ? z / gap : z;
   // Die Tasche steht vorn ab; wer nicht hineingreift, muss davor vorbei.
@@ -554,7 +563,7 @@ export function wristLine(pose: Pose, side: -1 | 1, elbow?: V3): V3[] {
  */
 export function sleeveLine(pose: Pose, side: -1 | 1, elbow?: V3, tucked = 0): V3[] {
   const { shoulder, joint, end, along } = armLine(pose, side, elbow), cuff = sub(end, times(along, WRIST)), { radius } = SLEEVE, pouch = 1 - ease(tucked, 0.3, 0.6);
-  const arm = bow(shoulder, joint, cuff, CUFF).map((at, step) => { const way = step / (CUFF - 1); return between(at, outside(at, radius[step], pouch), ease(way, 0.06, 0.4) * (1 - ease(way, 0.75, 1))); });
+  const arm = bow(shoulder, joint, cuff, CUFF).map((at, step) => { const way = step / (CUFF - 1); return between(at, outside(at, radius[step], pouch), ease(way, 0.02, 0.26) * (1 - ease(way, 0.75, 1))); });
   return [...arm, cuff, sub(end, times(along, WRIST / 2)), add(end, times(along, 0.4))];
 }
 

@@ -1,4 +1,4 @@
-import { ankleOf, armTo, besideHead, GRIPS, handFrame, handOf, headFrame, hipOf, legsOf, lookAt, measure, REST, shoulderOf, throughPocket, wantsPocket, wristLine, type Look, type Moment, type Pose, type Tap } from "@/figur3d/haltung";
+import { ankleOf, armTo, besideHead, GRIPS, handFrame, handOf, HANGS, headFrame, hipOf, legsOf, lookAt, measure, outside, REST, shoulderOf, throughPocket, wantsPocket, wristLine, type Look, type Moment, type Pose, type Tap } from "@/figur3d/haltung";
 import { armIn, bodyIn, footIn, gaitFor, type Beat, type Gait } from "@/figur3d/gang";
 import type { Grip } from "@/figur3d/hand";
 import { BONES, SHOE } from "@/figur3d/koerper";
@@ -96,6 +96,8 @@ export class Motion {
   /** Wie weit jede Hand in der Bauchtasche steckt, und was ihre Finger gerade tun. */
   private tucked: [number, number] = [1, 1];
   private grips: [Grip, Grip] = [GRIPS.ruht, GRIPS.ruht];
+  /** Wie weit der Bauch jede Hand gerade aus dem Weg drückt: Um die Ecke herum kommt das weich. */
+  private pushed: [V3, V3] | null = null;
   /** Was die Hände an einem festen Ort hält, und was die Finger dort gerade tun. */
   private still = { share: [0, 0], places: [null, null] as (V3 | null)[], tapping: 0, taps: [] as readonly Tap[] };
   private curling = [0, 1].map(() => GRIPS.ruht.map(() => 0));
@@ -134,7 +136,7 @@ export class Motion {
     for (const key of KEYS) this.speed[key] = 0;
     Object.assign(this.wanted, { what: `${moment.mood} ${moment.trick} ${moment.walk} 0`, since: moment.since, raw: { ...look.pose }, goal: { ...look.pose }, t: 1 });
     this.head = { yaw: this.now.yaw + this.now.turn, speed: 0, reach: NECK };
-    this.elbows = null;
+    this.elbows = this.pushed = null;
     for (const key of ["lean", "sway", "twist"] as const) this.chest[key] = { at: this.now[key], v: 0 };
     Object.assign(this.chest, { press: { at: 0, v: 0 }, lift: 0, before: 0 });
     this.tucked = [Number(wantsPocket(look.pose, -1)), Number(wantsPocket(look.pose, 1))];
@@ -250,10 +252,12 @@ export class Motion {
     const { still } = this, goal = (share: number, on: boolean, lasts: number) => clamp(share + (on ? dt : -dt) / lasts, 0, 1);
     let trunk: Spine | null = null;
     const [s, c] = [Math.sin(now.yaw), Math.cos(now.yaw)], lag = [clamp(to.x - now.x, -12, 12), clamp(to.z - now.z, -12, 12)];
+    const before = this.pushed, soft = 1 - Math.exp(-dt * 25), pushed = ([-1, 1] as const).map((side, one): V3 => { const free = handOf(now, side), push = sub(throughPocket(free, side, this.tucked[one]), free); return before ? between(before[one], push, soft) : push; }) as [V3, V3];
+    this.pushed = pushed;
     still.tapping = goal(still.tapping, Boolean(taps), 0.25);
     if (taps) still.taps = taps;
     for (const side of [-1, 1] as const) {
-      const one = side < 0 ? 0 : 1, loose = throughPocket(handOf(now, side), side, this.tucked[one]), place = fixed?.[one], old = still.places[one];
+      const one = side < 0 ? 0 : 1, loose = add(handOf(now, side), pushed[one]), place = fixed?.[one], old = still.places[one];
       still.share[one] = goal(still.share[one], Boolean(place), 0.35);
       if (place) still.places[one] = old ? between(old, place, 1 - Math.exp(-dt * 26)) : place;
       else if (still.share[one] === 0) still.places[one] = null;
@@ -262,9 +266,9 @@ export class Motion {
       // Unterwegs pendelt der Arm gegen das Bein.
       const share = ease(this.going, 0, 1) * (1 - this.tucked[one]) * (1 - ease(still.share[one], 0, 1)), shoulder = shoulderOf(side);
       if (share > 0) {
-        const { elbow, hand } = armIn(gait, step + (side < 0 ? 0 : 0.5), side, BONES.upperArm, BONES.lowerArm), before = this.arms[one];
+        const { elbow, hand } = armIn(gait, step + (side < 0 ? 0 : 0.5), side, BONES.upperArm * HANGS, BONES.lowerArm * HANGS), before = this.arms[one];
         this.arms[one] = { elbow, hand, v: before ? times(sub(hand, before.hand), share / dt) : [0, 0, 0] };
-        at = between(at, add(shoulder, hand), share);
+        at = between(at, outside(add(shoulder, hand), 8, 1), share);
       } else this.arms[one] = null;
       const far = length(sub(at, shoulder));
       if (side < 0) Object.assign(shown, { lx: at[0], ly: at[1], lz: at[2], lFar: far });

@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { around, Motion } from "@/figur3d/bewegung";
 import { paceTo, STROLL } from "@/figur3d/gang";
-import { ankleOf, hipOf, legTo, type Look } from "@/figur3d/haltung";
-import { dot, length, sub } from "@/figur3d/mathe";
+import { ankleOf, handFrame, hipOf, legTo, sleeveLine, type Look } from "@/figur3d/haltung";
+import { SLEEVE, torsoHalf } from "@/figur3d/koerper";
+import { dot, length, point, sub } from "@/figur3d/mathe";
 import { CALM, jolts, standing, wish } from "@/test/figur";
 
 const SIDES = [-1, 1] as const, FRAME = 1 / 120;
@@ -81,6 +82,26 @@ describe("Gang", () => {
       expect(both / alone("arm", arm) / alone("hip", hip)).toBeLessThan(-0.75);
       expect(Math.max(...at.map((one) => one.arm)) - Math.min(...at.map((one) => one.arm))).toBeGreaterThan(22);
     }
+  });
+
+  it.each([0, 95, STROLL, 170, 384])("lässt die Arme bei Tempo %i am Körper hängen, statt sie abzuspreizen", (speed) => {
+    const body = standing(), widest = torsoHalf(38)[0] + SLEEVE.radius[6] / 2 + 1, bends: number[] = [];
+    for (let frame = 0; frame < 360; frame += 1) {
+      const { pose, elbows, tucked } = body.update(wish({ time: frame * FRAME }), FRAME, speed * FRAME, { heading: 0, rest: 0 });
+      if (frame < 150) continue;
+      for (const [one, side] of SIDES.entries()) {
+        const line = sleeveLine(pose, side, elbows![one], tucked![one]), finger = point(handFrame(pose, side, line, elbows![one], tucked![one]), [0, 17, 2]), name = `${frame}, ${side}`;
+        // Von vorn gesehen: Weder Ärmel noch Hand stehen weiter ab als eine halbe Armdicke neben der breitesten Stelle des Pullis, und aussen schaut der Ärmel doch hervor.
+        for (const [x] of [...line, finger]) expect(Math.abs(x), name).toBeLessThan(widest + (speed > 300 ? 0.6 : 0));
+        expect(Math.abs(line[6][0]) + SLEEVE.radius[6], name).toBeGreaterThan(torsoHalf(line[6][1])[0] + 8);
+        // Vom Schulterstück bis zum Ellbogen fällt er fast gerade, und die Finger hängen nicht an den Knien.
+        expect(finger[1], name).toBeGreaterThan(14);
+        const [from, joint, to] = [line[0], line[6], line[line.length - 1]], upper = sub(joint, from), lower = sub(to, joint);
+        bends.push((Math.acos(dot(upper, lower) / length(upper) / length(lower)) * 180) / Math.PI);
+      }
+    }
+    expect(Math.min(...bends)).toBeGreaterThan(speed > 300 ? 55 : 24);
+    expect(Math.max(...bends)).toBeLessThan(speed > 300 ? 105 : 64);
   });
 
   it("rutscht auch in Kurven nicht, und lehnt sich hinein", () => {

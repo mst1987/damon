@@ -62,7 +62,7 @@ export type Beat = ReturnType<typeof bodyIn>;
 
 /** Der Arm zu einem Bein derselben Seite: Er pendelt aus der Schulter dagegen, der Ellbogen kommt etwas später und beugt sich vorn mehr. Zurück kommen die Wege von der Schulter zum Ellbogen und von dort zum Handgelenk. */
 export function armIn({ size, run }: Gait, at: number, side: -1 | 1, upper: number, lower: number): { elbow: V3; hand: V3 } {
-  const far = size * (1 - run) + run, swing = 0.07 - 0.01 * run - far * (0.4 + 0.18 * run) * wave(at - 0.03), bent = 0.33 + 1.12 * run - far * (0.2 + 0.08 * run) * wave(at - 0.1), out = 0.56, near = 0.17 - 0.16 * Math.max(0, swing) - 0.2 * run;
+  const far = size * (1 - run) + run, swing = 0.07 - 0.01 * run - far * (0.32 + 0.2 * run) * wave(at - 0.03), bent = 0.7 + 0.9 * run - far * (0.17 + 0.02 * run) * wave(at - 0.1), out = 0.42, near = 0.06 - 0.3 * Math.max(0, swing) - 0.1 * run;
   const way = (aside: number, ahead: number, long: number): V3 => [side * Math.sin(aside) * long, -Math.cos(aside) * Math.cos(ahead) * long, Math.cos(aside) * Math.sin(ahead) * long], elbow = way(out, swing, upper), rest = way(near, swing + bent, lower);
   return { elbow, hand: [elbow[0] + rest[0], elbow[1] + rest[1], elbow[2] + rest[2]] };
 }

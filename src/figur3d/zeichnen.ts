@@ -1,11 +1,11 @@
 import { GLASS, GLASS_DARK, GLASS_LIGHT, INK } from "@/figur3d/farben";
-import { bendable, rgb, type Mesh, type Rgb } from "@/figur3d/formen";
+import { bendable, rgb, tone, type Mesh, type Rgb } from "@/figur3d/formen";
 import { createFilm, FILM } from "@/figur3d/gesicht";
 import { ankleOf, bow, GRIPS, headFrame, KEYBOARD, hipOf, legTo, skullFrame, tailLine, type Face, type Hand, type Pose } from "@/figur3d/haltung";
 import { buildParts, HEAD, HEADROOM, JOINTS, screen, SLEEVE, TAIL, TONES, TROUSER, type PartName } from "@/figur3d/koerper";
 import { createHand, HOLD, type Grip } from "@/figur3d/hand";
-import { armOf, bendSkin, spineOf } from "@/figur3d/rumpf";
-import { add, chain, direction, frame, identity, look, move, multiply, normal, perspective, pivot, point, stretch, sub, times, turn, type M4, type V3 } from "@/figur3d/mathe";
+import { armOf, bendSkin, SEAM, seamOf, spineOf } from "@/figur3d/rumpf";
+import { add, chain, direction, dot, frame, identity, look, move, multiply, normal, perspective, pivot, point, stretch, sub, times, turn, type M4, type V3 } from "@/figur3d/mathe";
 
 /**
  * Zeichnet Damon mit WebGL, und zwar wie eine Zeichnung: eine Farbe im Licht,
@@ -209,11 +209,11 @@ export function createFigure(gl: Gl, { hood = false } = {}): Figure {
   const still = Object.fromEntries(Object.entries(parts).map(([name, mesh]) => [name, load(gl, mesh, SIZES, gl.STATIC_DRAW)])) as Record<PartName, Loaded>;
   const pane = load(gl, screen(), [3, 2], gl.STATIC_DRAW);
   const floor = load(gl, { data: new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), index: new Uint16Array([0, 1, 2, 0, 2, 3]) }, [2], gl.STATIC_DRAW);
-  const soft = (steps: number, sides: number, tone: Parameters<typeof bendable>[2], blunt = 1) => { const mesh = bendable(steps, sides, tone, blunt); return { ...mesh, steps, loaded: load(gl, mesh, SIZES, gl.DYNAMIC_DRAW) }; };
+  const soft = (steps: number, sides: number, color: Parameters<typeof bendable>[2], blunt = 1) => { const mesh = bendable(steps, sides, color, blunt); return { ...mesh, steps, loaded: load(gl, mesh, SIZES, gl.DYNAMIC_DRAW) }; };
   const limbs = {
     armL: soft(SLEEVE.radius.length, 18, SLEEVE.tone, 0.25), armR: soft(SLEEVE.radius.length, 18, SLEEVE.tone, 0.25),
     legL: soft(TROUSER.radius.length, 16, TROUSER.tone), legR: soft(TROUSER.radius.length, 16, TROUSER.tone),
-    tail: soft(TAIL.radius.length, 10, TAIL.tone), string: soft(3, 5, TONES.white),
+    seams: [0, 1, 2, 3].map(() => soft(SEAM, 5, tone(INK, INK))), tail: soft(TAIL.radius.length, 10, TAIL.tone), string: soft(3, 5, TONES.white),
   };
   const torso = { data: parts.torso.data.slice(), loaded: load(gl, parts.torso, SIZES, gl.DYNAMIC_DRAW) };
   const hands = ([-1, 1] as const).map((side) => { const mesh = createHand(side); return { ...mesh, loaded: load(gl, mesh, SIZES, gl.DYNAMIC_DRAW) }; });
@@ -247,10 +247,14 @@ export function createFigure(gl: Gl, { hood = false } = {}): Figure {
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, limb.data);
       things.push([limb.loaded, identity(), shaded, lift, thin]);
     };
+    // Schaut seine Brust zu uns (1) oder von uns weg (-1)?
+    const shows = dot(direction(chest, [0, 0, 1]), normal(sub(eye, [chest[12], chest[13], chest[14]])));
     for (const side of [-1, 1] as const) {
       const is = side < 0, one = is ? 0 : 1;
-      const { sleeve: arm, hand } = armOf({ pose, elbows, tucked }, side, spine);
+      const { sleeve: arm, hand, straight } = armOf({ pose, elbows, tucked }, side, spine);
       bend(is ? limbs.armL : limbs.armR, arm, SLEEVE.radius);
+      // Wo er sich an den Pulli drückt, trennt eine Linie aus Tusche den Arm vom Bauch.
+      for (const front of [1, -1] as const) if (front * shows > -0.25) { const { line: along, radius } = seamOf(straight, side, front, spine); if (radius.some((r) => r > 0.05)) bend(limbs.seams[2 * one + (front > 0 ? 0 : 1)], along, radius, false, 2, 0.35); }
       const mitten = hands[one], end = arm.length - 1;
       if (mitten.hold(grips?.[one] ?? GRIPS[is ? left : right])) { gl.bindBuffer(gl.ARRAY_BUFFER, mitten.loaded.buffer); gl.bufferSubData(gl.ARRAY_BUFFER, 0, mitten.data); }
       things.push([mitten.loaded, hand, true, 0.3, 0.8], [still.hem, frame(arm[end], sub(arm[end], arm[end - 1]), direction(hand, [0, 0, 1])), false, 0]);

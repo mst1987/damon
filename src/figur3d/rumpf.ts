@@ -1,7 +1,7 @@
 import { handFrame, sleeveLine, type Look, type Pose } from "@/figur3d/haltung";
-import { JOINTS, RISE } from "@/figur3d/koerper";
+import { JOINTS, RISE, SLEEVE, torsoHalf } from "@/figur3d/koerper";
 import { STRIDE } from "@/figur3d/formen";
-import { add, chain, clamp, direction, ease, frame, move, multiply, pivot, point, stretch, sub, turn, type M4, type V3 } from "@/figur3d/mathe";
+import { add, chain, clamp, cross, direction, ease, frame, move, multiply, normal, pivot, point, stretch, sub, turn, type M4, type V3 } from "@/figur3d/mathe";
 
 /**
  * Der Rumpf ist kein Klotz, er biegt sich: Der Saum bleibt am Becken, nach oben
@@ -104,9 +104,32 @@ export function bendSkin(source: Float32Array, into: Float32Array, { levels }: S
 }
 
 /** Ärmel und Hand einer Seite, wie sie wirklich im Raum sind. */
-export function armOf({ pose, elbows, tucked }: Pick<Look, "pose" | "elbows" | "tucked">, side: -1 | 1, spine: Spine): { sleeve: V3[]; hand: M4 } {
+export function armOf({ pose, elbows, tucked }: Pick<Look, "pose" | "elbows" | "tucked">, side: -1 | 1, spine: Spine): { sleeve: V3[]; hand: M4; /** Der Ärmel am geraden Rumpf, für `seamsOf`. */ straight: V3[] } {
   const one = side < 0 ? 0 : 1, straight = sleeveLine(pose, side, elbows?.[one], tucked?.[one] ?? 0);
-  return { sleeve: straight.map(spine.at), hand: spine.hold(handFrame(pose, side, straight, elbows?.[one], tucked?.[one] ?? 0)) };
+  return { straight, sleeve: straight.map(spine.at), hand: spine.hold(handFrame(pose, side, straight, elbows?.[one], tucked?.[one] ?? 0)) };
+}
+/** So viele Stützpunkte hat eine Tuschelinie zwischen Ärmel und Pulli: jedes zweite Stück des Ärmels, von der Achsel bis zum Bündchen. */
+export const SEAM = 6;
+/**
+ * Wo ein Arm sich in den Stoff drückt, gibt es keine Kante, um die die Kontur laufen
+ * könnte. Dort zieht die Tusche eine eigene Linie, vorn (`front` = 1) oder hinten (-1):
+ * genau da, wo der Ärmel aus dem Pulli kommt, und umso kräftiger, je tiefer er anliegt.
+ */
+export function seamOf(straight: readonly V3[], side: -1 | 1, front: -1 | 1, spine: Spine): { line: V3[]; radius: number[] } {
+  const line: V3[] = [], radius: number[] = [];
+  for (let n = 0; n < SEAM; n += 1) {
+    const step = 2 + 2 * n, [x, y, z] = straight[step], r = SLEEVE.radius[step] + 0.2, along = normal(sub(straight[step + 1], straight[step - 1])), [wide, deep] = torsoHalf(y);
+    // Rund um den Ärmel: `inner` zeigt zum Bauch, `over` nach vorn oder hinten.
+    const inner = normal([-side + side * along[0] * along[0], side * along[0] * along[1], side * along[0] * along[2]]), ahead = cross(along, inner), turned = ahead[2] * front < 0 ? -r : r;
+    const gap = (c: number, s: number) => (Math.abs(x + r * inner[0] * c + turned * ahead[0] * s) / wide) ** 2.4 + (Math.abs(z + r * inner[2] * c + turned * ahead[2] * s) / deep) ** 2.4 - 1;
+    // Ab wo er frei ist: erst grob eingegrenzt, dann auf der Geraden dazwischen.
+    const pressed = -gap(1, 0); let from = 0, to = 1.9, low = -pressed, high = 1;
+    if (pressed > 0) for (let half = 0; half < 3; half += 1) { const middle = (from + to) / 2, value = gap(Math.cos(middle), Math.sin(middle)); if (value < 0) { from = middle; low = value; } else { to = middle; high = value; } }
+    const angle = pressed > 0 ? from + ((to - from) * low) / (low - high) : 0, c = r * Math.cos(angle), s = turned * Math.sin(angle);
+    line.push(spine.at([x + inner[0] * c + ahead[0] * s, y + inner[1] * c + ahead[1] * s, z + inner[2] * c + ahead[2] * s]));
+    radius.push(n === 0 || n === SEAM - 1 ? 0 : 1.15 * ease(pressed, 0, 0.16));
+  }
+  return { line, radius };
 }
 /** Beide Hände im Raum: für alles, was er darin hält. */
 export const handsOf = (look: Pick<Look, "pose" | "elbows" | "tucked">, spine = spineOf(look.pose)): readonly [M4, M4] => [armOf(look, -1, spine).hand, armOf(look, 1, spine).hand];

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { TRICK_MS, type Trick } from "@/components/nummern";
 import { around, Motion } from "@/figur3d/bewegung";
 import { STRIDE, type Mesh } from "@/figur3d/formen";
-import { airtime, ankleOf, armTo, besideHead, GRIPS, headFrame, headGap, hipOf, leapAt, legTo, lookAt, REST, sleeveLine, tailLine, type Look, type Pose } from "@/figur3d/haltung";
+import { airtime, ankleOf, armTo, besideHead, GRIPS, HANGS, headFrame, headGap, hipOf, leapAt, legTo, lookAt, REST, sleeveLine, SNUG, tailLine, type Look, type Pose } from "@/figur3d/haltung";
 import { BONES, buildParts, JOINTS, POCKET, RISE, SHOE, SLEEVE, torsoFront, torsoHalf } from "@/figur3d/koerper";
 import { createHand } from "@/figur3d/hand";
 import { spineOf, trunkOf } from "@/figur3d/rumpf";
@@ -131,8 +131,10 @@ describe("Gelenke", () => {
     const shoulder: V3 = [-27, 75, -1];
     for (const hand of [[-15, 49, 20], [-67, 93, 14], [-300, 200, 90]] as V3[]) {
       const { joint, end } = armTo(shoulder, hand, -1);
-      expect(length(sub(joint, shoulder))).toBeCloseTo(BONES.upperArm, 3);
-      expect(length(sub(end, joint))).toBeCloseTo(BONES.lowerArm, 1);
+      // Ausgestreckt und gehoben ist er ganz so lang wie seine Knochen, locker hängend ein wenig kürzer, und beide Teile gleich viel.
+      const loose = length(sub(joint, shoulder)) / BONES.upperArm, hangs = hand[1] < 70;
+      expect(loose).toBeGreaterThan(hangs ? HANGS - 0.001 : 0.999); expect(loose).toBeLessThan(hangs ? 0.97 : 1.001);
+      expect(length(sub(end, joint)) / loose).toBeCloseTo(BONES.lowerArm, 1);
     }
     const near = armTo(shoulder, [-40, 60, 25], -1).end;
     expect(length(sub(near, [-40, 60, 25]))).toBeLessThan(0.01);
@@ -343,7 +345,8 @@ describe("Bewegung", { timeout: 60_000 }, () => {
           arm.forEach(([x, y, z], step) => {
             if (step < 5) return;
             const [wide, deep] = torsoHalf(y), r = SLEEVE.radius[step];
-            if (((Math.abs(x) / (wide + r)) ** 2.4 + (Math.abs(z) / (deep + r)) ** 2.4) ** (1 / 2.4) < (tucked![one] > 0.6 ? 0.95 : 0.99)) wrong.push(`${trick} ${at.toFixed(2)} Ärmel ${side}, Stück ${step}`);
+            // An der Seite drückt er sich ein Stück in den weichen Stoff.
+            if (((Math.abs(x) / (wide + 1.6 + r * SNUG)) ** 2.4 + (Math.abs(z) / (deep + r)) ** 2.4) ** (1 / 2.4) < (tucked![one] > 0.6 ? 0.95 : 0.99)) wrong.push(`${trick} ${at.toFixed(2)} Ärmel ${side}, Stück ${step}`);
           });
           // Vor der Tasche vorbei geht es nur mit Abstand, hinein nur von der Seite.
           const [x, y, z] = arm[arm.length - 1];
