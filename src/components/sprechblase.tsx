@@ -41,7 +41,7 @@ export function Speech({ lines }: { lines: readonly { key: string; node: React.R
           <div key={key} className="rede" data-dran={index === at} inert={index !== at}>{node}</div>
         ))}
         {lines.length > 1 && (
-          <button type="button" className="blaettern" aria-label={`Weiter, ${at + 1} von ${lines.length}`} onClick={() => turnPage()}>
+          <button type="button" className="blaettern" data-takt={at % 2} aria-label={`Weiter, ${at + 1} von ${lines.length}`} onClick={() => turnPage()}>
             {at + 1}/{lines.length}
             <svg aria-hidden="true" width="15" height="13" viewBox="0 0 15 13"><path d="M2.500 1.500H12.500L7.500 10.500Z" /></svg>
           </button>

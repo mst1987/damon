@@ -5,6 +5,9 @@
  * Tusche, dafür mit Quellwolken aus zwei harten Tönen. Farben und Lichter
  * kommen aus `buehne.css` und folgen der Tageszeit.
  *
+ * Sie steht in Ebenen hintereinander wie im Papiertheater. Neigt man das Telefon
+ * oder scrollt, verschieben sie sich gegeneinander, und es entsteht Tiefe.
+ *
  * Die Umrisse rechnet das Modul einmal beim Laden aus; das liest sich leichter
  * als zehn Kilobyte Pfaddaten.
  */
@@ -186,55 +189,75 @@ const GLINTS = [
   [700, 270, 68], [400, 277, 54], [230, 279, 74], [560, 282, 52], [150, 284, 64], [470, 287, 76], [330, 292, 58],
 ].map(([x, y, w]) => lens(x, y, w, 1.8)).join("");
 
+/** Was unter der Uferlinie liegt, damit beim Verschieben kein Himmel zwischen Stadt und Wasser blitzt. */
+const GROUND = `M-20 ${U - 1}H820V${U + 50}H-20Z`;
+
+/** Eine Ebene. `depth` geht von 0 (bei Damon) bis 1 (am Himmel). */
+function Layer({ name, depth, children }: { name: string; depth: number; children: React.ReactNode }) {
+  return (
+    <svg className={`ebene ${name}`} style={{ "--tiefe": depth } as React.CSSProperties} viewBox="0 0 800 330" preserveAspectRatio="xMidYMax slice">
+      {children}
+    </svg>
+  );
+}
+
 export function Scene() {
   return (
-    <svg className="szene" aria-hidden="true" viewBox="0 0 800 330" preserveAspectRatio="xMidYMax slice">
-      <defs>
-        <linearGradient id="wasser" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" className="w1" />
-          <stop offset="1" className="w2" />
-        </linearGradient>
-      </defs>
-      <g className="sterne">
-        {STARS.map(({ x, y, r, slow }, index) => (
-          <circle key={index} cx={x} cy={y} r={r} className={index % 4 === 0 ? "funkelt" : undefined} style={{ animationDelay: `${-slow * 5}s` }} />
-        ))}
-      </g>
-      <g className="lichtsterne">
-        {LIGHTSTARS.map(([x, y, size], index) => (
-          <g key={index} transform={`translate(${x} ${y}) scale(${size})`}><path d={SPARKLE} style={{ animationDelay: `${-index * 1.3}s` }} /></g>
-        ))}
-      </g>
-      <path className="schleier" d={WISPS} />
-      <g className="wolken">
+    <div className="szene" aria-hidden="true">
+      <Layer name="himmelweit" depth={1}>
+        <g className="sterne">
+          {STARS.map(({ x, y, r, slow }, index) => (
+            <circle key={index} cx={x} cy={y} r={r} className={index % 4 === 0 ? "funkelt" : undefined} style={{ animationDelay: `${-slow * 5}s` }} />
+          ))}
+        </g>
+        <g className="lichtsterne">
+          {LIGHTSTARS.map(([x, y, size], index) => (
+            <g key={index} transform={`translate(${x} ${y}) scale(${size})`}><path d={SPARKLE} style={{ animationDelay: `${-index * 1.3}s` }} /></g>
+          ))}
+        </g>
+        <path className="schleier" d={WISPS} />
+        <path className="schnuppe" d="M0 0L-46 -15L-44 -13Z" />
+      </Layer>
+      <Layer name="wolken" depth={0.82}>
         {CLOUDS.map(({ shade, light, speed }, index) => (
           <g key={index} style={{ animationDuration: `${80 / speed}s` }}><path className="schatten" d={shade} /><path className="hell" d={light} /></g>
         ))}
-      </g>
-      <g className="moewen">
-        {[[0, 0, 1], [22, 9, 0.8], [40, -4, 0.7]].map(([x, y, size], index) => (
-          <g key={index} transform={`translate(${x} ${y}) scale(${size})`}><path d="M-9 0Q-5 -6 0 0Q5 -6 9 0" style={{ animationDelay: `${-index * 0.2}s` }} /></g>
-        ))}
-      </g>
-      <path className="schnuppe" d="M0 0L-46 -15L-44 -13Z" />
-      <path className="fern" d={FAR} />
-      <path className="bruecke" d={BRIDGE} />
-      <g className="zug">
-        <path d={`M0 ${U - 12}V${U - 19}Q0 ${U - 22} 4 ${U - 22}H128Q136 ${U - 22} 139 ${U - 16}L140 ${U - 12}Z`} fill="#e9e3f2" /><path d={`M0 ${U - 15}H139.5L140 ${U - 12}H0Z`} fill="#d9422a" />
-        <path className="zugfenster" d={Array.from({ length: 12 }, (_, index) => `M${6 + index * 10.5} ${U - 20}h7v3.2h-7Z`).join("")} />
-      </g>
-      <path className="nah" d={`M-20 ${U - 12}H274V${U - 6}H-20ZM76 ${U}V${U - 8}H84V${U}ZM174 ${U}V${U - 8}H182V${U}Z${NEAR}`} />
-      <path className="fenster dom" d={DOM_WINDOWS} />
-      <path className="fenster" d={LIGHTS} />
-      <rect x="-10" y={U} width="820" height="90" fill="url(#wasser)" />
-      <path className="ufer" d={`M-10 ${U + 0.8}H810`} />
-      <g className="schiff">
-        <path d="M2 9L8 16H62L69 8H58V3H14V9Z" fill="#fff" />
-        <path d="M5 13L8 16H62L64.5 13Z" fill="#f0573a" />
-        <path className="bullaugen" d="M18 5.5h5V8h-5ZM26 5.5h5V8h-5ZM34 5.5h5V8h-5ZM42 5.5h5V8h-5ZM50 5.5h5V8h-5Z" />
-      </g>
-      <path className="glitzer" d={GLINTS} />
-    </svg>
+      </Layer>
+      <Layer name="ferne" depth={0.6}>
+        <path className="fern" d={FAR + GROUND} />
+      </Layer>
+      <Layer name="stadt" depth={0.38}>
+        <path className="bruecke" d={BRIDGE} />
+        <g className="zug">
+          <path d={`M0 ${U - 12}V${U - 19}Q0 ${U - 22} 4 ${U - 22}H128Q136 ${U - 22} 139 ${U - 16}L140 ${U - 12}Z`} fill="#e9e3f2" /><path d={`M0 ${U - 15}H139.5L140 ${U - 12}H0Z`} fill="#d9422a" />
+          <path className="zugfenster" d={Array.from({ length: 12 }, (_, index) => `M${6 + index * 10.5} ${U - 20}h7v3.2h-7Z`).join("")} />
+        </g>
+        <path className="nah" d={`M-20 ${U - 12}H274V${U - 6}H-20ZM76 ${U}V${U - 8}H84V${U}ZM174 ${U}V${U - 8}H182V${U}Z${NEAR}${GROUND}`} />
+        <path className="fenster dom" d={DOM_WINDOWS} />
+        <path className="fenster" d={LIGHTS} />
+      </Layer>
+      <Layer name="rhein" depth={0.16}>
+        <defs>
+          <linearGradient id="wasser" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" className="w1" />
+            <stop offset="1" className="w2" />
+          </linearGradient>
+        </defs>
+        <rect x="-40" y={U} width="880" height="96" fill="url(#wasser)" />
+        <path className="ufer" d={`M-40 ${U + 0.8}H840`} />
+        <g className="schiff">
+          <path d="M2 9L8 16H62L69 8H58V3H14V9Z" fill="#fff" />
+          <path d="M5 13L8 16H62L64.5 13Z" fill="#f0573a" />
+          <path className="bullaugen" d="M18 5.5h5V8h-5ZM26 5.5h5V8h-5ZM34 5.5h5V8h-5ZM42 5.5h5V8h-5ZM50 5.5h5V8h-5Z" />
+        </g>
+        <path className="glitzer" d={GLINTS} />
+        <g className="moewen">
+          {[[0, 0, 1], [22, 9, 0.8], [40, -4, 0.7]].map(([x, y, size], index) => (
+            <g key={index} transform={`translate(${x} ${y}) scale(${size})`}><path d="M-9 0Q-5 -6 0 0Q5 -6 9 0" style={{ animationDelay: `${-index * 0.2}s` }} /></g>
+          ))}
+        </g>
+      </Layer>
+    </div>
   );
 }
 

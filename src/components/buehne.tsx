@@ -53,7 +53,7 @@ export function Stage({
       {isNewYear(now) && <Fireworks />}
       <div className="inhalt">{children}</div>
       {speech}
-      <div className="steg"><Figure mood={mood} greeting={greeting} talks={Boolean(speech)} /></div>
+      <div className="steg"><Figure mood={mood} greeting={greeting} talks={Boolean(speech)} facing={stand < 50 ? 1 : -1} /></div>
       <div className="kai" aria-hidden="true">
         {line && <i className="zeiger" />}
         {line && HOURS.map((hour) => (

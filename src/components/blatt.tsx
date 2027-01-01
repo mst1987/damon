@@ -34,7 +34,9 @@ export function Sheet({
   }, [open, typing]);
 
   const pull = (distance: number) => {
-    if (dialog.current) dialog.current.style.transform = distance > 0 ? `translateY(${distance}px)` : "";
+    if (!dialog.current) return;
+    // Am Finger folgt es sofort, erst losgelassen gleitet es wieder.
+    Object.assign(dialog.current.style, distance > 0 ? { transform: `translateY(${distance}px)`, transition: "none" } : { transform: "", transition: "" });
   };
 
   return (

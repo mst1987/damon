@@ -5,18 +5,18 @@
  */
 .damon .n { opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
 .gaehnen .n.gaehnen, .kaugummi .n.kaugummi, .musik .n.musik, .tanzen .n.tanzen, .niesen .n.niesen, .schwindlig .n.schwindlig,
-.schoner .n.schoner, .jojo .n.jojo, .platzt .n.platzt, .redet .n.redet { opacity: 1; visibility: visible; transition: opacity .16s; }
+.klopfen .n.klopfen, .schoner .n.schoner, .jojo .n.jojo, .platzt .n.platzt, .redet .n.redet { opacity: 1; visibility: visible; transition: opacity .16s; }
 /* Diese bringen ihr eigenes Gesicht mit. */
 .damon:is(.gaehnen, .kaugummi, .musik, .tanzen, .niesen, .schwindlig, .schoner) .gesicht > .m { opacity: 0; visibility: hidden; }
 
 /* Wo die Hände etwas anderes tun, ist die Tasche leer. */
-.damon:is(.gaehnen, .niesen, .draengeln, .salto, .schoner, .schwindlig) .tasche { opacity: 0; transition-delay: 0s; }
-.damon:is(.jojo, .musik, .redet) .tasche { clip-path: inset(0 0 0 50%); }
+.damon:is(.gaehnen, .niesen, .draengeln, .klopfen, .salto, .schoner, .schwindlig) .tasche { opacity: 0; transition-delay: 0s; }
+.damon:is(.jojo, .musik, .redet, .winken) .tasche { clip-path: inset(0 0 0 50%); }
 .damon.musik .tasche { clip-path: inset(0 50% 0 0); }
 
-/* Umsehen: erst links, dann rechts, dabei hebt sich die Braue. */
-.umsehen .gesicht { animation: blick 3.8s ease-in-out; }
-.umsehen .kopf > .takt { animation: kopfdrehen 3.8s ease-in-out; }
+/* Umsehen: erst links, dann rechts, dabei hebt sich die Braue. Zum Dom umdrehen kann sich nur sein Körper. */
+:is(.umsehen, .dom) .gesicht { animation: blick 3.8s ease-in-out; }
+:is(.umsehen, .dom) .kopf > .takt { animation: kopfdrehen 3.8s ease-in-out; }
 .umsehen .braue { animation: heben 3.8s ease-in-out; }
 
 /* Gähnen und strecken. */
@@ -65,11 +65,17 @@
 .niesen .arm { rotate: 12deg; }
 .niesen .unterarm { rotate: -146deg; }
 
-/* Drängeln, wenn etwas liegt. */
-.draengeln .arm { rotate: 84deg; scale: 1.08; }
-.draengeln .unterarm { rotate: 43deg; }
-.draengeln .unterarm > .takt { animation: winken .2s ease-in-out infinite alternate; }
-.draengeln .all { animation: springen .5s cubic-bezier(.3, 0, .35, 1) infinite; }
+/* Drängeln, wenn etwas liegt. An die Scheibe klopfen kann nur sein Körper, die Zeichnung drängelt dann auch. */
+:is(.draengeln, .klopfen) .arm { rotate: 84deg; scale: 1.08; }
+:is(.draengeln, .klopfen) .unterarm { rotate: 43deg; }
+:is(.draengeln, .klopfen) .unterarm > .takt { animation: winken .2s ease-in-out infinite alternate; }
+:is(.draengeln, .klopfen) .all { animation: springen .5s cubic-bezier(.3, 0, .35, 1) infinite; }
+.poch { opacity: 0; transform-box: fill-box; transform-origin: 70% 60%; animation: pochen 3s linear; }
+
+/* Winken zum ersten Gruss am Tag. */
+.winken .links { rotate: 69deg; scale: 1.06; }
+.winken .links .unterarm { rotate: 68deg; }
+.winken .links .unterarm > .takt { animation: winken .42s ease-in-out infinite alternate; }
 
 /* Jubeln geht auch anders. */
 .salto .all { transform-origin: 108px 124px; animation: salto 1.15s cubic-bezier(.35, 0, .3, 1); }
@@ -99,6 +105,7 @@
 .schnecke { animation: drehen .9s linear infinite; }
 .damon .sterne path { offset-path: path("M58 26a50 13 0 1 0 100 0a50 13 0 1 0 -100 0"); offset-rotate: 0deg; animation: kreisen 1.5s linear infinite; }
 
+@keyframes pochen { 0%, 27.9%, 33%, 35.9%, 41%, 43.9%, 49%, 64.5%, 69.5%, 72.5%, 78%, 100% { opacity: 0; scale: .8; } 28.5%, 36.5%, 44.5%, 65.2%, 73.2% { opacity: 1; scale: 1; } 31%, 39%, 47%, 67.5%, 75.5% { opacity: 1; scale: 1.14; } }
 @keyframes blick { 0%, 100% { transform: none; } 12%, 36% { transform: translateX(-9px); } 48%, 82% { transform: translateX(8px) translateY(-2px); } }
 @keyframes kopfdrehen { 0%, 100% { transform: none; } 12%, 36% { transform: rotate(-5deg) translateX(-2px); } 48%, 82% { transform: rotate(4deg) translateX(3px); } }
 @keyframes strecken { 0%, 100% { transform: none; } 30%, 70% { transform: scale(.97, 1.05); } 50% { transform: scale(.965, 1.06) rotate(-1deg); } }

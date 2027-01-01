@@ -2,24 +2,20 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { Damon, type Trick } from "@/components/damon";
+import { Damon } from "@/components/damon";
+import { TRICK_MS, type Trick } from "@/components/nummern";
 import { turnPage, useRound, useTalkative } from "@/components/reden";
 import type { Mood } from "@/lib/plan";
 
-/** Wie lange eine Nummer dauert, in Millisekunden. Die Bewegungen dazu stehen in `nummern.css`. */
-const LENGTH: Record<Trick, number> = {
-  umsehen: 3800, gaehnen: 3400, kaugummi: 4600, musik: 6200, jojo: 4800, schoner: 6800, niesen: 3000,
-  draengeln: 2000, salto: 1150, tanzen: 3360, platzt: 3600, hopst: 600, schwindlig: 2900, redet: 2600,
-};
 const IDLE: Record<Mood, readonly Trick[]> = {
-  bereit: ["umsehen", "gaehnen", "kaugummi", "musik", "jojo", "schoner", "niesen"],
+  bereit: ["umsehen", "gaehnen", "kaugummi", "musik", "jojo", "schoner", "niesen", "dom"],
   arbeitet: [],
-  erinnert: ["draengeln", "umsehen"],
+  erinnert: ["klopfen", "draengeln", "umsehen"],
   fertig: ["salto", "tanzen"],
   schlaeft: ["platzt"],
 };
 /** Manche Nummer hat einen Ton. */
-const SOUND: Partial<Record<Trick, string>> = { niesen: "Hatschi!", gaehnen: "Uaaah …", schwindlig: "Mir dreht sich alles …" };
+const SOUND: Partial<Record<Trick, string>> = { niesen: "Hatschi!", gaehnen: "Uaaah …", klopfen: "Klopf, klopf!", schwindlig: "Mir dreht sich alles …" };
 
 const SAYS: Record<Mood, string[]> = {
   bereit: ["Bereit.", "Was liegt an?", "Ich hab den Tag im Blick.", "Sag Bescheid, ich trag’s ein."],
@@ -48,7 +44,7 @@ function useTricks(mood: Mood, onSound?: (text: string) => void) {
 
   useEffect(() => {
     if (turn) {
-      const timer = setTimeout(() => setTurn(null), LENGTH[turn.trick]);
+      const timer = setTimeout(() => setTurn(null), TRICK_MS[turn.trick]);
       return () => clearTimeout(timer);
     }
     const choice = IDLE[mood];
@@ -75,7 +71,7 @@ function useTricks(mood: Mood, onSound?: (text: string) => void) {
 /** Damon ohne Bühne, etwa zur Begrüßung im Gespräch. Auch dort wird ihm langweilig. */
 export function AliveDamon({ mood }: { mood: Mood }) {
   const { turn } = useTricks(mood);
-  return <Damon mood={mood} trick={turn?.trick} />;
+  return <Damon mood={mood} trick={turn?.trick} round={turn?.round} />;
 }
 
 /**
@@ -83,7 +79,7 @@ export function AliveDamon({ mood }: { mood: Mood }) {
  * macht ihn schwindlig. Steht über ihm die grosse Sprechblase (`talks`), blättert
  * ein Tipp darin weiter.
  */
-export function Figure({ mood, greeting, talks = false }: { mood: Mood; greeting?: string; talks?: boolean }) {
+export function Figure({ mood, greeting, talks = false, facing }: { mood: Mood; greeting?: string; talks?: boolean; facing: -1 | 1 }) {
   const [says, setSays] = useState<{ text: string; ms: number } | null>(null);
   const { turn, play } = useTricks(mood, (text) => setSays({ text, ms: 1600 }));
   const taps = useRef<number[]>([]);
@@ -98,7 +94,7 @@ export function Figure({ mood, greeting, talks = false }: { mood: Mood; greeting
   const arrived = useRef(false);
   useEffect(() => {
     if (!talks || mood !== "bereit") return;
-    const timer = setTimeout(() => speak.current("redet"), arrived.current ? 0 : 900);
+    const timer = setTimeout(() => speak.current("redet"), arrived.current ? 0 : 1900);
     arrived.current = true;
     return () => clearTimeout(timer);
   }, [talks, round, mood]);
@@ -118,7 +114,11 @@ export function Figure({ mood, greeting, talks = false }: { mood: Mood; greeting
     } catch {
       return;
     }
-    const timer = setTimeout(() => setSays({ text: greeting, ms: 5200 }), 1300);
+    // Kaum steht er, winkt er.
+    const timer = setTimeout(() => {
+      speak.current("winken");
+      setSays({ text: greeting, ms: 5200 });
+    }, 1950);
     return () => clearTimeout(timer);
   }, [greeting]);
 
@@ -128,7 +128,7 @@ export function Figure({ mood, greeting, talks = false }: { mood: Mood; greeting
     if (taps.current.length >= 5) {
       taps.current = [];
       play("schwindlig");
-      setSays({ text: SOUND.schwindlig!, ms: LENGTH.schwindlig });
+      setSays({ text: SOUND.schwindlig!, ms: TRICK_MS.schwindlig });
       return;
     }
     if (turn?.trick === "schwindlig") return;
@@ -140,8 +140,7 @@ export function Figure({ mood, greeting, talks = false }: { mood: Mood; greeting
   return (
     <>
       <button type="button" className="figur" aria-label={talks && more ? "Nächster Tipp von Damon" : "Damon antippen"} onClick={tap}>
-        {/* Die neue Runde startet die Bewegung von vorn, auch wenn es dieselbe ist. */}
-        <Damon key={turn ? turn.round : "steht"} mood={mood} trick={turn?.trick} />
+        <Damon mood={mood} trick={turn?.trick} round={turn?.round} facing={facing} />
       </button>
       <p className="sagt" role="status">{says && <span key={says.text}>{says.text}</span>}</p>
     </>

@@ -118,7 +118,7 @@ button.eintrag { cursor: pointer; }
 .stapel article { position: relative; z-index: 1; display: grid; justify-items: center; gap: 6px; padding: 26px 18px 18px; border-radius: 26px; background: var(--flaeche); box-shadow: 0 18px 40px -24px rgb(42 21 48 / .5), 0 0 0 1px var(--linie); text-align: center; animation: abheben .4s var(--feder); }
 .stapel article:has(.hoch-damit:disabled) { animation: karte-hoch .5s cubic-bezier(.5, 0, .8, .4) forwards; }
 .stapel article:has(.zur-seite:disabled) { animation: karte-seite .5s cubic-bezier(.5, 0, .8, .4) forwards; }
-.stapel article:has(.weg-damit:disabled) { animation: karte-weg .5s ease-in forwards; }
+.stapel article:has(.weg-damit:disabled) { transform-origin: 50% 100%; animation: karte-weg .55s ease-in forwards; }
 .stapel::before, .stapel::after { content: ""; position: absolute; left: 14px; right: 14px; top: 0; height: 120px; border-radius: 26px; background: var(--flaeche); box-shadow: 0 0 0 1px var(--linie); translate: 0 calc(min(var(--lagen), 1) * -9px); }
 .stapel::after { left: 28px; right: 28px; z-index: -1; translate: 0 calc(var(--lagen) * -9px); opacity: .7; }
 .stapel h2 { font-size: 22px; margin-top: 8px; overflow-wrap: anywhere; }
@@ -195,9 +195,9 @@ button.eintrag { cursor: pointer; }
 @keyframes abreissen { 25% { transform: rotateX(28deg) translateY(-3px); } to { transform: translate3d(-30px, -70px, 130px) rotateX(150deg) rotateZ(-34deg); opacity: 0; } }
 @keyframes muenze { 45% { transform: translateZ(26px) rotateY(100deg); } to { transform: rotateY(180deg); } }
 @keyframes funken { from { opacity: 1; scale: .35; } to { opacity: 0; scale: 1.35; } }
-@keyframes schrumpfen-weg { to { opacity: 0; scale: .82; } }
-@keyframes hochfliegen { 20% { translate: 0 5px; } to { opacity: 0; translate: 0 -90px; scale: .9; } }
-@keyframes karte-hoch { 18% { translate: 0 8px; } to { translate: 0 -150px; rotate: 5deg; opacity: 0; } }
-@keyframes karte-seite { 18% { translate: -10px 0; } to { translate: 110% 0; rotate: 11deg; opacity: 0; } }
-@keyframes karte-weg { 25% { rotate: 4deg; } to { translate: -30px 190px; rotate: -17deg; scale: .8; opacity: 0; } }
-@keyframes abheben { from { opacity: 0; translate: 0 -12px; scale: .97; } }
+@keyframes schrumpfen-weg { to { opacity: 0; transform: perspective(900px) translateZ(-180px) rotateY(64deg); } }
+@keyframes hochfliegen { 20% { transform: perspective(900px) translateY(5px) rotateX(-7deg); } to { opacity: 0; transform: perspective(900px) translate3d(0, -130px, -260px) rotateX(52deg); } }
+@keyframes karte-hoch { 18% { transform: perspective(900px) translateY(8px) rotateX(-8deg); } to { transform: perspective(900px) translate3d(0, -190px, -320px) rotateX(58deg) rotateZ(4deg); opacity: 0; } }
+@keyframes karte-seite { 18% { transform: perspective(900px) translateX(-10px) rotateY(9deg); } to { transform: perspective(900px) translate3d(104%, -12px, 60px) rotateY(-96deg) rotateZ(7deg); opacity: 0; } }
+@keyframes karte-weg { 25% { transform: perspective(900px) rotateX(7deg); } to { transform: perspective(900px) translate3d(-20px, 210px, -80px) rotateX(-82deg) rotateZ(-9deg); opacity: 0; } }
+@keyframes abheben { from { transform: perspective(900px) translate3d(0, -10px, -70px) rotateX(-16deg); } }

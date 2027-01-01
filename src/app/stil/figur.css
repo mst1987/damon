@@ -6,7 +6,13 @@
  * Bewegt wird wie im Anime: kräftige Schlüsselbilder mit Pause dazwischen, und
  * Effektstriche flackern in Bildern statt zu gleiten.
  */
-.damon { display: block; width: 100%; overflow: visible; }
+.damon { display: block; position: relative; width: 100%; }
+.damon svg { display: block; width: 100%; overflow: visible; position: relative; }
+.damon .kranz, .damon .leib { position: absolute; inset: 0; }
+/* Hat er einen Körper (`figur3d/`), bleibt von der Zeichnung nur, was um ihn herum passiert. */
+.plastisch .gezeichnet { display: none; }
+.plastisch .kaugummi .knall { translate: 0 -12px; }
+.plastisch .rufen path:last-child { translate: -4px -36px; }
 .damon .m { opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
 .bereit .m.bereit, .arbeitet .m.arbeitet, .erinnert .m.erinnert, .fertig .m.fertig, .schlaeft .m.schlaeft { opacity: 1; visibility: visible; transition: opacity .16s; }
 .damon g, .damon .cursor, .damon .led, .damon .braue, .damon .blitz { transform-box: view-box; }
