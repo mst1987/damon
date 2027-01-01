@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import {
-  GLASS, GLASS_DARK, GLASS_LIGHT, GLOW, GOLD, HORN, HORN_SHADE, HOT, INK, PLATE, RED, RED_DARK, RED_LIGHT, SCREEN, SKIN,
+  GLASS, GLASS_DARK, GLASS_LIGHT, GLOW, GOLD, HORN, HORN_MIRROR, HORN_SHADE, HOT, INK, PLATE, RED, RED_DARK, RED_LIGHT, SCREEN, SKIN,
   SKIN_DARK, SKIN_LIGHT, SKIN_SIDE,
 } from "@/components/kopf";
 import { useActivity } from "@/components/laeuft";
@@ -71,7 +71,7 @@ const Blush = ({ x }: { x: number }) => <Line d={`M${x} 106l3.4 -6M${x + 6} 106l
 function Horn({ right = false }: { right?: boolean }) {
   const id = useId();
   return (
-    <g transform={right ? "translate(214 0) scale(-1 1)" : undefined}>
+    <g transform={right ? HORN_MIRROR : undefined}>
       <clipPath id={id}><path d={HORN} /></clipPath>
       <path d={HORN} fill={RED} />
       <g clipPath={`url(#${id})`}>

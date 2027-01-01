@@ -5,13 +5,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
 
 import {
-  GLASS, GLASS_DARK, GLASS_LIGHT, GLOW, HEAD_BOX, HORN, HORN_SHADE, HOT, INK, PLATE, RED, RED_DARK, SCREEN, SKIN, SKIN_DARK, SKIN_SIDE,
+  GLASS, GLASS_DARK, GLASS_LIGHT, GLOW, HEAD_BOX, HORN, HORN_MIRROR, HORN_SHADE, HOT, INK, LOGO_EYES, PLATE, RED, RED_DARK, SCREEN,
+  SKIN, SKIN_DARK, SKIN_SIDE,
 } from "../src/components/kopf.ts";
 
-const MIRROR = 'transform="translate(214 0) scale(-1 1)"';
-const face = (light, dark) => `
-  <path d="M79 69L98 86L79 103" fill="none" stroke="${light}" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
-  <rect x="115" y="64" width="23" height="44" rx="4.5" fill="${dark}"/>`;
+const MIRROR = `transform="${HORN_MIRROR}"`;
+const face = (light, dark, glint = "") => `
+  <g transform="${LOGO_EYES}"><path d="M79 69L98 86L79 103" fill="none" stroke="${light}" stroke-width="11.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="115" y="64" width="23" height="44" rx="4.5" fill="${dark}"/>${glint}</g>`;
 
 const horn = `<path d="${HORN}" fill="${RED}"/><g clip-path="url(#h)"><path d="${HORN_SHADE}" fill="${RED_DARK}"/></g>
   <path d="${HORN}" fill="none" stroke="${INK}" stroke-width="5.4" stroke-linejoin="round"/>`;
@@ -28,7 +29,7 @@ const head = `
   <path d="${PLATE}" fill="none" stroke="${INK}" stroke-width="5.4"/>
   <path d="${SCREEN}" fill="${GLASS_DARK}"/><g clip-path="url(#s)"><path d="${SCREEN}" fill="${GLASS}" transform="translate(3.5 5)"/>
   <path d="M118 44H141L97 128H74ZM148 44H154L110 128H104Z" fill="${GLASS_LIGHT}" opacity=".55"/></g>
-  <path d="${SCREEN}" fill="none" stroke="${INK}" stroke-width="4.4"/>${face(GLOW, HOT)}<rect x="119" y="68.5" width="7" height="12.5" rx="3" fill="#fff"/>`;
+  <path d="${SCREEN}" fill="none" stroke="${INK}" stroke-width="4.4"/>${face(GLOW, HOT, '<rect x="119" y="68.5" width="7" height="12.5" rx="3" fill="#fff"/>')}`;
 
 /** Konzentrationslinien: Keile vom Rand zur Mitte. */
 const rays = Array.from({ length: 22 }, (_, index) => {

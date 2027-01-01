@@ -65,7 +65,7 @@ function casing(): Mesh[] {
  * läuft es im Bogen zur Stirn aus. Gebaut aus flachen Ringen, von unten nach oben.
  */
 function horn(): Mesh {
-  const outer = -56.5, top = 213, brow = 183, tip = 3.8, count = 30;
+  const outer = -58.2, top = 206.5, brow = 181, tip = 5.4, count = 30;
   const rings = Array.from({ length: count }, (_, step) => {
     const y = 158 + (top - 158) * (1 - (1 - step / (count - 1)) ** 1.9), down = top - y, high = clamp(down / (top - brow), 0, 1);
     const r = tip + 15.8 * high ** 2.5, round = down < tip ? Math.sqrt(Math.max(0.01, 1 - (1 - down / tip) ** 2)) : 1;
