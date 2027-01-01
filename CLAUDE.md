@@ -2,6 +2,10 @@
 
 Persönlicher Tagesplaner für eine Person. Überblick und Start: `README.md`.
 
+**Gerade in Arbeit:** Damon stellt sich auf seinen Menschen ein (Kostüme, Hintergründe, Fragen, Wochenplan).
+Stand, Entscheidungen und die nächsten Schritte stehen in `docs/persoenlich.md`. Vor dem Weiterarbeiten lesen,
+danach aktuell halten.
+
 ## Stack
 
 Next.js 15 (App Router, Server Actions), TypeScript, das SQLite von Node (`node:sqlite`), schlichtes
@@ -59,6 +63,11 @@ Damon gibt es zweimal, und beide müssen zusammenpassen:
   nur so weit, wie die Füsse mitgehen. Sprünge folgen der Schwerkraft (`leapAt`): in die Knie, abheben, abfedern.
   Wer eine Nummer schreibt, gibt deshalb nur Ziele an (`yaw`, `z`, Hände) und keine Schritte. Die Tests prüfen
   das, auch dass keine Hand im Kopf steckt und kein Bein zu kurz ist.
+- **Was er anhat und in der Hand hält:** `components/kleider.ts` ist der Kleiderschrank (reine Daten), `figur3d/kleider.ts`
+  näht, `figur3d/requisiten.ts` baut die Dinge. Ansehen unter `/werkstatt` (nur mit `npm run dev`).
+- **Hände zuerst:** Der Daumen sitzt neben dem Zeigefinger, der Unterarm dreht sich nur so weit wie in echt (`handTurn`),
+  Knöpfe und Seiten zeigen zu ihm. In Taschen geht es nur durch den Eingriff (`HOME`), Grosses kommt aus einem Wölkchen
+  (`PUFFS`). `anatomie.test.ts` prüft jede Nummer auf beiden Bühnenseiten; ansehen muss man sie trotzdem.
 - **Die Zeichnung** (`damon.tsx`, `figur.css`, `nummern.css`): das Bild bis zum Laden, ohne WebGL und bei
   „weniger Bewegung“. Ausrufezeichen, Noten und Strahlen kommen immer von hier. Die Klasse aussen nennt die
   Stimmung, `figur.css` stellt die Gelenke. **Haltung aussen, Bewegung innen (`.takt`)**: Chrome vergisst bei
