@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseAnswer, pieces } from "@/lib/antwort";
+import { needsPage, parseAnswer, pieces, plainAnswer } from "@/lib/antwort";
 
 describe("parseAnswer", () => {
   it("trennt Absätze und Listen", () => {
@@ -34,5 +34,19 @@ describe("pieces", () => {
     expect(pieces("[Öffnungszeiten](https://example.org) heute")[0]).toEqual({ text: "Öffnungszeiten", href: "https://example.org" });
     expect(pieces("[x](javascript:alert(1))").some(({ href }) => href)).toBe(false);
     expect(pieces("**Wichtig** und 3 * 4")).toEqual([{ text: "Wichtig und 3 * 4" }]);
+  });
+});
+
+describe("plainAnswer", () => {
+  it("macht daraus etwas für die Sprechblase", () => {
+    expect(plainAnswer("**Klar.** Sieh [hier](https://example.org/a).\n\n- Milch\n- Brot\n\n<entwurf>Hallo Jana</entwurf>")).toBe("Klar. Sieh hier. Milch. Brot. Hallo Jana");
+    expect(plainAnswer("Fang klein an:\n1. Erst sortieren\n2. Dann scannen!\n\nFertig")).toBe("Fang klein an: 1. Erst sortieren. 2. Dann scannen! Fertig");
+    expect(plainAnswer("Ich schreibe <entw")).toBe("Ich schreibe ");
+  });
+
+  it("weiss, wann die Blase nicht reicht", () => {
+    expect(needsPage("Steht morgen um 11 im Plan.")).toBe(false);
+    expect(needsPage("Sieh hier: https://example.org/a")).toBe(true);
+    expect(needsPage("<entwurf>Hallo</entwurf>")).toBe(true);
   });
 });

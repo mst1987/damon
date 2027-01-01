@@ -8,6 +8,9 @@ export type IdeaAction =
   /** Nur ein Gedanke; das „Ja“ öffnet das Gespräch darüber. */
   | { kind: "tipp" };
 
+/** Was auf dem „Ja“ steht. */
+export const IDEA_YES = { aufgabe: "Mach ich", routine: "Als Routine", einkauf: "Auf die Liste", tipp: "Erzähl mir mehr" } as const satisfies Record<IdeaAction["kind"], string>;
+
 const title = (value: unknown): string | null =>
   typeof value === "string" && value.trim() !== "" && value.length <= 120 ? value.trim() : null;
 

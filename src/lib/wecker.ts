@@ -21,6 +21,7 @@ import {
 import { loadToday, type Today } from "@/lib/heute";
 import { findIdeas, IDEA_TIME, ideasOn } from "@/lib/ideen";
 import { CARD_HOURS, CARD_TAG, dayCard } from "@/lib/karte";
+import type { PlanItem } from "@/lib/plan";
 import { hasDevices, sendPush, type Message } from "@/lib/push";
 import { symbolFor } from "@/lib/symbol";
 import { goodMoment, householdReminders, NUDGE_TIMES, parseFrequency } from "@/lib/vorschlag";
@@ -34,8 +35,8 @@ const DO_IT = [
   { action: "spaeter", title: "15 Min. später" },
 ] satisfies Message["actions"];
 
-/** Der Gang zum Einkaufen führt zur Liste, alles andere zum Tag. */
-const pageFor = (title: string) => (symbolFor(title) === "einkauf" ? "/einkauf" : "/");
+/** Der Gang zum Einkaufen führt zur Liste, alles andere in die Wohnung, und der Zettel liegt dort schon vorn. */
+const pageFor = ({ id, title }: Pick<PlanItem, "id" | "title">) => (symbolFor(title) === "einkauf" ? "/einkauf" : `/?aufgabe=${encodeURIComponent(id)}`);
 
 const firstTip = ({ lines }: Pick<Today, "lines">) => lines.find(({ kind }) => kind === "tipp")?.text;
 
@@ -116,11 +117,11 @@ export async function tick(now: Now = nowLocal()): Promise<void> {
 
   const tasks = [...reminderTasks(now.day), ...householdReminders(shared, marks)];
   for (const due of dueReminders(tasks, now)) {
-    const { id, source, title } = due.task;
+    const { id, source } = due.task;
     if (due.send) {
       const accepted = await sendPush({
         ...reminderText(due),
-        url: pageFor(title),
+        url: pageFor(due.task),
         tag: id,
         actions: DO_IT,
         payload: { id, quelle: source },

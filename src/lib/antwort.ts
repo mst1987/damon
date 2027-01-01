@@ -53,6 +53,30 @@ export function parseAnswer(text: string): Block[] {
   return [...blocks, ...plainBlocks(rest)];
 }
 
+/**
+ * Dieselbe Antwort zum Sprechen: für Damons Blase in der Wohnung. Die kennt keine Zeilen, deshalb wird aus
+ * jedem Listenpunkt ein Satz. Der letzte bleibt ohne Punkt, denn vielleicht entsteht er gerade noch.
+ */
+export const plainAnswer = (text: string): string =>
+  parseAnswer(text)
+    .map((block) =>
+      block.kind === "liste"
+        ? block.items.map((item, index) => (block.ordered ? `${index + 1}. ${plain(item)}` : plain(item))).reduce(nextSentence)
+        : plain(block.text)
+    )
+    .reduce(nextSentence, "");
+
+const nextSentence = (before: string, next: string) => {
+  const spoken = before.trimEnd();
+  return spoken ? `${spoken}${/[.!?:;,…]["“”»)]?$/.test(spoken) ? "" : "."} ${next}` : next;
+};
+
+/** Steht etwas darin, das eine Sprechblase nicht kann: ein Link oder ein Text zum Kopieren? */
+export const needsPage = (text: string): boolean =>
+  parseAnswer(text).some((block) => block.kind === "entwurf") || pieces(text).some(({ href }) => href);
+
+const plain = (text: string) => pieces(text).map((piece) => piece.text).join("");
+
 export type Piece = { text: string; href?: string };
 
 const LINK = /\[([^\]\n]{1,200})\]\((https?:\/\/[^\s)]+)\)|(https?:\/\/[^\s<>")]+[^\s<>").,;:!?])/g;

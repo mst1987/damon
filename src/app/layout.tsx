@@ -7,6 +7,7 @@ import "./stil/buehne.css";
 import "./stil/seiten.css";
 import "./stil/einkauf.css";
 import "./stil/chat.css";
+import "./stil/wohnung.css";
 
 import type { Metadata, Viewport } from "next";
 

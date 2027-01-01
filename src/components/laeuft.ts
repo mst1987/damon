@@ -43,24 +43,30 @@ export const dismiss = (id: number) => store.set({ notices: store.get().notices.
 export const LEAVE_MS = 810;
 export const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Führt eine Aktion aus und meldet das Ergebnis. Rückgabe: Hat es geklappt? */
+export const OFFLINE = "Das hat nicht geklappt. Bist du online?";
+
+/**
+ * Führt eine Aktion aus und meldet das Ergebnis. Rückgabe: Hat es geklappt?
+ * `silent` meldet auch Fehler nicht: In der Wohnung sagt Damon selbst, was war.
+ */
 export async function perform(
   run: () => Promise<Outcome>,
-  { celebrate = false, quiet = false }: { celebrate?: boolean; quiet?: boolean } = {}
+  { celebrate = false, quiet = false, silent = false }: { celebrate?: boolean; quiet?: boolean; silent?: boolean } = {}
 ): Promise<boolean> {
   changeRunning(1);
   try {
     const outcome = await run();
-    if (!outcome.ok) notify({ text: outcome.error, error: true });
-    else {
+    if (!outcome.ok) {
+      if (!silent) notify({ text: outcome.error, error: true });
+    } else {
       if (celebrate) cheer();
-      if (!quiet) notify({ text: outcome.text, undo: outcome.undo });
+      if (!quiet && !silent) notify({ text: outcome.text, undo: outcome.undo });
     }
     return outcome.ok;
   } catch (error) {
     // Die Sitzung ist abgelaufen, Next wechselt gerade zur Anmeldung.
     if (String((error as { digest?: string }).digest).startsWith("NEXT_REDIRECT")) return false;
-    notify({ text: "Das hat nicht geklappt. Bist du online?", error: true });
+    if (!silent) notify({ text: OFFLINE, error: true });
     return false;
   } finally {
     changeRunning(-1);

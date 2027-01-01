@@ -1,0 +1,212 @@
+/*
+ * Damons Wohnung (`src/wohnung/`): die Leinwand füllt den Bildschirm, darüber
+ * liegt nur, was man lesen oder antippen muss. Alles sieht aus wie mit Tusche
+ * auf Papier gezogen: schiefe Kanten, satte Kontur, keine runden Kästen.
+ */
+.wohnung-platz, .wohnung-leinwand { position: fixed; inset: 0; overflow: hidden; }
+.wo {
+  --tusche: #14131c; --papier: #fffefb; --wand: #123246; --decke: transparent; --boden: #14131c;
+  position: absolute; inset: 0; overflow: hidden; overscroll-behavior: none; background: #9ad4f3; color: var(--tusche); color-scheme: light;
+  font: 650 17px/1.3 "Schibsted Grotesk Variable", system-ui, sans-serif; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.wo-raum { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; opacity: 0; transition: opacity .5s; }
+.wo-da .wo-raum { opacity: 1; }
+.wo-warte { position: absolute; inset: 45% 20px auto; text-align: center; font-weight: 700; }
+
+/* Oben: die vier Zimmer, darunter gross eine Zahl (das Datum, was fehlt) und klein daneben, was sie sagt */
+.wo-kopf { position: absolute; inset: 0 0 auto; padding: calc(12px + var(--oben)) 14px 0; color: var(--wand); -webkit-text-stroke: 5px var(--decke); paint-order: stroke fill; pointer-events: none; transition: opacity .2s; }
+.wo-zimmer { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 440px; margin: 0 -8px; }
+.wo-zimmer button {
+  --nah: 0;
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 84px; padding: 0 2px 2px; border: 0; background: none; color: inherit;
+  font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-size: calc(15px + 4px * var(--nah)); pointer-events: auto; cursor: pointer;
+}
+.wo-zimmer canvas { position: absolute; left: 50%; bottom: 23px; width: 74px; height: 65px; margin-left: -37px; transform-origin: 50% 100%; transform: scale(calc(.62 + .38 * var(--nah))); }
+.wo-zimmer .an { opacity: var(--nah); }
+.wo-zimmer .aus { opacity: calc(1 - var(--nah)); }
+.wo-zeile { position: relative; display: grid; grid-template: auto auto / auto 1fr; align-content: center; column-gap: 9px; height: 44px; margin: 5px 112px 0 4px; line-height: 1.14; white-space: nowrap; }
+.wo-zahl { grid-row: 1 / 3; align-self: center; font-size: 50px; font-weight: 850; line-height: .8; letter-spacing: -.045em; font-variant-numeric: lining-nums; }
+.wo-zahl-was { align-self: end; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+.wo-zahl-dazu { grid-column: 2; font-size: 16px; font-weight: 600; }
+.wo-ohne { column-gap: 0; }
+.wo-zahl-dazu:empty { display: none; }
+.wo-werkzeug { position: absolute; right: 8px; top: calc(94px + var(--oben)); display: flex; }
+.wo-werkzeug button { display: grid; place-items: center; width: 50px; height: 50px; border: 0; background: none; pointer-events: auto; cursor: pointer; }
+.wo-werkzeug canvas { width: 33px; height: 33px; transition: transform .25s var(--feder); }
+.wo-werkzeug button:hover canvas { transform: scale(1.14) rotate(-3deg); }
+.wo-werkzeug button:active canvas { transform: scale(.9); }
+/* Bei Damon steht die Schrift mitten im Bild: schwarz mit Papierrand, wie im Comic. */
+.wo-dran .wo-kopf { color: var(--tusche) !important; }
+.wo-dran .wo-zimmer button { -webkit-text-stroke-color: var(--papier); }
+/* Der Papierrand ist ins Bild gemalt (`rimmed`). Ein Filter hier kostet über der laufenden Zeichnung fast die Hälfte der Bilder. */
+.wo-dran .wo-zimmer canvas:not(.rand), .wo-zimmer .rand { display: none; }
+.wo-dran .wo-zimmer .rand { display: block; }
+.wo-dran .wo-zeile { opacity: 0; }
+.wo-nah .wo-kopf { opacity: 0; }
+.wo-nah .wo-kopf button { pointer-events: none; }
+
+/* Ein Ring mit dem Pinsel: Da ist etwas zu holen. */
+.wo-ringe { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.wo-ringe path { fill: none; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: wo-zieh .5s cubic-bezier(.3, .7, .3, 1) forwards, wo-geh .4s 1.9s forwards; }
+.wo-ringe .bleibt { animation: wo-zieh .32s cubic-bezier(.3, .7, .3, 1) forwards; }
+@keyframes wo-zieh { to { stroke-dashoffset: 0; } }
+@keyframes wo-geh { to { opacity: 0; } }
+
+/* Ein Zettel aus Papier, von Hand geschnitten */
+.wo-zettel { position: relative; isolation: isolate; border: 0; background: none; color: var(--tusche); font: inherit; }
+.wo-zettel::before, .wo-zettel::after { content: ""; position: absolute; z-index: -1; }
+.wo-zettel::before { inset: -3px -5px -6px -3px; background: var(--tusche); clip-path: polygon(.4% 2%, 99.4% 0, 100% 97%, 1% 100%); }
+.wo-zettel::after { inset: 0; background: var(--papier); clip-path: polygon(.6% 1%, 99.6% 2%, 99% 99%, .2% 97%); transition: background-color .16s; }
+
+/* Damons Sprechblase */
+.wo-blase { position: absolute; left: 0; top: 0; width: max-content; max-width: min(330px, calc(100vw - 44px)); padding: 15px 20px 16px; visibility: hidden; opacity: 0; transition: opacity .14s; cursor: default; }
+.wo-blase.da { visibility: visible; opacity: 1; }
+.wo-blase > svg { position: absolute; left: 0; top: 0; z-index: -1; overflow: visible; }
+.wo-tusche { fill: var(--tusche); }
+.wo-papier { fill: var(--papier); }
+.wo-worte { font-size: 17px; line-height: 1.34; text-wrap: pretty; hyphens: auto; }
+.wo-worte span { animation: wo-wort .16s ease-out backwards; }
+@keyframes wo-wort { from { opacity: 0; transform: translateY(5px); } }
+.wo-worte span { display: inline-block; white-space: pre; }
+.wo-blase.denkt .wo-worte { font-size: 30px; line-height: .8; letter-spacing: 3px; animation: wo-denkt 1.1s ease-in-out infinite; }
+@keyframes wo-denkt { 50% { opacity: .35; } }
+.wo-blase.geht-weiter { cursor: pointer; }
+/* Hier geht es weiter: ein kleiner Haken unten rechts */
+.wo-blase.geht-weiter::after { content: ""; position: absolute; right: 15px; bottom: 8px; width: 9px; height: 9px; border: solid #ff4f33; border-width: 0 3.5px 3.5px 0; border-radius: 1px; transform: rotate(45deg); animation: wo-weiter 1.6s ease-in-out infinite; }
+@keyframes wo-weiter { 50% { transform: translateY(3px) rotate(45deg); } }
+
+/* Was man darauf antworten kann. Die Farbe sagt, was eine Antwort tut: fertig, andere Zeit, Küche, zeigen und reden, weg. Was nichts anrührt, bleibt grau. */
+.wo-antworten { position: absolute; left: 0; right: 0; bottom: calc(76px + var(--unten)); display: flex; flex-wrap: wrap; justify-content: center; gap: 13px 14px; padding: 0 18px; pointer-events: none; }
+.wo-antwort { --farbe: #d9dee6; display: flex; align-items: center; min-height: 46px; pointer-events: auto; cursor: pointer; transition: opacity .16s; }
+.wo-antwort[data-ton="gut"] { --farbe: #63d69a; }
+.wo-antwort[data-ton="zeit"] { --farbe: #ffd23f; }
+.wo-antwort[data-ton="kueche"] { --farbe: #ffa24d; }
+.wo-antwort[data-ton="reden"] { --farbe: #8fd0f5; }
+.wo-antwort[data-ton="weg"] { --farbe: #ff8a73; }
+.wo-antwort[data-haupt] { font-weight: 800; }
+.wo-bild { flex: none; display: grid; place-items: center; }
+.wo-bild svg { display: block; width: 25px; height: 25px; overflow: visible; }
+.wo-strich { fill: currentColor; }
+.wo-rand { fill: var(--papier); stroke: var(--papier); stroke-width: 3.6; stroke-linejoin: round; }
+.wo-flaeche { fill: var(--innen, var(--farbe)); }
+.wo-bild text { font-size: 9.6px; font-weight: 850; letter-spacing: -.4px; text-anchor: middle; fill: currentColor; }
+.wo-antworten .wo-antwort { animation: wo-auf .34s cubic-bezier(.2, .9, .25, 1.15) backwards; animation-delay: calc(var(--n) * 55ms); }
+.wo-antwort:active, .wo-antwort.gewaehlt { transform: translate(1px, 2px); }
+.wo .wo-antwort.gewaehlt { --innen: transparent; color: #fff; }
+.wo-gewaehlt .wo-antwort:not(.gewaehlt) { opacity: .4; }
+/* Am Telefon enger: Mit dem Zeichen davor soll es trotzdem nicht mehr Reihen brauchen. */
+.wo:not(.wo-quer) .wo-antworten { padding: 0 9px; gap: 13px 8px; }
+.wo:not(.wo-quer) .wo-antwort { font-size: 16px; }
+/* Auf jedem Boden zu sehen: Papier, Tusche, Papier. */
+.wo .wo-antwort:focus-visible { outline: 3px solid var(--tusche); outline-offset: 6px; box-shadow: 0 0 0 12px var(--papier); }
+@keyframes wo-auf { from { opacity: 0; transform: translateY(26px) rotate(-2deg); } }
+
+/* Richtung a: Zettel mit Reiter. Links ein farbiger Reiter mit dem Zeichen, die Hauptantwort ist ganz gefärbt; das Bild der Sache klebt an der Blase. */
+[data-blase="a"] .wo-antwort { --innen: var(--papier); padding: 0 15px 0 0; gap: 11px; }
+[data-blase="a"] .wo-bild { position: relative; align-self: stretch; width: 41px; margin: 1px 0 1px 1px; background: var(--farbe); border-right: 3px solid var(--tusche); clip-path: polygon(0 0, 100% 0, 96% 100%, 0 100%); }
+[data-blase="a"] .wo-antwort:hover::after { background: color-mix(in oklab, var(--farbe) 24%, #fffefb); }
+[data-blase="a"] .wo-antwort[data-haupt]::after { background: var(--farbe); }
+[data-blase="a"] .wo-antwort[data-haupt] { padding-right: 18px; gap: 3px; }
+.wo:not(.wo-quer)[data-blase="a"] .wo-antwort { padding-right: 10px; gap: 8px; }
+.wo:not(.wo-quer)[data-blase="a"] .wo-antwort[data-haupt] { padding-right: 15px; gap: 2px; font-size: 17px; }
+.wo:not(.wo-quer)[data-blase="a"] .wo-antworten .wo-bild { width: 34px; }
+.wo:not(.wo-quer)[data-blase="a"] .wo-antworten .wo-antwort::before { inset: -3px -3px -5px -2px; }
+[data-blase="a"] .wo-antwort[data-haupt] .wo-bild { border: 0; }
+[data-blase="a"] .wo-antwort.gewaehlt::after, [data-blase="a"] .wo-antwort.gewaehlt .wo-bild { background: var(--tusche); }
+.wo-motiv { --innen: var(--papier); }
+.wo-motiv:empty { display: none; }
+[data-blase="a"] .wo-motiv { --innen: var(--sache); }
+[data-blase="a"] .wo-motiv { float: left; width: 42px; height: 30px; margin: -14px 2px 0 -26px; }
+[data-blase="a"] .wo-motiv > * { display: block; width: 50px; height: 50px; margin: -12px 0 0 -6px; }
+
+/* Richtung b: ein Blatt mit Feldern. Die Antworten hängen zusammen wie die Bilder eines Comics, das Zeichen steht über dem Wort; die Blase hat links ein Feld in der Farbe der Sache. */
+.wo[data-blase="b"] .wo-antworten { width: min(100% - 28px, var(--zahl, 4) * 124px); margin: 0 auto; gap: 3px; padding: 0 1px; }
+.wo[data-blase="b"] .wo-antworten .wo-antwort { flex: 1 0 calc((100% - (var(--spalten) - 1) * 3px) / var(--spalten) - .5px); flex-direction: column; justify-content: center; gap: 3px; min-height: 72px; padding: 7px 3px 8px; font-size: 14.5px; line-height: 1.12; text-align: center; text-wrap: balance; }
+.wo[data-blase="b"] .wo-antworten.wo-flach .wo-antwort { flex-direction: row; gap: 8px; min-height: 47px; padding: 3px 8px 4px; font-size: 15px; }
+[data-blase="b"] .wo-antwort::before { inset: -3px -3px -6px; clip-path: none; }
+[data-blase="b"] .wo-antwort::after { clip-path: polygon(0 1.2%, 99% 0, 100% 99%, .8% 100%); }
+[data-blase="b"] .wo-antwort:hover::after { background: color-mix(in oklab, var(--farbe) 24%, #fffefb); }
+[data-blase="b"] .wo-antworten:not(.wo-flach) .wo-bild svg { width: 30px; height: 30px; }
+[data-blase="b"] .wo-antwort[data-haupt] { --innen: var(--papier); }
+[data-blase="b"] .wo-antwort[data-haupt]::after { background: var(--farbe); }
+[data-blase="b"] .wo-antwort.gewaehlt::after { background: var(--tusche); }
+[data-blase="b"] .wo-sache { max-width: min(350px, calc(100vw - 30px)); padding-left: 64px; min-height: 60px; }
+[data-blase="b"] .wo-band { fill: var(--sache); }
+[data-blase="b"] .wo-motiv > * { position: absolute; left: 4px; top: calc(50% - 22px); width: 44px; height: 44px; }
+
+/* Richtung c: Pinselzüge. Jede Antwort ist ein Zug in ihrer Farbe, wie am Zimmer oben und auf den Zetteln; auch das Bild der Sache liegt auf so einem Zug. Nur die Hauptantwort ist satt, die anderen sind mit Wasser verdünnt. */
+[data-blase="c"] .wo-antwort { --innen: var(--papier); gap: 8px; padding: 0 30px 2px 13px; font-weight: 700; }
+[data-blase="c"] .wo-antwort[data-ton="zeit"] { --farbe: #ffe48c; }
+[data-blase="c"] .wo-antwort[data-ton="kueche"] { --farbe: #ffcb98; }
+[data-blase="c"] .wo-antwort[data-ton="reden"] { --farbe: #bfe3f7; }
+[data-blase="c"] .wo-antwort[data-ton="weg"] { --farbe: #ffbdae; }
+[data-blase="c"] .wo-antwort[data-ton="gut"]:not([data-haupt]) { --farbe: #b2ebcb; }
+[data-blase="c"] .wo-antwort[data-haupt] { font-size: 19px; font-weight: 850; padding-right: 36px; }
+[data-blase="c"] .wo-antwort[data-haupt] .wo-bild svg { width: 28px; height: 28px; }
+[data-blase="c"] .wo-antwort::before, [data-blase="c"] .wo-antwort::after { display: none; }
+.wo[data-blase="c"] .wo-antworten { column-gap: 2px; }
+.wo:not(.wo-quer)[data-blase="c"] .wo-antwort { padding: 0 19px 2px 10px; gap: 5px; }
+.wo:not(.wo-quer)[data-blase="c"] .wo-antwort[data-haupt] { padding-right: 22px; font-size: 17.5px; }
+[data-blase="c"] .wo-antwort .wo-zug { position: absolute; z-index: -1; left: -5px; top: -6px; width: calc(100% + 12px); height: calc(100% + 12px); }
+[data-blase="c"] .wo-antwort:hover .wo-bild svg { transform: scale(1.12) rotate(-4deg); }
+[data-blase="c"] .wo-sache { max-width: min(350px, calc(100vw - 30px)); }
+[data-blase="c"] .wo-motiv { float: right; position: relative; width: 60px; height: 38px; margin: -22px -14px 0 6px; }
+[data-blase="c"] .wo-motiv .wo-zug { position: absolute; inset: 0; width: 66px; height: 48px; }
+[data-blase="c"] .wo-motiv > :not(.wo-zug) { position: absolute; left: 7px; top: -4px; width: 50px; height: 50px; }
+
+/* Eine Meldung aus der Zeitung: klein und farbig, woher sie kommt, dann die Überschrift, darunter ein Satz. */
+.wo-quelle, .wo-dazu { display: none; }
+.wo-meldung { max-width: min(350px, calc(100vw - 32px)); }
+.wo-meldung .wo-quelle { display: block; margin: 0 0 4px; color: #17588f; font-size: 13px; font-weight: 750; line-height: 1.3; }
+.wo-meldung .wo-worte { font-size: 19px; font-weight: 820; line-height: 1.16; letter-spacing: -.015em; }
+.wo-meldung .wo-dazu:not(:empty) { display: block; margin: 8px 0 0; color: #3a3946; font-size: 15px; font-weight: 520; line-height: 1.36; text-wrap: pretty; }
+.wo-meldung .wo-dazu[hidden] { display: none; }
+.wo:not(.wo-quer) .wo-meldung { padding-block: 12px 13px; }
+.wo:not(.wo-quer) .wo-meldung .wo-worte { font-size: 18px; }
+.wo:not(.wo-quer) .wo-meldung .wo-dazu { margin-top: 6px; }
+.wo-meldung.geht-weiter { padding-right: 34px; }
+.wo-meldung.geht-weiter::after { right: 17px; bottom: 17px; }
+
+/* In der Blase selbst: eine kleine Antwort als Nachsatz */
+.wo-nachsatz:empty { display: none; }
+.wo-nachsatz { display: flex; gap: 14px; margin-top: 5px; clear: both; }
+.wo-nachsatz .wo-antwort { min-height: 44px; font-size: 16px; }
+.wo-nachsatz .wo-bild svg { width: 22px; height: 22px; }
+[data-blase="a"] .wo-nachsatz .wo-antwort::before { inset: 2px -2px -1px; }
+[data-blase="a"] .wo-nachsatz .wo-antwort::after { inset: 4px 0; }
+[data-blase="a"] .wo-nachsatz .wo-bild { width: 36px; margin-block: 5px; }
+[data-blase="b"] .wo-nachsatz .wo-antwort { gap: 8px; padding: 0 12px 0 8px; }
+[data-blase="b"] .wo-nachsatz .wo-antwort::before { inset: 2px -2px 0; }
+[data-blase="b"] .wo-nachsatz .wo-antwort::after { inset: 4px 0; }
+
+/* Auf dem Boden steht nur die Zeile, mit einem Pinselzug darunter. Erst beim Schreiben wird ein Zettel daraus. */
+.wo-sag { position: absolute; left: 18px; right: 18px; bottom: calc(14px + var(--unten)); max-width: 520px; margin: 0 auto; color: var(--boden); }
+.wo-sag[hidden] { display: none; }
+.wo-sag::before { inset: auto 0 4px; height: 7px; background: var(--boden); clip-path: polygon(0 42%, 9% 12%, 38% 24%, 71% 8%, 100% 34%, 88% 52%, 98% 66%, 66% 70%, 33% 98%, 5% 86%); transition: background-color .3s; }
+.wo-sag::after { opacity: 0; transition: opacity .16s; }
+.wo-sag input { width: 100%; height: 46px; padding: 0 6px 4px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-size: 17px; outline: 0; user-select: text; -webkit-user-select: text; }
+.wo-sag input::placeholder { color: inherit; opacity: .86; }
+.wo-sag:focus-within { color: var(--tusche); }
+.wo-sag:focus-within::after { opacity: 1; background: #fff3c9; }
+.wo-nah .wo-sag { color: var(--tusche); }
+.wo-nah .wo-sag::after { opacity: 1; }
+.wo-nah .wo-sag::before { inset: -3px -5px -6px -3px; height: auto; background: var(--tusche); clip-path: polygon(.4% 2%, 99.4% 0, 100% 97%, 1% 100%); }
+.wo-nah .wo-sag input { padding-left: 14px; }
+.wo button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+
+/* Am breiten Bildschirm steht alles in einer Reihe: zuerst die Zahl, für sich, dann Zimmer, Werkzeug und Feld. Die Reihe beginnt dort, wo die Decke beginnt, sonst läge die Schrift auf der Seitenwand. */
+.wo-quer .wo-kopf { --zahl: 200px; --zimmer: clamp(320px, 21vw, 400px); display: flex; align-items: flex-end; gap: 16px; padding: 6px 14px 0 max(14px, min(50vw - 56vh + 112px, 100vw - 482px - var(--zahl) - var(--zimmer))); }
+.wo-quer .wo-zimmer { width: var(--zimmer); margin: 0; }
+.wo-quer .wo-zeile { order: -1; width: var(--zahl); height: 56px; margin: 0 12px 5px 0; column-gap: 11px; }
+.wo-quer .wo-zahl { font-size: 66px; }
+.wo-quer .wo-zahl-was { font-size: 21px; }
+.wo-quer .wo-zahl-dazu { font-size: 18px; }
+.wo-quer .wo-werkzeug { position: static; margin: 0 320px 0 auto; gap: 4px; transform: translateY(-14px); }
+.wo-quer .wo-sag { left: auto; right: 26px; bottom: auto; top: 20px; width: 290px; margin: 0; color: var(--tusche); }
+.wo-quer .wo-sag::before { inset: -3px -5px -6px -3px; height: auto; background: var(--tusche); clip-path: polygon(.4% 2%, 99.4% 0, 100% 97%, 1% 100%); }
+.wo-quer .wo-sag::after { opacity: 1; }
+.wo-quer .wo-sag input { height: 42px; padding: 0 14px; }
+.wo-quer .wo-antworten { bottom: 34px; }
+@media (max-width: 1360px) { .wo-quer .wo-kopf { --zahl: 168px; --zimmer: 300px; } .wo-quer .wo-zahl { font-size: 56px; } .wo-quer .wo-zahl-was { font-size: 18px; } .wo-quer .wo-zahl-dazu { font-size: 16px; } }
+@media (max-width: 1100px) { .wo-quer .wo-kopf { padding-left: 14px; } .wo-quer .wo-zimmer { width: 340px; } .wo-quer .wo-zeile { display: none; } }
+@media (prefers-reduced-motion: reduce) { .wo *, .wo *::after { animation: none !important; transition: none !important; } .wo-ringe path { stroke-dashoffset: 0; } }

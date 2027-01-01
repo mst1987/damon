@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 
 import { parseArticles } from "@/lib/artikel";
 import * as aufgaben from "@/lib/aufgaben";
+import { carryOut } from "@/lib/auftrag";
 import { requireLogin } from "@/lib/auth";
 import { hasClaude } from "@/lib/claude";
 import { checkRoutine, checkTask } from "@/lib/eingabe";
@@ -25,9 +26,10 @@ import {
 } from "@/lib/sitzung";
 import { parseFrequency } from "@/lib/vorschlag";
 import { switchCard } from "@/lib/wecker";
-import { isDay, nowLocal } from "@/lib/zeit";
+import { isDay } from "@/lib/zeit";
 import { revokeClient } from "@/lib/zugang";
 import { parseUndo } from "@/lib/zurueck";
+import type { Said } from "@/wohnung/vertrag";
 
 /**
  * Was die Oberfläche auslösen kann. Getan wird es in `handeln.ts`; hier stehen
@@ -77,6 +79,16 @@ export async function logout(): Promise<void> {
   redirect("/login");
 }
 
+// --- Wohnung -----------------------------------------------------------------
+
+/** Alles, was die Wohnung auslöst. Geprüft und verteilt wird es in `auftrag.ts`. */
+export async function runCall(call: unknown): Promise<Said> {
+  await requireLogin();
+  const said = await carryOut(call);
+  refresh();
+  return said;
+}
+
 // --- Aufgaben ----------------------------------------------------------------
 
 type TaskFields = { title: string; day: string; time: string };
@@ -122,10 +134,7 @@ export async function skipTask(source: string, id: string): Promise<Outcome> {
 }
 
 export async function closeDay(closed: boolean): Promise<Outcome> {
-  return act(() => {
-    aufgaben.setClosed(nowLocal().day, closed === true);
-    return { ok: true, text: closed === true ? "Schönen Feierabend" : "Weiter geht’s" };
-  });
+  return act(() => handeln.closeDay(closed === true));
 }
 
 /** Nimmt den letzten Schritt zurück. */

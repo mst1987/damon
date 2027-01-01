@@ -203,3 +203,16 @@ button.eintrag { cursor: pointer; }
 @keyframes karte-seite { 18% { transform: perspective(900px) translateX(-10px) rotateY(9deg); } to { transform: perspective(900px) translate3d(104%, -12px, 60px) rotateY(-96deg) rotateZ(7deg); opacity: 0; } }
 @keyframes karte-weg { 25% { transform: perspective(900px) rotateX(7deg); } to { transform: perspective(900px) translate3d(-20px, 210px, -80px) rotateX(-82deg) rotateZ(-9deg); opacity: 0; } }
 @keyframes abheben { from { transform: perspective(900px) translate3d(0, -10px, -70px) rotateX(-16deg); } }
+
+/* Die Startseite: nur der Platz für die Wohnung. Wie sie aussieht, steht in `wohnung/`. */
+.wohnung-platz { position: fixed; inset: 0; overflow: hidden; background: var(--grund); }
+.wohnung-rahmen:focus { outline: 0; }
+.wohnung-leinwand { position: absolute; inset: 0; }
+.wohnung-ersatz { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; padding: var(--rand); text-align: center; }
+.wohnung-ersatz .knopf { margin-top: 8px; }
+/* Für Vorlesehilfen. Wer mit der Tastatur hineingeht, bekommt es zu sehen. */
+.wohnung-vorlesen { position: absolute; z-index: 40; top: calc(var(--oben) + 10px); left: 10px; max-width: min(420px, calc(100vw - 20px)); max-height: 80dvh; padding: 18px; overflow: auto; border-radius: 18px; background: var(--flaeche); box-shadow: 0 0 0 1px var(--linie), var(--schatten); }
+.wohnung-vorlesen:not(:focus-within) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wohnung-vorlesen h1 { font-size: 20px; }
+.wohnung-vorlesen h2 { margin-top: 14px; }
+.wohnung-vorlesen nav a { display: inline-block; padding: 8px 0; }

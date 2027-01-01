@@ -35,11 +35,11 @@ export function TaskSheet({ now }: { now: Now }) {
   );
 }
 
-/** Ein Verweis wie `/?aufgabe=…`, etwa aus dem Widget, öffnet gleich ihr Blatt. Danach ist die Adresse wieder die alte. */
+/** Ein Verweis wie `/liste?aufgabe=…` öffnet gleich ihr Blatt. Danach ist die Adresse wieder die alte. */
 export function LinkedTask({ item }: { item: PlanItem }) {
   useEffect(() => {
     openTask(item);
-    window.history.replaceState(null, "", "/");
+    window.history.replaceState(null, "", "/liste");
   }, [item]);
   return null;
 }

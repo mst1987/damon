@@ -10,11 +10,12 @@ import { Logo, Wordmark } from "@/components/logo";
 
 /** In der Mitte sitzt Damon selbst; sein Kopf ist der Weg ins Gespräch. */
 const ITEMS: { href: string; label: string; icon: IconName | null; wide?: boolean }[] = [
-  { href: "/", label: "Heute", icon: "heute" },
+  { href: "/", label: "Wohnung", icon: "tuer" },
+  { href: "/liste", label: "Heute", icon: "heute" },
   { href: "/einkauf", label: "Einkauf", icon: "wagen" },
   { href: "/chat", label: "Damon", icon: null },
   { href: "/routinen", label: "Routinen", icon: "routinen" },
-  // Am Handy führt der Mond auf der Startseite dorthin, fünf Plätze sind genug.
+  // Am Handy führt der Mond auf der Heute-Seite dorthin, sechs Plätze sind genug.
   { href: "/abend", label: "Feierabend", icon: "abend", wide: true },
   { href: "/verbindungen", label: "Mehr", icon: "mehr" },
 ];

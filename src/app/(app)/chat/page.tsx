@@ -12,11 +12,10 @@ import { hasClaude } from "@/lib/claude";
 import { MAX_MESSAGE } from "@/lib/gespraech";
 import { loadToday, type Today } from "@/lib/heute";
 import { isLate } from "@/lib/plan";
+import { ASKED, helpWith, moreAbout } from "@/lib/tipps";
 
 export const metadata: Metadata = { title: "Damon" };
 export const dynamic = "force-dynamic";
-
-const ASKED: Record<string, string> = { planen: "Plane meinen Tag", kochen: "Was koche ich heute?", ideen: "Was könnte ich heute angehen?" };
 
 /** Was ein Knopf anderswo ins Gespräch mitgibt. Der Wortlaut kommt von hier, nie aus der Adresse. */
 function opening({ hilfe, idee, frage }: Record<string, string | undefined>, today: Today): string | undefined {
@@ -24,10 +23,10 @@ function opening({ hilfe, idee, frage }: Record<string, string | undefined>, tod
   if (hilfe) {
     const [source, id] = [hilfe.slice(0, hilfe.indexOf(":")), hilfe.slice(hilfe.indexOf(":") + 1)];
     const item = [...today.open, ...today.upcoming].find((entry) => entry.source === source && entry.id === id);
-    return item && `Hilf mir bei „${item.title}“.`;
+    return item && helpWith(item.title);
   }
   const idea = idee ? ideaById(Number(idee)) : null;
-  return idea ? `Erzähl mir mehr zu deiner Idee: ${idea.text}` : undefined;
+  return idea ? moreAbout(idea) : undefined;
 }
 
 /** Vorschläge zum Losreden, passend zum Tag. */

@@ -10,6 +10,14 @@ const read = (text: string) => {
 };
 
 describe("understand", () => {
+  it("nimmt den vorgegebenen Tag nur, wenn im Satz keiner steht", () => {
+    const on = (text: string) => Object.values(understand(text, NOW, "2027-01-20"));
+    expect(on("Zahnarzt")).toEqual(["Zahnarzt", "2027-01-20", null]);
+    expect(on("um 9 Zahnarzt")).toEqual(["Zahnarzt", "2027-01-20", "09:00"]);
+    expect(on("morgen Zahnarzt")).toEqual(["Zahnarzt", "2027-01-08", null]);
+    expect(Object.values(understand("Zahnarzt", NOW, NOW.day))).toEqual(["Zahnarzt", null, null]);
+  });
+
   it("liest Tag und Uhrzeit heraus", () => {
     expect(read("morgen um 11 Arzt anrufen")).toEqual(["Arzt anrufen", "2027-01-08", "11:00"]);
     expect(read("Steuer übermorgen 9:30 Uhr")).toEqual(["Steuer", "2027-01-09", "09:30"]);

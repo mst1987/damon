@@ -18,7 +18,12 @@ import { addDays, daysAgo, relativeDay, type Now } from "@/lib/zeit";
 /** Das Bild neben einem Tipp. Gezeichnet sind sie in `components/bilder.ts`. */
 export type Picture = WeatherLine["picture"] | "nacht" | "uhr" | "laden" | "tasche" | "topf" | "stern" | "kappe" | "birne";
 
-type Way = { href: string; text: string };
+/** Was ein Knopf ins Gespräch mitgibt (`/chat?frage=…`). Der Wortlaut kommt von hier, nie aus der Adresse. */
+export const ASKED: Record<string, string> = { planen: "Plane meinen Tag", kochen: "Was koche ich heute?", ideen: "Was könnte ich heute angehen?" };
+export const helpWith = (title: string) => `Hilf mir bei „${title}“.`;
+export const moreAbout = (idea: Idea) => `Erzähl mir mehr zu deiner Idee: ${idea.text}`;
+
+export type Way = { href: string; text: string };
 export type Line = {
   key: string;
   label: string;

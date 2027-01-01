@@ -4,18 +4,16 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, useTransition } from "react";
 
 import { clearChat, takeBackReceipt } from "@/aktionen";
-import type { ChatEvent } from "@/app/api/gespraech/route";
 import { Icon } from "@/components/icon";
 import { changeRunning, notify } from "@/components/laeuft";
 import { Logo } from "@/components/logo";
+import { LOST, talk } from "@/components/strom";
 import { Act } from "@/components/tun";
 import { parseAnswer, pieces, type Block } from "@/lib/antwort";
 import type { ChatMessage } from "@/lib/aufgaben";
 import type { Receipt } from "@/lib/zurueck";
 
 type Turn = { text: string; reply: string; receipts: Receipt[] };
-
-const LOST = "Die Verbindung ist abgerissen. Damon arbeitet weiter, schau gleich noch einmal nach.";
 
 /**
  * Das Gespräch über die ganze Breite. Die eigene Nachricht steht sofort da, die
@@ -54,7 +52,9 @@ export function Chat({
       changeRunning(1);
       let problem: string | null = null;
       try {
-        problem = await talk(text, (change) => setTurn((now) => now && change(now)));
+        problem = await talk(text, (event) =>
+          setTurn((now) => now && (event.art === "text" ? { ...now, reply: now.reply + event.text } : { ...now, receipts: event.quittungen }))
+        );
       } catch {
         problem = LOST;
       }
@@ -163,34 +163,6 @@ export function Chat({
       )}
     </section>
   );
-}
-
-/** Schickt die Nachricht und liest die Antwort Zeile für Zeile. Rückgabe: was schiefging, sonst `null`. */
-async function talk(text: string, update: (change: (now: Turn) => Turn) => void): Promise<string | null> {
-  const response = await fetch("/api/gespraech", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
-  });
-  if (!response.ok || !response.body) {
-    const answer = (await response.json().catch(() => null)) as { fehler?: string } | null;
-    return answer?.fehler ?? LOST;
-  }
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  let rest = "";
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) return LOST;
-    const lines = (rest + value).split("\n");
-    rest = lines.pop() ?? "";
-    for (const line of lines) {
-      const event = JSON.parse(line) as ChatEvent;
-      if (event.art === "ende") return null;
-      if (event.art === "fehler") return event.text;
-      if (event.art === "text") update((now) => ({ ...now, reply: now.reply + event.text }));
-      if (event.art === "quittungen") update((now) => ({ ...now, receipts: event.quittungen }));
-    }
-  }
 }
 
 function Inline({ text }: { text: string }) {

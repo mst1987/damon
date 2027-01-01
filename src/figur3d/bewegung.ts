@@ -1,6 +1,9 @@
-import { ankleOf, armTo, besideHead, handOf, headFrame, hipOf, lookAt, REST, shoulderOf, type Look, type Moment, type Pose } from "@/figur3d/haltung";
-import { BONES } from "@/figur3d/koerper";
-import { add, clamp, dot, ease, normal, sub, times, type V3 } from "@/figur3d/mathe";
+import { ankleOf, armTo, besideHead, GRIPS, handFrame, handOf, headFrame, hipOf, legsOf, lookAt, measure, REST, shoulderOf, throughPocket, wantsPocket, wristLine, type Look, type Moment, type Pose, type Tap } from "@/figur3d/haltung";
+import { armIn, bodyIn, footIn, gaitFor, type Beat, type Gait } from "@/figur3d/gang";
+import type { Grip } from "@/figur3d/hand";
+import { BONES, SHOE } from "@/figur3d/koerper";
+import { trunkOf, type Spine } from "@/figur3d/rumpf";
+import { add, between, clamp, dot, ease, length, normal, sub, times, type V3 } from "@/figur3d/mathe";
 
 /**
  * Vom Wollen zur Bewegung. `haltung.ts` sagt, wie er stehen will; hier kommt er
@@ -20,27 +23,45 @@ const SPRING = new Map<Key, readonly [stiff: number, damp: number]>();
 for (const [stiff, damp, keys] of [
   [34, 1, "eyeX eyeY"],
   [12.5, 0.66, "nod turn tilt"],
-  [10, 0.74, "lean sway twist"],
-  [13, 0.86, "hip hipX hipZ"],
+  [10, 0.74, "lean sway twist hips hipRoll"],
+  [13, 0.86, "hip hipX hipZ seat"],
   [9, 1, "x z"],
-  [14, 0.64, "lx ly lz lFar lElbow lBig rx ry rz rFar rElbow rBig"],
-  [12, 0.42, "lw rw"],
+  [5.2, 1, "lie"],
+  [14, 0.64, "lx ly lz lFar lElbow rx ry rz rFar rElbow"],
+  [12, 0.42, "lw rw lBend rBend"],
+  [11, 0.8, "lPalm rPalm"],
   [18, 1, "y pitch roll squash lfx lfy lfz lfp lfw rfx rfy rfz rfp rfw"],
   [10, 0.8, "tailA tailB tailUp tailSide"],
   [15, 0.78, "cap phones keys gum drop yoyo stars"],
 ] as const) for (const key of keys.split(" ")) SPRING.set(key as Key, [stiff, damp]);
 /** Was im Sprung sofort gehorcht, sonst verwischte die Feder den Absprung. */
-const SHARP = new Set<Key>(["y", "hip", "pitch", "lfp", "rfp", "lfy", "rfy", "lfz", "rfz"]);
-const ARMS = new Set<Key>(["lx", "ly", "lz", "lFar", "rx", "ry", "rz", "rFar", "lean"]);
+const SHARP = new Set<Key>(["y", "hip", "squash", "pitch", "lfp", "rfp", "lfy", "rfy", "lfz", "rfz"]);
+/** Was seinem eigenen Gewicht folgt, auch wenn der Rest straffer wird. */
+const LOOSE = new Set<Key>(["x", "z", "eyeX", "eyeY", "tailA", "tailB", "tailUp", "tailSide", "cap", "phones", "keys", "gum", "drop", "yoyo", "stars"]);
+
+/** Das folgt nicht aus dem Ziel, sondern aus der Bewegung selbst. */
+const DERIVED = new Set<Key>(["breath", "lid", "tailLag", "tailDrop", "yaw", "leanTop", "swayTop", "twistTop", "press"]);
 
 /** So schnell dreht sich der Körper höchstens, und so schnell kommt er in Schwung (je Sekunde). */
 const SPIN = 3.8, EFFORT = 24;
+/** So straff kommt er beim Anfahren nach: Er muss sein Gewicht erst in Gang bringen. */
+const HEAVE = 6;
 /** Weiter als so dreht und schiebt sich das Becken nicht über die Füsse hinaus, und weiter als so der Kopf nicht über die Schultern. */
 const HIPS = 0.62, LEAN = 9, NECK = 1.1;
+
+/** Diese gehen im Kreis, und diese sind Winkel; alles andere sind Wege. */
+const TURNS = new Set<Key>(["yaw", "pitch"]), ANGLES = new Set<Key>(KEYS.filter((key) => /nod|turn|tilt|lean|sway|twist|hips|Palm|Bend|lw|rw|lfp|rfp|lfw|rfw|Elbow/.test(key)));
+/** So lange braucht ein neues Ziel, bis es ganz gilt, in Sekunden. */
+const FADE = 0.24;
+
+/** Frei im Raum: wohin er geht, wohin er sich im Stand wendet (0 ist genau auf uns zu, im Bogenmass), und was an der Haltung noch anders ist. */
+export type Course = { heading: number; rest: number; /** Was er dort tut: Ändert es sich, geht die Haltung weich hinüber. */ what?: string; shape?: (look: Look, walking: boolean) => void };
 
 type Spot = { x: number; z: number; yaw: number };
 type Foot = Spot & {
   side: -1 | 1; up: number; tip: number;
+  /** Wie er zuletzt aufgesetzt hat: mit der Ferse voran, oder flach. Von dort legt sich die Sohle hin. */
+  set: number;
   /**
    * Ist er unterwegs, steht hier, woher er kommt, wo der Körper dann ist und wie
    * weit er schon ist. Unter 0 steht er noch, aber das Gewicht geht
@@ -48,13 +69,7 @@ type Foot = Spot & {
    */
   swing: (Spot & { up: number; tip: number; t: number; lasts: number; to: Spot }) | null;
 };
-const foot = (side: -1 | 1): Foot => ({ side, x: 17.5 * side, z: 0, yaw: REST.yaw + 0.16 * side, up: 0, tip: 0, swing: null });
-
-/** Der Gang zu einem Tempo in Einheiten je Sekunde: wie lange ein Fuss steht, wie weit er ausgreift, wie lang ein Doppelschritt ist. */
-export function gaitFor(speed: number): { duty: number; reach: number; stride: number } {
-  const duty = clamp(0.68 - speed * 0.00145, 0.32, 0.66), reach = clamp(7 + speed * 0.06, 8, 16.5);
-  return { duty, reach, stride: (2 * reach) / duty };
-}
+const foot = (side: -1 | 1): Foot => ({ side, x: side < 0 ? REST.lfx : REST.rfx, z: side < 0 ? REST.lfz : REST.rfz, yaw: REST.yaw + (side < 0 ? REST.lfw : REST.rfw), up: 0, tip: 0, set: 0, swing: null });
 
 export class Motion {
   /** Die Haltung, wie sie gerade ist. */
@@ -68,14 +83,48 @@ export class Motion {
   private head = { yaw: REST.yaw, speed: 0, reach: NECK };
   /** Wie lange eine Drehung schon läuft: Das Becken fängt später an als der Kopf. */
   private turning = 0;
-  private over = { x: 0, z: 0 };
+  /** Wie weit das Becken über das Standbein geschoben ist, und wie schnell es sich dabei bewegt. */
+  private over = { x: 0, z: 0, vx: 0, vz: 0 };
   private sink = 0;
+  private sinking = 0;
+  /** Wie straff er gerade folgt, 0 bis 1: im Sprung und beim Tanzen. */
+  private tight = 0;
+  /** Wie weit jede Hand ihrem Gelenk nachhängt: zur Seite und zur Handfläche, und wie schnell sich das ändert. */
+  private drag = [-1, 1].map(() => ({ aside: 0, bend: 0, va: 0, vb: 0 }));
   /** Wohin die Ellbogen gerade zeigen, links und rechts. */
   private elbows: [V3, V3] | null = null;
+  /** Wie weit jede Hand in der Bauchtasche steckt, und was ihre Finger gerade tun. */
+  private tucked: [number, number] = [1, 1];
+  private grips: [Grip, Grip] = [GRIPS.ruht, GRIPS.ruht];
+  /** Was die Hände an einem festen Ort hält, und was die Finger dort gerade tun. */
+  private still = { share: [0, 0], places: [null, null] as (V3 | null)[], tapping: 0, taps: [] as readonly Tap[] };
+  private curling = [0, 1].map(() => GRIPS.ruht.map(() => 0));
+  private chest = { lean: { at: 0, v: 0 }, sway: { at: 0, v: 0 }, twist: { at: 0, v: 0 }, press: { at: 0, v: 0 }, lift: 0, before: 0 };
   private tail = { yaw: REST.yaw, turning: 0, y: 0, falling: 0 };
   private blink = { left: 0, rest: 0 };
+  /** Dreht er sich auf einem Ballen, bleibt der genau hier. */
+  private pin: { foot: Foot; x: number; z: number } | null = null;
+  /** Wie schnell er wirklich ist. Die Bühne fährt auf einen Schlag los und hält auf einen Schlag an; er selbst hat Gewicht, kommt nach und federt aus. */
   private pace = 0;
+  private stage = { x: 0, z: 0, way: 0 };
+  /** Die Richtung, in die es gerade geht, und wie schnell sie sich ändert. */
+  private dir = { x: 1, z: 0 };
+  private turnings = { at: 0, veer: 0 };
   private step = 0;
+  /** Der erste Schritt ist kürzer: Der andere Fuss steht ja noch unter ihm statt weit vorn. */
+  private short = 1;
+  /** Ob er geht oder läuft, 0 bis 1. Auch das wechselt er nicht auf einen Schlag. */
+  private hurry = 0;
+  /** So viele Zyklen macht er gerade in der Sekunde. */
+  private beats = 1;
+  /** Wie viel vom Takt des Gehens gerade gilt, 0 bis 1, und was er jetzt dazugibt. */
+  private going = 0;
+  private beat: Beat | null = null;
+  /** Wo die Hände im Takt sind, und wie schnell: für Gelenke, die nachhängen. */
+  private arms: ({ elbow: V3; hand: V3; v: V3 } | null)[] = [null, null];
+  private rush = 0;
+  /** Was er zuletzt wollte. Will er etwas Neues, geht das Ziel weich dorthin hinüber, statt umzuspringen. */
+  private wanted = { what: "", since: 0, raw: { ...REST } as Pose, goal: { ...REST } as Pose, from: { ...REST } as Pose, t: 1 };
   private walk: Moment["walk"] = 0;
 
   /** Sofort dorthin, ohne Weg. */
@@ -83,8 +132,15 @@ export class Motion {
     const look = lookAt(moment);
     Object.assign(this.now, look.pose);
     for (const key of KEYS) this.speed[key] = 0;
+    Object.assign(this.wanted, { what: `${moment.mood} ${moment.trick} ${moment.walk} 0`, since: moment.since, raw: { ...look.pose }, goal: { ...look.pose }, t: 1 });
     this.head = { yaw: this.now.yaw + this.now.turn, speed: 0, reach: NECK };
     this.elbows = null;
+    for (const key of ["lean", "sway", "twist"] as const) this.chest[key] = { at: this.now[key], v: 0 };
+    Object.assign(this.chest, { press: { at: 0, v: 0 }, lift: 0, before: 0 });
+    this.tucked = [Number(wantsPocket(look.pose, -1)), Number(wantsPocket(look.pose, 1))];
+    Object.assign(this.still, { share: [0, 0], places: [null, null], tapping: 0, taps: [] });
+    this.curling = this.grips.map((grip) => grip.map(() => 0));
+    this.grips = [GRIPS[this.tucked[0] ? "steckt" : look.left], GRIPS[this.tucked[1] ? "steckt" : look.right]];
     this.tail = { yaw: this.now.yaw, turning: 0, y: this.now.y, falling: 0 };
     for (const one of this.feet) { const home = this.home(one); Object.assign(one, { x: home.x, z: home.z, yaw: home.yaw, swing: null }); }
   }
@@ -93,23 +149,148 @@ export class Motion {
    * Ein Stück Zeit weiter. `way` ist, wie weit die Bühne ihn dabei zur Seite
    * getragen hat, in Einheiten der Figur: Dann geht er, statt zu gleiten.
    */
-  update(wish: Omit<Moment, "walk" | "step" | "pace">, seconds: number, way = 0): Look {
-    const dt = clamp(seconds, 0.001, 0.1), speed = Math.abs(way) / dt;
-    this.pace += (speed - this.pace) * (1 - Math.exp(-dt * 16));
-    if (this.pace > (this.walk ? 11 : 24)) this.walk = way > 0 ? 1 : way < 0 ? -1 : this.walk;
-    else this.walk = 0;
-    const gait = this.walk ? gaitFor(this.pace) : null;
-    if (gait) this.step += Math.abs(way) / gait.stride;
+  update(wish: Omit<Moment, "walk" | "step" | "pace">, seconds: number, way = 0, course?: Course): Look {
+    const dt = clamp(seconds, 0.001, 0.1), stood = this.walk === 0;
+    this.dir = course ? { x: Math.sin(course.heading), z: Math.cos(course.heading) } : { x: way < 0 || (way === 0 && this.dir.x < 0) ? -1 : 1, z: 0 };
+    const gait = this.drive(dt, way, course?.heading);
+    if (stood && this.walk) this.setOff();
 
-    const look = lookAt({ ...wish, walk: this.walk, step: this.step, pace: clamp(this.pace / 250, 0, 1) });
+    const look = lookAt({ ...wish, walk: this.walk, step: this.step, pace: clamp(this.pace / 250, 0, 1) }), { pose } = look;
+    if (course) {
+      // Im Raum: Er geht, wohin er will, und steht, wie er will.
+      pose.yaw = this.walk ? course.heading : course.rest + pose.yaw + wish.facing * REST.yaw;
+      if (this.walk) { pose.turn = -0.14 * Math.sin(course.heading); pose.tailSide = 0.25; }
+      course.shape?.(look, this.walk !== 0);
+      measure(pose);
+    }
+    if (this.walk) this.leanInto(pose);
+    this.change(look, `${wish.mood} ${wish.trick} ${this.walk} ${course?.what ?? 0}`, wish.since, dt);
     this.follow(look, dt);
-    const grounded = !look.free && this.now.y < 0.6 && Math.abs(around(this.now.pitch)) < 0.05;
-    this.place(look, dt, way, gait, grounded);
+    const at = this.step % 1;
+    this.beat = this.going > 0 ? bodyIn(gait, at) : null;
+    const grounded = !look.free && this.now.y < 0.6 && Math.abs(this.now.lie) < 0.05 && Math.abs(around(this.now.pitch)) < 0.05;
+    this.place(look, dt, way, this.walk ? gait : null, grounded);
     this.trail(dt);
-    return { ...look, pose: this.shown, elbows: this.bend(dt) };
+    this.sway(dt);
+    this.handle(look, dt, gait, at);
+    const elbows = this.bend(dt);
+    this.swish(elbows, dt);
+    const tap = ease(this.still.tapping, 0, 1), grips = tap > 0 ? (this.grips.map(([base, middle, index, aside, over, tipAside, tipOver], one): Grip => { const on = this.still.taps[one] ?? {}; return [base + tap * (on.base ?? 0), middle + tap * (on.middle ?? 0), index, aside, over + tap * (on.over ?? 0), tipAside, tipOver + tap * (on.tipOver ?? 0), tap * (on.roll ?? 0)]; }) as [Grip, Grip]) : this.grips;
+    return { ...look, pose: this.shown, elbows, grips, tucked: this.tucked };
   }
 
-  private follow({ pose: to, leap = false, free = false, spin = false }: Look, dt: number) {
+  /**
+   * Wie schnell er wirklich ist. Was ihn trägt, fährt auf einen Schlag los; er hat
+   * Gewicht, bleibt erst ein Stück zurück, holt auf und federt am Ende aus. Daraus
+   * folgt der Gang, und wie viel von seinem Takt schon gilt.
+   */
+  private drive(dt: number, way: number, heading?: number): Gait {
+    const { speed, stage, dir, turnings } = this, asked = Math.min(Math.abs(way) / dt, 420), x = dir.x * asked, z = dir.z * asked, before = this.pace;
+    stage.way += (asked - stage.way) * (1 - Math.exp(-dt * 16));
+    if (stage.way > (this.walk ? 11 : 24)) this.walk = way > 0 ? 1 : way < 0 ? -1 : this.walk;
+    else this.walk = 0;
+    speed.x -= x - stage.x; speed.z -= z - stage.z; stage.x = x; stage.z = z;
+    this.pace = Math.hypot(x + speed.x, z + speed.z);
+    this.rush += ((this.pace - before) / dt - this.rush) * (1 - Math.exp(-dt * 16));
+    const veer = heading === undefined || !this.walk ? 0 : clamp(around(heading - turnings.at) / dt, -4, 4);
+    turnings.at = heading ?? 0; turnings.veer += (veer - turnings.veer) * (1 - Math.exp(-dt * 7));
+    this.going = clamp(this.going + (this.walk ? dt / 0.34 : -dt / 0.3), 0, 1);
+    this.hurry += clamp(ease(this.pace, 190, 265) - this.hurry, -dt * 4, dt * 4);
+    const gait = gaitFor(Math.max(this.pace, 14), this.hurry);
+    // Wer abbremst, lässt den Fuss nicht in der Luft stehen: Der Schritt geht in seinem Takt zu Ende. Und muss er für ein zu kurzes Bein in die Knie, kommt der nächste Schritt eher.
+    this.beats = Math.max(this.pace / (gait.stride * this.short), this.walk && this.feet.some(({ swing }) => swing) ? 1.15 : 0) * (1 + 0.16 * clamp(-this.sink - 3, 0, 12));
+    // Schneller als in einem Fünftel einer Sekunde kommt aber kein Fuss nach vorn.
+    this.beats = Math.min(this.beats, (1 - gait.duty) * 5);
+    if (this.going > 0) this.step += this.beats * dt;
+    return gait;
+  }
+
+  /** Der erste Schritt: Es geht der Fuss, der weiter hinten steht, und in eine Kurve der, zu dessen Seite es geht. Vorher kommt das Gewicht auf den anderen. */
+  private setOff() {
+    if (this.going > 0.5) return;
+    const { now, feet, dir } = this, [left, right] = feet, turn = around(Math.atan2(dir.x, dir.z) - now.yaw);
+    /** Wie weit ein Fuss vor seiner eigenen Hüfte steht. */
+    const ahead = ({ x, z, side }: Foot) => (x - now.x) * dir.x + (z - now.z) * dir.z - 12 * side * Math.sin(turn);
+    const off = ahead(left) - ahead(right), moving = feet.find(({ swing }) => swing && swing.t > 0);
+    const first = moving ?? (Math.abs(turn) > 0.5 ? (turn < 0 ? left : right) : Math.abs(off) > 3 ? (off < 0 ? left : right) : this.stepped < 0 ? right : left), at = moving ? 0.62 : 0.47;
+    this.step = Math.ceil(this.step) + at + (first.side < 0 ? 0 : 0.5); this.short = clamp((ahead(first === left ? right : left) + 23) / 46, 0.36, 1);
+    // Ist gerade einer in der Luft, macht er von dort aus den ersten Schritt.
+    for (const one of feet) { one.set = 0; one.swing = one === moving ? { ...one, t: 0.01, lasts: 0, to: now } : null; }
+  }
+
+  /** In Kurven gehen Kopf und Schultern voraus, und er legt sich nach innen. Zum Anfahren beugt er sich vor, zum Bremsen zurück. */
+  private leanInto(pose: Pose) {
+    const { veer } = this.turnings, bank = clamp(this.pace * veer * 0.00042, -0.13, 0.13);
+    pose.turn += clamp(0.36 * veer, -0.55, 0.55); pose.twist += clamp(0.1 * veer, -0.16, 0.16);
+    pose.sway -= bank; pose.hipX += 16 * bank; pose.tilt += 0.5 * bank; pose.lean += clamp(0.0003 * this.rush, -0.05, 0.1);
+  }
+
+  /** Der Übergang von dem, was er eben noch wollte, zu dem, was er jetzt will. Drehungen gehen ihren eigenen Weg. */
+  private change({ pose }: Look, what: string, since: number, dt: number) {
+    const { wanted } = this;
+    // Auch wer mitten in derselben Nummer etwas ganz anderes will, bekommt einen Übergang.
+    const jumps = KEYS.some((key) => !TURNS.has(key) && Math.abs(pose[key] - wanted.raw[key]) > (ANGLES.has(key) ? 0.5 : 16));
+    Object.assign(wanted.raw, pose);
+    if (jumps || what !== wanted.what || since < wanted.since - 0.05) Object.assign(wanted, { what, from: { ...wanted.goal }, t: 0 });
+    wanted.t = Math.min(1, wanted.t + dt / FADE); wanted.since = since;
+    const share = ease(wanted.t, 0, 1);
+    if (share < 1) for (const key of KEYS) if (!TURNS.has(key)) pose[key] = wanted.from[key] + (pose[key] - wanted.from[key]) * share;
+    Object.assign(wanted.goal, pose);
+  }
+
+  /** Die Hände: Die Finger gehen weich von einem Griff zum nächsten, und in die Tasche geht es nur durch den Eingriff. */
+  private handle({ pose: to, left, right, fixed, taps }: Look, dt: number, gait: Gait, step: number) {
+    const { now, shown } = this, parts = Math.max(1, Math.ceil(dt * 120)), part = dt / parts;
+    this.grips = ([wantsPocket(to, -1) ? "steckt" : left, wantsPocket(to, 1) ? "steckt" : right] as const).map((hand, one) => (this.grips[one] as readonly number[]).map((value, finger) => {
+      const speed = this.curling[one], grip = GRIPS[hand] as readonly number[];
+      for (let step = 0; step < parts; step += 1) { speed[finger] += ((grip[finger] - value) * 400 - 40 * speed[finger]) * part; value += speed[finger] * part; }
+      return value;
+    }) as unknown as Grip) as [Grip, Grip];
+    this.tucked = ([-1, 1] as const).map((side, one) => clamp(this.tucked[one] + (wantsPocket(to, side) ? dt / 0.5 : -dt / 0.34), 0, 1)) as [number, number];
+    const { still } = this, goal = (share: number, on: boolean, lasts: number) => clamp(share + (on ? dt : -dt) / lasts, 0, 1);
+    let trunk: Spine | null = null;
+    const [s, c] = [Math.sin(now.yaw), Math.cos(now.yaw)], lag = [clamp(to.x - now.x, -12, 12), clamp(to.z - now.z, -12, 12)];
+    still.tapping = goal(still.tapping, Boolean(taps), 0.25);
+    if (taps) still.taps = taps;
+    for (const side of [-1, 1] as const) {
+      const one = side < 0 ? 0 : 1, loose = throughPocket(handOf(now, side), side, this.tucked[one]), place = fixed?.[one], old = still.places[one];
+      still.share[one] = goal(still.share[one], Boolean(place), 0.35);
+      if (place) still.places[one] = old ? between(old, place, 1 - Math.exp(-dt * 26)) : place;
+      else if (still.share[one] === 0) still.places[one] = null;
+      // Ist er noch nicht ganz dort, wo er hinwollte, gleicht der Arm das aus.
+      const held = still.places[one]; let at = held ? between(loose, (trunk ??= trunkOf(shown)).back(add(held, [c * lag[0] - s * lag[1], 0, s * lag[0] + c * lag[1]])), ease(still.share[one], 0, 1)) : loose;
+      // Unterwegs pendelt der Arm gegen das Bein.
+      const share = ease(this.going, 0, 1) * (1 - this.tucked[one]) * (1 - ease(still.share[one], 0, 1)), shoulder = shoulderOf(side);
+      if (share > 0) {
+        const { elbow, hand } = armIn(gait, step + (side < 0 ? 0 : 0.5), side, BONES.upperArm, BONES.lowerArm), before = this.arms[one];
+        this.arms[one] = { elbow, hand, v: before ? times(sub(hand, before.hand), share / dt) : [0, 0, 0] };
+        at = between(at, add(shoulder, hand), share);
+      } else this.arms[one] = null;
+      const far = length(sub(at, shoulder));
+      if (side < 0) Object.assign(shown, { lx: at[0], ly: at[1], lz: at[2], lFar: far });
+      else Object.assign(shown, { rx: at[0], ry: at[1], rz: at[2], rFar: far });
+    }
+  }
+
+  /** Die Hand ist schwer und das Gelenk locker: Zieht der Arm los, kommen die Finger nach, und hält er an, schwingen sie weiter. */
+  private swish(elbows: [V3, V3], dt: number) {
+    const { now, speed, shown } = this, parts = Math.max(1, Math.ceil(dt * 120)), part = dt / parts;
+    for (const [one, side] of ([-1, 1] as const).entries()) {
+      const drag = this.drag[one], hand = handFrame(shown, side, wristLine(shown, side, elbows[one]), elbows[one], this.tucked[one]), loose = 1 - this.tucked[one];
+      const own: V3 = side < 0 ? [speed.lx, speed.ly + 0.5 * speed.hip, speed.lz] : [speed.rx, speed.ry + 0.5 * speed.hip, speed.rz], swings = this.arms[one]?.v, v = swings ? add(own, swings) : own;
+      const to = { aside: 0.3 * loose * Math.tanh((0.0034 / 0.3) * dot(v, [hand[0], hand[1], hand[2]])), bend: -0.42 * loose * Math.tanh((0.0034 / 0.42) * dot(v, [hand[8], hand[9], hand[10]])) };
+      for (let step = 0; step < parts; step += 1) {
+        drag.va += ((to.aside - drag.aside) * 300 - 19 * drag.va) * part; drag.vb += ((to.bend - drag.bend) * 300 - 19 * drag.vb) * part;
+        drag.aside += drag.va * part; drag.bend += drag.vb * part;
+      }
+      const quiet = 1 - 0.8 * this.still.share[one], bend = drag.bend * quiet + ease(this.still.tapping, 0, 1) * (this.still.taps[one]?.bend ?? 0);
+      if (side < 0) { shown.lw = now.lw + drag.aside * quiet; shown.lBend = now.lBend + bend; }
+      else { shown.rw = now.rw + drag.aside * quiet; shown.rBend = now.rBend + bend; }
+    }
+  }
+
+  private follow({ pose: to, leap = false, flow = false, free = false, spin = false }: Look, dt: number) {
+    this.tight = clamp(this.tight + (leap || flow ? dt : -dt) / 0.16, 0, 1);
     const { now, speed, head, blink } = this, parts = Math.max(1, Math.ceil(dt * 120)), part = dt / parts;
 
     // Der Körper dreht sich über den Füssen: nur so weit, wie sie es lassen, und mit jedem Schritt ein Stück weiter.
@@ -145,22 +326,22 @@ export class Motion {
     const within = { x: held ? clamp(to.x, middle("x") - LEAN, middle("x") + LEAN) : to.x, z: held ? clamp(to.z, middle("z") - LEAN, middle("z") + LEAN) : to.z };
 
     for (const key of KEYS) {
-      if (key === "breath" || key === "lid" || key === "tailLag" || key === "tailDrop" || key === "yaw" || (key === "turn" && !spin && !free)) continue;
+      if (DERIVED.has(key) || (key === "turn" && !spin && !free)) continue;
       const goal = key === "twist" ? twist : key === "eyeX" ? eyes : key === "x" || key === "z" ? within[key] : to[key];
       if (key === "pitch") while (Math.abs(goal - now.pitch) > Math.PI + 0.5) now.pitch += Math.sign(goal - now.pitch) * TURN;
-      if (leap && SHARP.has(key)) { speed[key] = 0; now[key] += (goal - now[key]) * (1 - Math.exp(-dt * 55)); continue; }
-      const [stiff, damp] = SPRING.get(key)!, hard = leap && ARMS.has(key) ? 2 : 1;
-      for (let step = 0; step < parts; step += 1) {
-        speed[key] += ((goal - now[key]) * (stiff * hard) ** 2 - 2 * damp * stiff * hard * speed[key]) * part;
-        now[key] += speed[key] * part;
-      }
+      // Den Schwung behält er, damit die Feder danach dort weitermacht, wo der Sprung aufhört.
+      if (leap && SHARP.has(key)) { const before = now[key]; now[key] += (goal - before) * (1 - Math.exp(-dt * (16 + 44 * this.tight))); speed[key] = (now[key] - before) / dt; continue; }
+      const [firm, damp] = SPRING.get(key)!, stiff = (key === "x" || key === "z") && this.walk && this.rush > 0 ? HEAVE : firm, hard = LOOSE.has(key) ? 1 : 1 + 1.1 * this.tight, pull = (stiff * hard) ** 2, brake = 2 * damp * stiff * hard;
+      let at = now[key], rate = speed[key];
+      for (let step = 0; step < parts; step += 1) { rate += ((goal - at) * pull - brake * rate) * part; at += rate * part; }
+      now[key] = at; speed[key] = rate;
     }
     now.breath = to.breath;
 
     // Wer den Kopf schnell dreht, blinzelt dabei.
     const fast = Math.abs(speed.yaw + speed.turn) > 2.4;
     blink.rest -= dt; blink.left -= dt;
-    if (fast && blink.rest <= 0) { blink.left = 0.15; blink.rest = 1.1; }
+    if (fast && !flow && !leap && !spin && blink.rest <= 0) { blink.left = 0.15; blink.rest = 1.1; }
     now.lid = blink.left > 0 ? Math.sin((blink.left / 0.15) * Math.PI) : 0;
   }
 
@@ -170,18 +351,31 @@ export class Motion {
     return { x: at.x + c * x + s * z, z: at.z - s * x + c * z, yaw: at.yaw + aside };
   }
 
-  private place({ pose: to, spin = false }: Look, dt: number, way: number, gait: ReturnType<typeof gaitFor> | null, grounded: boolean) {
-    const { now, feet } = this, wanted = { l: [now.lfy, now.lfp], r: [now.rfy, now.rfp] } as const;
+  private place({ pose: to, spin = false }: Look, dt: number, way: number, gait: Gait | null, grounded: boolean) {
+    const { now, feet, speed } = this, wanted = { l: [now.lfy, now.lfp], r: [now.rfy, now.rfp] } as const;
     if (!grounded || spin) {
       // In der Luft gehören die Füsse zum Körper. Beim Drehen auf dem Ballen dreht der Fuss mit.
       const soft = 1 - Math.exp(-dt * (grounded ? 30 : 20));
+      if (grounded) {
+        // Der Ballen bleibt liegen, und der Körper geht um ihn herum.
+        const foot = wanted.l[0] <= wanted.r[0] ? feet[0] : feet[1], [up, tip] = foot.side < 0 ? wanted.l : wanted.r, ball = () => ({ x: foot.x + SHOE.ball * Math.sin(foot.yaw), z: foot.z + SHOE.ball * Math.cos(foot.yaw) });
+        if (this.pin?.foot !== foot) this.pin = { foot, ...ball() };
+        foot.yaw += around(this.home(foot).yaw - foot.yaw) * soft; foot.up += (up - foot.up) * soft; foot.tip += (tip - foot.tip) * soft; foot.swing = null;
+        foot.x = this.pin.x - SHOE.ball * Math.sin(foot.yaw); foot.z = this.pin.z - SHOE.ball * Math.cos(foot.yaw);
+        const home = this.home(foot);
+        now.x += foot.x - home.x; now.z += foot.z - home.z; speed.x = speed.z = 0;
+      } else this.pin = null;
       for (const one of feet) {
+        if (one === this.pin?.foot) continue;
         const home = this.home(one), [up, tip] = one.side < 0 ? wanted.l : wanted.r;
         one.x += (home.x - one.x) * soft; one.z += (home.z - one.z) * soft; one.yaw += around(home.yaw - one.yaw) * soft;
-        one.up = up; one.tip = tip; one.swing = null;
+        one.up += (up - one.up) * soft; one.tip += (tip - one.tip) * soft; one.swing = null;
       }
-    } else if (gait) this.stride(dt, way, gait);
-    else this.shuffle(to, dt, way, wanted);
+    } else {
+      this.pin = null;
+      if (gait) this.stride(to.yaw, dt, Math.abs(way), gait);
+      else this.shuffle(to, dt, Math.abs(way), wanted);
+    }
     this.shiftWeight(dt, grounded && !spin);
 
     // Und zurück in die Maße des Körpers.
@@ -193,23 +387,33 @@ export class Motion {
     }
   }
 
-  /** Gehen und laufen: Ein Fuss steht, bis der Körper über ihn hinweg ist, dann greift er wieder aus. */
-  private stride(dt: number, way: number, { duty, reach }: ReturnType<typeof gaitFor>) {
-    const to = this.walk as -1 | 1, run = clamp(this.pace / 250, 0, 1);
+  /**
+   * Gehen und laufen: Ein Fuss steht, bis der Körper über ihn hinweg ist, dann greift
+   * er wieder aus. Auch in der Luft rechnet er in Orten am Boden: von dort, wo er
+   * stand, dorthin, wo er stehen wird. So setzt er auf, ohne zu rutschen.
+   */
+  private stride(yaw: number, dt: number, way: number, gait: Gait) {
+    const { dir, stage, speed, pace, rush, now } = this, next = { x: now.x, z: now.z, yaw: now.yaw + clamp(0.8 * around(yaw - now.yaw), -1, 1) }, follow = 1 - Math.exp(-dt * (40 + 110 * this.going));
+    const to = pace > 15 ? { x: (stage.x + speed.x) / pace, z: (stage.z + speed.z) / pace } : dir, halt = rush < -60 ? 1 + (pace * pace) / (-2 * rush) : 99, wide = 1 - ease(halt, 8, 30);
     for (const one of this.feet) {
-      const p = (this.step + (one.side < 0 ? 0 : 0.5)) % 1;
-      one.x -= way;
-      if (p < duty) {
-        const t = p / duty;
-        Object.assign(one, { swing: null, up: 0, tip: -0.22 * (1 - ease(t, 0, 0.22)) + (0.45 + 0.35 * run) * ease(t, 0.62, 1) });
+      // Beim ersten Schritt wartet der andere Fuss, bis er an der Reihe ist.
+      const due = (this.step + (one.side < 0 ? 0 : 0.5)) % 1, p = !one.swing && due > gait.duty + 0.26 ? 0.1 : due, { stands, tip, up, gone } = footIn(gait, one.swing && p > 0.4 ? Math.max(p, gait.duty) : p);
+      if (!stands) one.swing ??= { ...one, tip: one.tip + footIn(gait, gait.duty).tip - footIn(gait, Math.min(gait.duty, p - this.beats * dt)).tip, t: 0, lasts: 0, to: now };
+      one.x -= way * dir.x; one.z -= way * dir.z;
+      if (stands) {
+        // Wer mit der Ferse aufsetzt, legt die Sohle hin; wer flach steht, bleibt flach.
+        if (one.swing) { one.set = one.tip; one.swing = null; this.short = 1; this.stepped = one.side; }
+        one.up -= one.up * follow; one.tip = tip < 0 && one.set < 0 ? one.set * clamp(tip / footIn(gait, 0).tip, 0, 1) : one.tip + (Math.max(0, tip) * ease(this.going, 0, 0.6) - one.tip) * follow;
         continue;
       }
-      const t = (p - duty) / (1 - duty), home = this.home(one);
-      one.swing ??= { ...one, t: 0, lasts: 0, to: this.now };
-      one.swing.t = Math.max(t, 0.01);
-      one.swing.x -= way;
-      const e = ease(t, 0, 0.94), lift = (5 + 7 * run) * Math.sin(Math.PI * t) ** 0.85;
-      Object.assign(one, { x: one.swing.x + (home.x + to * reach - one.swing.x) * e, z: one.swing.z + (home.z - one.swing.z) * e, yaw: one.swing.yaw + around(home.yaw - one.swing.yaw) * e, up: lift, tip: (0.45 + 0.35 * run) * (1 - ease(t, 0, 0.55)) - 0.22 * ease(t, 0.6, 1) });
+      const swing = one.swing!, t = (p - gait.duty) / (1 - gait.duty), left = Math.min(gait.land + ((1 - p) * pace) / this.beats, halt), home = this.home(one, next);
+      // Der letzte Schritt ist kürzer, und er steht danach gleich so breit wie im Stand.
+      home.x += 4.5 * one.side * wide * Math.cos(next.yaw); home.z -= 4.5 * one.side * wide * Math.sin(next.yaw); home.yaw += 0.28 * one.side * wide;
+      swing.t = clamp(t, 0.01, 1); swing.x -= way * dir.x; swing.z -= way * dir.z;
+      Object.assign(one, {
+        x: swing.x + (home.x + to.x * left - swing.x) * gone, z: swing.z + (home.z + to.z * left - swing.z) * gone, yaw: swing.yaw + around(home.yaw - swing.yaw) * ease(t, 0, 0.9),
+        up: up + swing.up * (1 - ease(t, 0, 0.3)), tip: tip + (swing.tip - footIn(gait, gait.duty).tip) * (1 - ease(t, 0, 0.5)),
+      });
     }
   }
 
@@ -223,11 +427,11 @@ export class Motion {
     const next = { x: now.x + clamp(to.x - now.x, -15, 15), z: now.z + clamp(to.z - now.z, -15, 15), yaw: now.yaw + clamp(left, -1.2, 1.2) };
     const off = (one: Foot) => { const home = this.home(one, next); return Math.hypot(home.x - one.x, home.z - one.z) + 15 * Math.abs(around(home.yaw - one.yaw)); };
     for (const one of feet) {
-      one.x -= way;
-      if (one.swing) one.swing.x -= way;
+      one.x -= way * this.dir.x; one.z -= way * this.dir.z;
+      if (one.swing) { one.swing.x -= way * this.dir.x; one.swing.z -= way * this.dir.z; }
     }
     if (!feet.some(({ swing }) => swing)) {
-      const limit = this.shuffling || turns ? 2.6 : 6.5, lead = 9 * clamp(2 * left, -1, 1);
+      const limit = this.shuffling || turns ? 5 : 6.5, lead = 9 * clamp(2 * left, -1, 1);
       // Wer anfängt, entscheidet die Richtung. Danach geht es immer abwechselnd.
       const urge = (one: Foot) => off(one) + lead * one.side - (this.shuffling && one.side === this.stepped ? 100 : 0);
       const one = feet.filter((each) => off(each) > limit).sort((a, b) => urge(b) - urge(a))[0];
@@ -252,7 +456,7 @@ export class Motion {
       const t = swing.t, goal = this.home(one, swing.to), e = ease(t, 0, 0.98), far = clamp(Math.hypot(goal.x - swing.x, goal.z - swing.z) / 20, 0, 1);
       Object.assign(one, {
         x: swing.x + (goal.x - swing.x) * e, z: swing.z + (goal.z - swing.z) * e, yaw: swing.yaw + around(goal.yaw - swing.yaw) * e,
-        up: swing.up + (up - swing.up) * e + (3.2 + 3.4 * far) * Math.sin(Math.PI * t), tip: swing.tip * (1 - ease(t, 0, 0.6)) - 0.13 * ease(t, 0.5, 0.85),
+        up: swing.up + (up - swing.up) * e + (3.2 + 3.4 * far) * (swing.up > 0.4 ? 0.3 : 1) * Math.sin(Math.PI * t), tip: swing.tip * (1 - ease(t, 0, 0.6)) - 0.13 * ease(t, 0.5, 0.85),
       });
       if (t < 1) continue;
       Object.assign(one, { swing: null, up });
@@ -268,22 +472,31 @@ export class Motion {
     /** Von der Welt in die Maße des Körpers. */
     const inside = ({ x, z }: Foot) => ({ x: c * (x - now.x) - s * (z - now.z), z: s * (x - now.x) + c * (z - now.z) });
     const standing = feet.filter(({ swing }) => !swing), on = grounded && standing.length === 1 ? inside(standing[0]) : { x: 0, z: 0 };
-    const soft = 1 - Math.exp(-dt * 13);
-    over.x += (on.x * 0.3 - over.x) * soft;
-    over.z += (on.z * 0.3 - over.z) * soft;
-    Object.assign(this.shown, now, { hipX: now.hipX + over.x, hipZ: now.hipZ + over.z });
+    for (let step = 0, parts = Math.max(1, Math.ceil(dt * 120)), part = dt / parts; step < parts; step += 1) {
+      over.vx += ((on.x * 0.3 - over.x) * 400 - 36 * over.vx) * part; over.vz += ((on.z * 0.3 - over.z) * 400 - 36 * over.vz) * part;
+      over.x += over.vx * part; over.z += over.vz * part;
+    }
+    const { shown, beat } = this, going = ease(this.going, 0, 1);
+    Object.assign(shown, now, { hipX: now.hipX + over.x * (1 - going), hipZ: now.hipZ + over.z * (1 - going) });
+    if (beat) for (const key of ["hip", "hipX", "hipRoll", "hips", "twist", "sway", "lean", "tailA", "tailB", "tailUp"] as const) shown[key] += going * beat[key];
     let low = 0;
+    const [thigh, shin] = legsOf(clamp(now.seat, 0, 1));
     if (grounded) for (const one of feet) {
       // Zu einem weiten Schritt geht er schon in die Knie, bevor der Fuss aufkommt.
       const { side, swing } = one, due = swing && swing.t > 0 ? (swing.lasts ? ease(swing.t, 0.25, 1) : 0) : 1;
       if (due === 0) continue;
       const on = due < 1 ? { ...this.home(one, swing!.to), up: 0, tip: 0 } : one, at = inside(on as Foot), aside = around(on.yaw - now.yaw);
-      const probe = { ...this.shown, ...(side < 0 ? { lfx: at.x, lfz: at.z, lfy: on.up, lfp: on.tip, lfw: aside } : { rfx: at.x, rfz: at.z, rfy: on.up, rfp: on.tip, rfw: aside }) };
-      const [hx, hy, hz] = hipOf(probe, side), [ax, ay, az] = ankleOf(probe, side), flat = Math.hypot(hx - ax, hz - az), long = (BONES.thigh + BONES.shin) * 0.985;
+      // Die Füsse in `shown` setzt `place` gleich noch einmal; bis dahin steht hier, wo sie sein werden.
+      if (side < 0) { shown.lfx = at.x; shown.lfz = at.z; shown.lfy = on.up; shown.lfp = on.tip; shown.lfw = aside; }
+      else { shown.rfx = at.x; shown.rfz = at.z; shown.rfy = on.up; shown.rfp = on.tip; shown.rfw = aside; }
+      const [hx, hy, hz] = hipOf(shown, side), [ax, ay, az] = ankleOf(shown, side), flat = Math.hypot(hx - ax, hz - az), long = (thigh + shin) * (0.985 + 0.03 * going);
       low = Math.min(low, due * (ay + Math.sqrt(Math.max(4, long ** 2 - flat ** 2)) - hy));
     }
-    this.sink += (low - this.sink) * (1 - Math.exp(-dt * (low < this.sink ? 60 : 12)));
-    this.shown.hip = now.hip + Math.min(low, this.sink);
+    // Auch das geht nicht auf einen Schlag: So schnell lässt er sich höchstens fallen.
+    const pull = low < this.sink ? Math.max(-95, (low - this.sink) * 42) : (low - this.sink) * 11;
+    this.sinking += clamp(pull - this.sinking, -5200 * dt, 2400 * dt);
+    this.sink = Math.min(0, this.sink + this.sinking * dt);
+    shown.hip += this.sink;
   }
 
   /**
@@ -291,10 +504,10 @@ export class Motion {
    * kippt die Richtung um; der Ellbogen schwingt dann herum, statt zu springen.
    */
   private bend(dt: number): [V3, V3] {
-    const { shown } = this, head = headFrame(shown), soft = 1 - Math.exp(-dt * 16);
+    const { shown } = this, head = headFrame(shown), soft = 1 - Math.exp(-dt * (16 + 44 * this.going));
     const turned = ([-1, 1] as const).map((side): V3 => {
-      const shoulder = shoulderOf(side), { joint, end } = armTo(shoulder, besideHead(handOf(shown, side), head), side, side < 0 ? shown.lElbow : shown.rElbow), along = normal(sub(end, shoulder));
-      const flat = (way: V3): V3 => normal(sub(way, times(along, dot(way, along)))), goal = flat(sub(joint, shoulder));
+      const shoulder = shoulderOf(side), { joint, end } = armTo(shoulder, besideHead(handOf(shown, side), head), side, side < 0 ? shown.lElbow : shown.rElbow), along = normal(sub(end, shoulder)), swings = this.arms[side < 0 ? 0 : 1], share = swings ? ease(this.going, 0, 1) : 0;
+      const flat = (way: V3): V3 => normal(sub(way, times(along, dot(way, along)))), goal = flat(swings ? between(sub(joint, shoulder), swings.elbow, share) : sub(joint, shoulder));
       const before = this.elbows && flat(this.elbows[side < 0 ? 0 : 1]);
       if (!before) return goal;
       // Genau gegenüber gäbe es keinen Weg; dann geht es hinten herum.
@@ -304,19 +517,40 @@ export class Motion {
     return (this.elbows = [turned[0], turned[1]]);
   }
 
+  /**
+   * Der Rumpf ist weich: Die Brust kommt später als das Becken und schwingt nach,
+   * der Kopf noch später. Hebt oder senkt sich das Becken schnell, dehnt und
+   * staucht es ihn.
+   */
+  private sway(dt: number) {
+    const { now, shown, speed, chest } = this, parts = Math.max(1, Math.ceil(dt * 120)), part = dt / parts, lift = speed.hip + speed.y;
+    for (const key of ["lean", "sway", "twist"] as const) {
+      const one = chest[key];
+      for (let step = 0; step < parts; step += 1) { one.v += ((now[key] - one.at) * 190 - 15 * one.v) * part; one.at += one.v * part; }
+    }
+    // Der Ruck beim Abdrücken und Aufkommen, auf ein paar Bilder verteilt.
+    for (let step = 0; step < parts; step += 1) { chest.lift += (lift - chest.lift) * (1 - Math.exp(-part * 30)); chest.press.v += (-chest.press.at * 330 - 17 * chest.press.v + (chest.before - chest.lift) * 0.09) * part; chest.before += (chest.lift - chest.before) * (1 - Math.exp(-part * 20)); chest.press.at += chest.press.v * part; }
+    const soft = (value: number, most: number) => most * Math.tanh(value / most), top = {
+      leanTop: soft(chest.lean.at - now.lean - 0.002 * speed.hipZ, 0.2), twistTop: soft(chest.twist.at - now.twist, 0.25), swayTop: soft(chest.sway.at - now.sway + 0.0021 * speed.hipX, 0.16),
+    };
+    Object.assign(shown, top, { press: soft(chest.press.at, 0.07), nod: now.nod + 0.45 * top.leanTop, tilt: now.tilt + 0.45 * top.swayTop, turn: now.turn + 0.3 * top.twistTop - 0.85 * (now.twist - this.wanted.goal.twist) });
+    const { beat } = this, going = ease(this.going, 0, 1);
+    if (beat) for (const key of ["nod", "tilt", "turn", "press"] as const) shown[key] += going * beat[key];
+  }
+
   /** Der Schweif hängt an allem hinterher und schwingt nach. */
   private trail(dt: number) {
     const { now, tail } = this, parts = Math.max(1, Math.ceil(dt * 120)), part = dt / parts;
     for (let step = 0; step < parts; step += 1) {
       tail.turning += (around(now.yaw - tail.yaw) * 52 - 4.4 * tail.turning) * part;
       tail.yaw += tail.turning * part;
-      tail.falling += ((now.y + now.hip - tail.y) * 90 - 6 * tail.falling) * part;
+      tail.falling += ((now.y + this.shown.hip - tail.y) * 90 - 6 * tail.falling) * part;
       tail.y += tail.falling * part;
     }
     // Nach hinten kann er weit ausschwingen, nach vorn ist die Hüfte im Weg.
     const lag = around(now.yaw - tail.yaw), most = lag * now.tailSide > 0 ? 0.45 : 0.95;
     this.shown.tailLag = most * Math.tanh(lag / most);
-    this.shown.tailDrop = clamp((tail.y - now.y - now.hip) * 0.8, -16, 20);
+    this.shown.tailDrop = 20 * Math.tanh((tail.y - now.y - this.shown.hip) / 25);
   }
 
   /** Was gezeichnet wird: die Haltung mit den Füssen dort, wo sie wirklich stehen. */

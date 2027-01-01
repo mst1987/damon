@@ -24,7 +24,8 @@ const PART_TIME: [RegExp, string][] = [
 // `\b` kennt keine Umlaute, deshalb eigene Wortgrenzen.
 const word = (pattern: string) => new RegExp(`(?<![\\p{L}\\d])(?:${pattern})(?![\\p{L}\\d])`, "iu");
 
-export function understand(text: string, now: Now): Understood {
+/** `standing` ist der Tag, der gilt, wenn im Satz keiner steht: der Zettel an der Wochentafel. */
+export function understand(text: string, now: Now, standing: string = now.day): Understood {
   let rest = ` ${text.replace(/\s+/g, " ").trim()} `;
   let day: string | null = null;
   let time: string | null = null;
@@ -91,6 +92,7 @@ export function understand(text: string, now: Now): Understood {
   take(word(`(?:um|ab|gegen) (${HOUR})`), ([, h]) => setTime(hour(h), 0));
 
   if (part !== null && time === null) time = PART_TIME.find(([pattern]) => pattern.test(part!))?.[1] ?? null;
+  if (day === null && standing !== now.day) day = standing;
   // Eine Uhrzeit ohne Tag meint heute. Ist sie vorbei, meint „halb acht“ den Abend
   // und „neun“ den nächsten Morgen – bis acht Uhr abends ist noch Tag.
   if (time !== null && day === null) {

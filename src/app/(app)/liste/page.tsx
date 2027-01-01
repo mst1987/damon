@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import { closeDay, completeTask, laterTask } from "@/aktionen";
@@ -19,6 +20,7 @@ import { pushKey } from "@/lib/push";
 import { salute } from "@/lib/tipps";
 import { addDays, formatDay, type Now } from "@/lib/zeit";
 
+export const metadata: Metadata = { title: "Heute" };
 export const dynamic = "force-dynamic";
 
 /** Warum gerade diese Aufgabe oben steht. Ohne Uhrzeit kommt keine hierher. */

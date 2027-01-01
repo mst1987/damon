@@ -5,7 +5,10 @@ Hintergrund läuft und seine Arbeit macht.
 
 ## Was er kann
 
-- **Heute:** Oben steht nur, was wirklich ansteht: etwas mit Uhrzeit, von einer Viertelstunde vorher bis
+- **Die Wohnung:** Die Startseite ist gezeichnet, und Damon wohnt darin. Vier Zimmer: Küche (Einkauf), Heute
+  (Aufgaben), Arbeit (Gespräch und Wochentafel), Gaming (Routinen). Er sagt, was ansteht, hängt Zettel auf,
+  hakt ab und liest auf der Couch die Nachrichten vor. Kann ein Gerät das nicht zeichnen, führt er zur Liste.
+- **Heute als Liste** (`/liste`): Oben steht nur, was wirklich ansteht: etwas mit Uhrzeit, von einer Viertelstunde vorher bis
   zwei Stunden danach. Sonst sagt Damon einen Tipp für den Tag (Wetter, Feiertage und Ladenschluss, das
   Nächste mit Uhrzeit, Essen) oder macht einen Vorschlag; wischen oder antippen blättert weiter. Darunter
   der ganze Tag: abhaken, aufschieben, auf morgen legen, streichen. Alles lässt sich zurücknehmen.
@@ -26,12 +29,16 @@ Hintergrund läuft und seine Arbeit macht.
 - **Claude-App:** Damon lässt sich dort als eigener Konnektor verbinden, siehe unten.
 
 Damons Gesicht zeigt den Stand: bereit, arbeitet, ruft, jubelt, schläft. Ist nichts los, sucht er
-sich etwas zu tun. Auf der Startseite steht er auf der Tageslinie, wo es gerade ist; der Himmel über
+sich etwas zu tun. In der Liste steht er auf der Tageslinie, wo es gerade ist; der Himmel über
 Köln folgt der Uhrzeit. Er hat einen Körper in 3D: Neigt man das Handy, sieht man ihn und die Stadt
 dahinter ein Stück von der Seite. Ohne WebGL oder mit „weniger Bewegung“ bleibt er gezeichnet.
 
 Das Wetter kommt von [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), voreingestellt für Köln. Ein anderer
 Ort steht in `WETTER_ORT`.
+
+Die Nachrichten kommen aus den öffentlichen Feeds von [tagesschau.de](https://www.tagesschau.de/infoservices/rssfeeds)
+und [WDR](https://www1.wdr.de/) (Rheinland), höchstens alle 15 Minuten, im Wortlaut und mit Verweis auf die Meldung.
+Gefragt wird vom Server aus, ohne Angaben zu dir.
 
 Noch nicht dabei: Kalender und Mail.
 
@@ -52,6 +59,14 @@ npm run dev              # http://localhost:3200
 | `npm run typecheck`        | Typprüfung                              |
 | `npm run build`            | Produktions-Build                       |
 | `node scripts/symbole.mjs` | App-Symbole neu zeichnen                |
+
+Zum Ausprobieren ohne echten Haushalt und ohne echte Daten:
+
+```bash
+# in der .env: DATEN_ORDNER=./daten/probe, HAUSHALT_URL=http://127.0.0.1:3212, HAUSHALT_SECRET=probe
+node --conditions=react-server scripts/probe-daten.mjs   # Aufgaben, Routinen und Gewohnheiten, erfunden
+node scripts/haushalt-probe.mjs                          # spielt den Haushaltshilfer, vergisst beim Beenden alles
+```
 
 ## Claude
 

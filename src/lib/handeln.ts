@@ -126,6 +126,12 @@ export function edit(id: string, input: TaskInput): Outcome {
   return done(`${quote(input.title)} geändert`, before(item));
 }
 
+/** Feierabend: Bis morgen ist Ruhe. Oder doch noch einmal auf. */
+export function closeDay(closed: boolean): Outcome {
+  aufgaben.setClosed(nowLocal().day, closed);
+  return done(closed ? "Schönen Feierabend" : "Weiter geht’s");
+}
+
 // --- Routinen ----------------------------------------------------------------
 
 export function startRoutine(input: RoutineInput): Outcome {

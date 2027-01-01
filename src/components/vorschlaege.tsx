@@ -8,14 +8,13 @@ import { Act } from "@/components/tun";
 import { Drawing, Product } from "@/components/ware";
 import { Tile } from "@/components/zeichen";
 import type { Idea } from "@/lib/alltag";
+import { IDEA_YES } from "@/lib/ideen-regeln";
 import type { Line, Picture } from "@/lib/tipps";
 import type { Suggestion } from "@/lib/vorschlag";
 import { wareFor } from "@/lib/ware";
 import { addDays, type Now } from "@/lib/zeit";
 
 /** Was Damon von sich aus sagt und anbietet: als Sprechblase oben oder als Karten weiter unten. */
-
-const YES = { aufgabe: "Mach ich", routine: "Als Routine", einkauf: "Auf die Liste", tipp: "Erzähl mir mehr" } as const;
 
 const SuggestionButtons = ({ suggestion: { key, accept, action } }: { suggestion: Suggestion }) => (
   <>
@@ -27,9 +26,9 @@ const SuggestionButtons = ({ suggestion: { key, accept, action } }: { suggestion
 const IdeaButtons = ({ idea: { id, action } }: { idea: Idea }) => (
   <>
     {action.kind === "tipp" ? (
-      <Link className="knopf klein" href={`/chat?idee=${id}`}>{YES.tipp}</Link>
+      <Link className="knopf klein" href={`/chat?idee=${id}`}>{IDEA_YES.tipp}</Link>
     ) : (
-      <Act action={acceptIdea.bind(null, id)} className="knopf klein ja" leaves>{YES[action.kind]}</Act>
+      <Act action={acceptIdea.bind(null, id)} className="knopf klein ja" leaves>{IDEA_YES[action.kind]}</Act>
     )}
     <Act action={declineIdea.bind(null, id)} className="knopf klein leise" quiet leaves>Nein danke</Act>
   </>

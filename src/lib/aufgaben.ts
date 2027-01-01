@@ -83,6 +83,20 @@ export function doneTasks(today: string, db: DatabaseSync = database()): PlanIte
   return (rows as TaskRow[]).map(toItem);
 }
 
+/** Eine Aufgabe im Kalender. `doneDay` ist der Tag, an dem sie geschafft wurde. */
+export type DatedTask = PlanItem & { doneDay: string | null };
+
+/** Alles zwischen zwei Tagen, samt Geschafftem. Geschafftes gehört zu dem Tag, an dem es geschafft wurde. */
+export function tasksBetween(from: string, to: string, db: DatabaseSync = database()): DatedTask[] {
+  const rows = db
+    .prepare(
+      `SELECT ${COLUMNS}, done_day FROM task WHERE dropped = 0 AND coalesce(done_day, day) BETWEEN ? AND ?
+       ORDER BY coalesce(done_day, day), time IS NULL, time, title`
+    )
+    .all(from, to) as (TaskRow & { done_day: string | null })[];
+  return rows.map((row) => ({ ...toItem(row), doneDay: row.done_day }));
+}
+
 export function reminderTasks(today: string, db: DatabaseSync = database()): ReminderTask[] {
   const rows = db
     .prepare(`SELECT ${COLUMNS} FROM task WHERE ${OPEN} AND day = ? AND time IS NOT NULL ORDER BY time`)
@@ -310,6 +324,27 @@ export function resumeRoutine(id: string, today: string, db: DatabaseSync = data
 export function endRoutine(id: string, db: DatabaseSync = database()): void {
   db.prepare("UPDATE routine SET active = 0 WHERE id = ?").run(id);
   db.prepare(`UPDATE task SET dropped = 1 WHERE routine_id = ? AND ${OPEN}`).run(id);
+}
+
+/** Der Eintrag jeder Routine an einem Tag. Was ausgelassen wurde, fehlt. */
+export function routineEntries(day: string, db: DatabaseSync = database()): Map<string, { id: string; done: boolean }> {
+  const rows = db
+    .prepare("SELECT routine_id, id, done_day IS NOT NULL AS done FROM task WHERE routine_id IS NOT NULL AND day = ? AND dropped = 0")
+    .all(day) as { routine_id: string; id: string; done: number }[];
+  return new Map(rows.map((row) => [row.routine_id, { id: row.id, done: row.done === 1 }]));
+}
+
+export type RoutineDay = { day: string; done: number; due: number };
+
+/** Je Tag, wie viele Routinen fällig waren und wie viele davon geschafft wurden. Der älteste Tag zuerst. */
+export function routineDays(from: string, to: string, db: DatabaseSync = database()): RoutineDay[] {
+  const rows = db
+    .prepare(
+      `SELECT day, count(done_day) AS done, count(*) AS due FROM task
+       WHERE routine_id IS NOT NULL AND day BETWEEN ? AND ? GROUP BY day ORDER BY day`
+    )
+    .all(from, to) as RoutineDay[];
+  return rows.map((row) => ({ ...row }));
 }
 
 export type WeekDot = "geschafft" | "offen" | "frei";
