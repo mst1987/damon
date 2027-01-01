@@ -10,7 +10,7 @@ import type { Face } from "@/figur3d/haltung";
 /** Der Ausschnitt der Zeichnung, den die Folie zeigt. */
 export const FILM = { x: 50, y: 44, width: 110, height: 84, scale: 3.4 };
 type Pen = CanvasRenderingContext2D;
-type Time = { time: number; /** Sekunden in der Nummer. */ since: number; lasts: number };
+type Time = { time: number; /** Sekunden in der Nummer. */ since: number; lasts: number; /** Wie weit das Lid zu ist, von 0 bis 1. */ lid: number };
 
 const paths = new Map<string, Path2D>();
 const path = (d: string) => paths.get(d) ?? paths.set(d, new Path2D(d)).get(d)!;
@@ -38,18 +38,19 @@ function eye(pen: Pen, x: number, open: number) {
 const blush = (pen: Pen, x: number) => line(pen, `M${x} 106l3.4 -6M${x + 6} 106l3.4 -6M${x + 12} 106l3.4 -6`, 2.6, HOT);
 
 const SWIRL = `M0 0${Array.from({ length: 34 }, (_, step) => `L${(Math.cos(step * 0.48) * step * 0.44).toFixed(1)} ${(Math.sin(step * 0.48) * step * 0.44).toFixed(1)}`).join("")}`;
-/** Zwinkert ein Auge gerade? Alle paar Sekunden kurz zu, manchmal doppelt. */
-const blink = (time: number) => { const t = (time % 3.8) / 3.8; return 1 - 0.88 * Math.max(ease(t, 0.455, 0.48) - ease(t, 0.5, 0.525), ease(t, 0.925, 0.945) - ease(t, 0.945, 0.965)); };
+/** Wie offen das Auge ist: alle paar Sekunden kurz zu, manchmal doppelt, und immer wenn er den Kopf schnell dreht. */
+const blink = ({ time, lid }: Pick<Time, "time" | "lid">) => { const t = (time % 3.8) / 3.8; return 1 - 0.88 * Math.max(lid, ease(t, 0.455, 0.48) - ease(t, 0.5, 0.525), ease(t, 0.925, 0.945) - ease(t, 0.945, 0.965)); };
 
 const FACES: Record<Face, (pen: Pen, moment: Time) => void> = {
-  bereit(pen, { time }) {
+  bereit(pen, moment) {
     line(pen, "M78 71L96 85L78 99", 9.5);
-    cursor(pen, blink(time));
+    cursor(pen, blink(moment));
     line(pen, "M96 107Q106 114.5 118.5 106", 4.4); fill(pen, "M109.5 111L113 118L117 107.5Z", "#fff");
   },
-  redet(pen, { time, since }) {
+  redet(pen, moment) {
+    const { since } = moment;
     line(pen, "M78 71L96 85L78 99", 9.5);
-    cursor(pen, blink(time));
+    cursor(pen, blink(moment));
     // Der Mund geht auf und zu, nie zweimal gleich weit.
     const open = 0.35 + 0.65 * Math.abs(Math.sin(since * 10.5) * Math.cos(since * 3.7));
     around(pen, 106.5, 105, 0.88 + 0.12 * open, open, () => {
@@ -71,8 +72,8 @@ const FACES: Record<Face, (pen: Pen, moment: Time) => void> = {
     line(pen, "M72 76H93Q99 76 99 82V94Q99 100 93 100H72Q66 100 66 94V82Q66 76 72 76ZM117 76H138Q144 76 144 82V94Q144 100 138 100H117Q111 100 111 94V82Q111 76 117 76ZM99 85Q105 81.5 111 85", 3, "#fff");
     line(pen, "M97 111Q101 107.5 105 111T113 111", 3.8);
   },
-  erinnert(pen, { time }) {
-    const open = blink(time + 1.3), call = 0.72 + 0.28 * Math.sin(time * 9);
+  erinnert(pen, { time, lid }) {
+    const open = blink({ time: time + 1.3, lid }), call = 0.72 + 0.28 * Math.sin(time * 9);
     eye(pen, 81, open); eye(pen, 129, open);
     line(pen, "M66 60Q78 52 92 57M144 60Q132 52 118 57", 4.8);
     around(pen, 105, 103.5, 1, call, () => {
@@ -112,6 +113,11 @@ const FACES: Record<Face, (pen: Pen, moment: Time) => void> = {
     eye(pen, 81, wow); eye(pen, 129, wow);
     const wide = t < 0.3 ? [0.86 + 0.14 * chew, 0.9 - 0.35 * chew] : [0.8, 1];
     around(pen, 105, 111, wide[0], wide[1], () => { egg(pen, 105, 111, 8, 4.6, RED_MOUTH); pen.strokeStyle = GLOW; pen.lineWidth = 2.6; pen.beginPath(); pen.ellipse(105, 111, 8, 4.6, 0, 0, Math.PI * 2); pen.stroke(); });
+  },
+  staunt(pen) {
+    eye(pen, 81, 1.06); eye(pen, 129, 1.06);
+    line(pen, "M68 58.5Q80 50.5 93 55.5M142 58.5Q130 50.5 117 55.5", 4.6);
+    egg(pen, 105, 112, 7.2, 7.8, GLOW); egg(pen, 105, 112, 4.8, 5.4, RED_MOUTH);
   },
   freut(pen) {
     line(pen, "M69 86Q81 70 93 86M117 86Q129 70 141 86", 7.4); line(pen, "M93 102Q105 113 117 102", 4.8);
@@ -160,7 +166,7 @@ export function createFilm(): { canvas: HTMLCanvasElement; draw: (face: Face, mo
   return {
     canvas,
     draw(face, moment, eyeX, eyeY) {
-      const next = `${face} ${eyeX.toFixed(1)} ${eyeY.toFixed(1)} ${LIVELY.has(face) ? Math.floor(moment.time * 30) : blink(moment.time).toFixed(2)}`;
+      const next = `${face} ${eyeX.toFixed(1)} ${eyeY.toFixed(1)} ${LIVELY.has(face) ? Math.floor(moment.time * 30) : blink(moment).toFixed(2)}`;
       if (next === shown) return false;
       shown = next;
       pen.setTransform(1, 0, 0, 1, 0, 0);

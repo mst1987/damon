@@ -1,6 +1,7 @@
 import type { Trick } from "@/components/nummern";
+import { Motion } from "@/figur3d/bewegung";
 import { rgb } from "@/figur3d/formen";
-import { lookAt, Springs, type Moment } from "@/figur3d/haltung";
+import type { Look, Moment } from "@/figur3d/haltung";
 import { clamp } from "@/figur3d/mathe";
 import { createPainter, VIEW, type Painter } from "@/figur3d/zeichnen";
 import type { Mood } from "@/lib/plan";
@@ -18,16 +19,14 @@ export type Wish = { mood: Mood; trick: Trick | null; round: number; lasts: numb
 const BOX = { x: -6, y: -10, width: 232, height: 246, middle: 108, ground: 222 };
 /** So viele Bilder je Sekunde reichen, solange er nur dasteht. */
 const CALM_MS = 31;
-/** Ein Doppelschritt in den Einheiten der Figur. */
-const STRIDE = 104;
 
 let painter: Painter | null = null, canvas: HTMLCanvasElement | null = null, broken = false, losses = 0;
-const springs = new Springs();
+const body = new Motion();
 let wish: Wish = { mood: "bereit", trick: null, round: 0, lasts: 1, facing: -1 };
 let host: HTMLElement | null = null, visible = true, size = { width: 0, height: 0 };
 let request = 0, drawn = 0, time = 0, began = 0;
 /** Nur solange er unterwegs sein kann (`roams`), wird nachgemessen; das kostet jedes Mal ein Layout. */
-let step = 0, place = 0, roams = 0, walking: Moment["walk"] = 0;
+let place = 0, roams = 0;
 /** Wohin gerade getippt oder gezeigt wurde, und wann. */
 let interest = { x: 0, y: 0, at: -1e9, mouse: false };
 /** Die Kulisse dahinter: Sie verschiebt sich in Ebenen, wenn man an Damon vorbeischaut. */
@@ -56,7 +55,7 @@ function wake(): boolean {
   }
   broken = painter === null;
   canvas.addEventListener("webglcontextlost", lose, { once: true });
-  if (losses === 0) springs.jump(lookAt(momentAt(0)).pose);
+  if (losses === 0) body.settle({ ...momentAt(0), walk: 0, step: 0, pace: 0 });
   return !broken;
 }
 
@@ -76,42 +75,40 @@ function recover() {
   host.dispatchEvent(new Event("damon-da"));
 }
 
-function momentAt(now: number): Moment {
+function momentAt(now: number): Omit<Moment, "walk" | "step" | "pace"> {
   const since = Math.max(0, (now - began) / 1000);
   // Nach ein paar Sekunden verliert er das Interesse.
   const fresh = now - interest.at < 2600;
   return {
-    mood: wish.mood, trick: wish.trick, since, lasts: wish.lasts, time, walk: walking, step, facing: wish.facing,
+    mood: wish.mood, trick: wish.trick, since, lasts: wish.lasts, time, facing: wish.facing,
     gaze: fresh ? { x: interest.x, y: interest.y } : { x: 0, y: 0 },
   };
 }
 
-/** Wandert er über den Schirm, geht er auch. Gemessen wird der Weg, damit die Schritte dazu passen. */
-function notice(seconds: number, now: number) {
-  if (now > roams) { walking = 0; return; }
+/** Wie weit ihn die Bühne seit dem letzten Bild zur Seite getragen hat, in Einheiten der Figur. */
+function wander(now: number): number {
+  if (now > roams) return 0;
   const left = host!.getBoundingClientRect().left, way = left - place;
   place = left;
-  const speed = way / Math.max(seconds, 0.001);
-  walking = Math.abs(speed) > 16 && Math.abs(way) < 200 ? (Math.sign(speed) as -1 | 1) : 0;
-  if (walking) step += Math.min(Math.abs(way) / (STRIDE * (size.width / BOX.width)), seconds * 4);
+  return Math.abs(way) < 200 && size.width > 0 ? way / (size.width / BOX.width) : 0;
+}
+
+function paint(look: Look, since: number) {
+  painter!.draw({ ...look, time, since, lasts: wish.lasts, orbit: -tilt.x * 0.55 });
 }
 
 function frame(now: number) {
   request = 0;
   if (!host || !painter || !visible || document.hidden) return;
   request = requestAnimationFrame(frame);
-  const calm = !wish.trick && !walking && (wish.mood === "bereit" || wish.mood === "schlaeft") && now - interest.at > 900 && now - began > 900;
+  const calm = !wish.trick && now > roams && (wish.mood === "bereit" || wish.mood === "schlaeft") && now - interest.at > 900 && now - began > 900;
   if (calm && now - drawn < CALM_MS) return;
   const seconds = Math.min((now - drawn) / 1000, 0.1);
   drawn = now;
   time += seconds;
-  notice(seconds, now);
   pan(seconds, now);
-  const moment = momentAt(now), look = lookAt(moment);
-  // Liegt das Telefon schief, sieht man ihn ein wenig von der Seite, so als stünde er wirklich dahinter.
-  look.pose.yaw -= tilt.x * 0.55;
-  springs.step(look.pose, seconds, wish.trick === "salto");
-  painter.draw({ ...look, pose: springs.now, time, since: moment.since, lasts: wish.lasts });
+  const moment = momentAt(now);
+  paint(body.update(moment, seconds, wander(now)), moment.since);
 }
 /** Welches Licht gerade fällt, steht im CSS der Bühne (`--luft`, `--saum`). */
 function see() {
@@ -176,7 +173,7 @@ function settle(place: HTMLElement) {
   place.prepend(canvas!);
   measure();
   see();
-  painter!.draw({ ...lookAt(momentAt(performance.now())), pose: springs.now, time, since: 0, lasts: 1 });
+  paint(body.update(momentAt(performance.now()), 0.001), 0);
   go();
 }
 

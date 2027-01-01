@@ -1,7 +1,7 @@
 import { GLASS, GLASS_DARK, GLASS_LIGHT, INK } from "@/components/kopf";
 import { bendable, rgb, type Mesh, type Rgb } from "@/figur3d/formen";
 import { createFilm, FILM } from "@/figur3d/gesicht";
-import { armTo, besideHead, bow, headFrame, legTo, tailLine, type Face, type Hand, type Pose } from "@/figur3d/haltung";
+import { ankleOf, armTo, besideHead, bow, handOf, headFrame, hipOf, legTo, shoulderOf, tailLine, type Face, type Hand, type Pose } from "@/figur3d/haltung";
 import { buildParts, HEAD, JOINTS, screen, SLEEVE, TAIL, TONES, TROUSER, type PartName } from "@/figur3d/koerper";
 import { add, chain, direction, ease, frame, identity, look, move, multiply, normal, perspective, pivot, point, stretch, sub, times, turn, type M4, type V3 } from "@/figur3d/mathe";
 
@@ -28,7 +28,12 @@ void main() {
   // Die Kontur rückt ein Stück auf den Betrachter zu. So zeichnet sie sich auch dort ab, wo ein Arm am Bauch anliegt.
   if (line > 0.) at.xyz += normalize(eye - at.xyz) * lift;
   gl_Position = view * at;
-  if (line > 0.) { vec2 away = (view * vec4(mat3(model) * rim, 0.)).xy / pixel; gl_Position.xy += normalize(away + 1e-5) * pixel * line * gl_Position.w; if (gloss < 0.) gl_Position = vec4(2., 2., 2., 1.); }
+  if (line > 0.) {
+    // Nur wo sich die Form vom Betrachter wegdreht, wird sie dicker. Was ihm zugewandt ist, bliebe sonst nicht glatt.
+    vec3 edge = normalize(mat3(model) * rim); vec2 away = (view * vec4(edge, 0.)).xy / pixel; float flank = length(cross(edge, normalize(eye - world)));
+    gl_Position.xy += normalize(away + 1e-5) * pixel * line * min(1., 2.2 * flank) * gl_Position.w;
+    if (gloss < 0.) gl_Position = vec4(2., 2., 2., 1.);
+  }
 }`;
 const BODY_FRAGMENT = `#version 300 es
 precision highp float;
@@ -115,7 +120,12 @@ const SIZES = [3, 3, 3, 3, 3, 1];
 /** Einmal gerechnet reicht für jede Seite, auf der er auftaucht. */
 let parts: Record<PartName, Mesh> | null = null;
 
-export type Scene = { pose: Pose; face: Face; left: Hand; right: Hand; time: number; since: number; lasts: number };
+export type Scene = {
+  pose: Pose; face: Face; left: Hand; right: Hand; time: number; since: number; lasts: number;
+  /** Von wo man hinschaut, wenn das Telefon schief liegt. Die Füsse bleiben dabei stehen. */
+  orbit?: number;
+  elbows?: readonly [V3, V3];
+};
 /** Das Licht der Tageszeit: wie die Luft alles färbt, und der helle Saum am Rand. */
 export type Light = { air: Rgb; seam: Rgb; strength: number };
 export type Painter = { draw: (scene: Scene) => void; light: (now: Light) => void; resize: (width: number, height: number) => void };
@@ -152,11 +162,11 @@ export function createPainter(canvas: HTMLCanvasElement): Painter | null {
   for (const { program, at } of [body, glass, ground]) { gl.useProgram(program); gl.uniformMatrix4fv(at("view"), false, view); }
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 0);
 
-  function draw({ pose, face, left, right, time, since, lasts }: Scene) {
+  function draw({ pose, face, left, right, time, since, lasts, orbit = 0, elbows }: Scene) {
     // --- Gelenke ---
     const wide = 1 + pose.squash * 0.55;
-    const whole = chain(move(pose.x, pose.y, pose.z), stretch(wide, 1 - pose.squash, wide), pivot(JOINTS.middle, turn(pose.pitch, pose.yaw, pose.roll)));
-    const upper = chain(whole, move(0, pose.hip, 0), pivot(JOINTS.hip, turn(pose.lean, pose.twist, pose.sway)));
+    const whole = chain(turn(0, orbit, 0), move(pose.x, pose.y, pose.z), stretch(wide, 1 - pose.squash, wide), pivot(JOINTS.middle, turn(pose.pitch, pose.yaw, pose.roll)));
+    const upper = chain(whole, move(pose.hipX, pose.hip, pose.hipZ), pivot(JOINTS.hip, turn(pose.lean, pose.twist, pose.sway)));
     const chest = chain(upper, pivot([0, 30, 0], stretch(1 + pose.breath * 0.7, 1 + pose.breath, 1 + pose.breath)));
     const neck = headFrame(pose), head = multiply(upper, neck);
 
@@ -168,10 +178,9 @@ export function createPainter(canvas: HTMLCanvasElement): Painter | null {
       things.push([limb.loaded, identity(), shaded, lift]);
     };
     for (const side of [-1, 1] as const) {
-      const is = side < 0, shoulder = point(chest, [JOINTS.shoulder[0] * side, JOINTS.shoulder[1], JOINTS.shoulder[2]]);
-      const wanted: V3 = is ? [pose.lx, pose.ly, pose.lz] : [pose.rx, pose.ry, pose.rz];
+      const is = side < 0, socket = shoulderOf(side), shoulder = point(chest, socket);
       // Gerechnet wird im Oberkörper, damit der Ellbogen mitkommt, wenn er sich dreht.
-      const { joint, end } = armTo([JOINTS.shoulder[0] * side, JOINTS.shoulder[1], JOINTS.shoulder[2]], besideHead(wanted, neck), side, is ? pose.lElbow : pose.rElbow);
+      const { joint, end } = armTo(socket, besideHead(handOf(pose, side), neck), side, elbows?.[is ? 0 : 1] ?? (is ? pose.lElbow : pose.rElbow));
       const arm = bow(shoulder, point(upper, joint), point(upper, end), SLEEVE.radius.length);
       bend(is ? limbs.armL : limbs.armR, arm, SLEEVE.radius);
       const along = sub(arm[arm.length - 1], arm[arm.length - 3]), kind = is ? left : right;
@@ -181,10 +190,9 @@ export function createPainter(canvas: HTMLCanvasElement): Painter | null {
       // Was in der Bauchtasche steckt, sieht niemand.
       if (!(Math.abs(end[0]) < 20 && end[1] > 40 && end[1] < 57 && end[2] > 12 && end[2] < 27)) things.push([still[`${kind}${is ? "L" : "R"}`], hand, true, 4]);
 
-      const ankle: V3 = is ? [pose.lfx, pose.lfy, pose.lfz] : [pose.rfx, pose.rfy, pose.rfz], tip = is ? pose.lfp : pose.rfp;
-      const leg = legTo([JOINTS.leg[0] * side, JOINTS.leg[1] + pose.hip, 0], ankle, side);
-      bend(is ? limbs.legL : limbs.legR, bow([JOINTS.leg[0] * side, JOINTS.leg[1] + pose.hip, 0], leg.joint, leg.end, TROUSER.radius.length).map((one) => point(whole, one)), TROUSER.radius);
-      things.push([is ? still.shoeL : still.shoeR, chain(whole, move(...leg.end), turn(tip, side * 0.16, 0)), true, 3]);
+      const hip = hipOf(pose, side), leg = legTo(hip, ankleOf(pose, side), side);
+      bend(is ? limbs.legL : limbs.legR, bow(hip, leg.joint, leg.end, TROUSER.radius.length).map((one) => point(whole, one)), TROUSER.radius);
+      things.push([is ? still.shoeL : still.shoeR, chain(whole, move(...leg.end), turn(is ? pose.lfp : pose.rfp, is ? pose.lfw : pose.rfw, 0)), true, 3]);
 
       if (pose.yoyo * -side > 0.02) {
         const out = Math.abs(pose.yoyo);
@@ -237,7 +245,7 @@ export function createPainter(canvas: HTMLCanvasElement): Painter | null {
 
     gl!.useProgram(glass.program);
     gl!.bindTexture(gl!.TEXTURE_2D, texture);
-    if (film.draw(face, { time, since, lasts }, pose.eyeX, pose.eyeY)) gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, film.canvas);
+    if (film.draw(face, { time, since, lasts, lid: pose.lid }, pose.eyeX, pose.eyeY)) gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, film.canvas);
     gl!.uniformMatrix4fv(glass.at("model"), false, head);
     // Der Glanz auf der Scheibe wandert gegen die Drehung.
     const front = direction(head, [0, 0, 1]);

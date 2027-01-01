@@ -40,7 +40,7 @@ export function notify(notice: Omit<Notice, "id">) {
 export const dismiss = (id: number) => store.set({ notices: store.get().notices.filter((notice) => notice.id !== id) });
 
 /** So lange dauert der Abgang einer Zeile oder Ware. */
-export const LEAVE_MS = 700;
+export const LEAVE_MS = 810;
 export const pause = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 /** Führt eine Aktion aus und meldet das Ergebnis. Rückgabe: Hat es geklappt? */

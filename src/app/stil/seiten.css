@@ -71,20 +71,21 @@ button.eintrag { cursor: pointer; }
 .zuhause li + li::before { content: ""; position: absolute; left: 69px; right: 14px; top: 0; height: 1px; background: var(--linie); }
 
 /*
- * Abhaken: Die Münze dreht sich auf ihre grüne Seite, dann klappt die Zeile weg
- * und die nächste rückt nach. War es das Letzte von einem Tag, reisst sein Blatt
- * ab. Alles hängt am gesperrten Knopf und beginnt deshalb beim Antippen.
+ * Abhaken: Die Münze fliegt hoch, dreht sich dabei gleichmässig und kommt auf
+ * ihrer grünen Seite an. Dann klappt die Zeile weg und die nächste rückt nach.
+ * War es das Letzte von einem Tag, reisst sein Blatt ab. Alles hängt am
+ * gesperrten Knopf und beginnt deshalb beim Antippen.
  */
 .abhaken:active .muenze { transform: scale(.9); }
-.abhaken:disabled .muenze { animation: muenze .44s cubic-bezier(.3, 0, .2, 1) forwards; }
+.abhaken:disabled .muenze { animation: hochwerfen .4s forwards, wirbeln .52s linear forwards; }
 .abhaken::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; opacity: 0; pointer-events: none; box-shadow: 0 -25px #ffd24d, 18px -18px #f25538, 25px 0 #5b9bf0, 18px 18px #3fae80, 0 25px #ffd24d, -18px 18px #a08ce6, -25px 0 #f25538, -18px -18px #5b9bf0; }
-.abhaken:disabled::after { animation: funken .5s cubic-bezier(.1, .7, .3, 1) .12s; }
-.zeile:has(.abhaken:disabled) { transform-origin: 50% 0; animation: wegklappen .34s cubic-bezier(.5, 0, .8, .5) .34s forwards; }
+.abhaken:disabled::after { animation: funken .5s cubic-bezier(.1, .7, .3, 1) .36s; }
+.zeile:has(.abhaken:disabled) { transform-origin: 50% 0; animation: wegklappen .32s cubic-bezier(.5, 0, .8, .5) .48s forwards; }
 .zeile:has(.abhaken:disabled) .titel { color: var(--leise); }
 .kalendertag:not([data-alter=heute]):has(.zeile:only-child .abhaken:disabled) {
-  animation: nachruecken .22s ease-in .5s forwards;
-  .kalender { animation: abreissen .5s cubic-bezier(.4, 0, .7, .4) .2s forwards; }
-  > ul { animation: wegklappen .34s cubic-bezier(.5, 0, .8, .5) .34s forwards; }
+  animation: nachruecken .2s ease-in .6s forwards;
+  .kalender { animation: abreissen .5s cubic-bezier(.4, 0, .7, .4) .3s forwards; }
+  > ul { animation: wegklappen .32s cubic-bezier(.5, 0, .8, .5) .48s forwards; }
 }
 
 /* Ankommen: Jeder Tag klappt auf wie eine Karte, sein Blatt schwingt nach. */
@@ -193,7 +194,8 @@ button.eintrag { cursor: pointer; }
 @keyframes nachruecken { from { height: auto; } to { height: 0; margin-bottom: -14px; } }
 @keyframes blaettern { from { opacity: 0; transform: rotateX(-100deg); } }
 @keyframes abreissen { 25% { transform: rotateX(28deg) translateY(-3px); } to { transform: translate3d(-30px, -70px, 130px) rotateX(150deg) rotateZ(-34deg); opacity: 0; } }
-@keyframes muenze { 45% { transform: translateZ(26px) rotateY(100deg); } to { transform: rotateY(180deg); } }
+@keyframes hochwerfen { from { animation-timing-function: cubic-bezier(.2, .6, .6, 1); } 50% { translate: 0 -8px 64px; animation-timing-function: cubic-bezier(.4, 0, .8, .4); } to { translate: 0 0 0; } }
+@keyframes wirbeln { from { rotate: y 0deg; } 77% { rotate: y 540deg; } 85% { rotate: y 556deg; } 93% { rotate: y 534deg; } to { rotate: y 540deg; } }
 @keyframes funken { from { opacity: 1; scale: .35; } to { opacity: 0; scale: 1.35; } }
 @keyframes schrumpfen-weg { to { opacity: 0; transform: perspective(900px) translateZ(-180px) rotateY(64deg); } }
 @keyframes hochfliegen { 20% { transform: perspective(900px) translateY(5px) rotateX(-7deg); } to { opacity: 0; transform: perspective(900px) translate3d(0, -130px, -260px) rotateX(52deg); } }

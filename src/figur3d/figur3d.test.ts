@@ -1,15 +1,16 @@
 import { describe, expect, it } from "vitest";
 
 import { TRICK_MS, type Trick } from "@/components/nummern";
+import { around, Motion } from "@/figur3d/bewegung";
 import { STRIDE, type Mesh } from "@/figur3d/formen";
-import { armTo, besideHead, headFrame, headGap, legTo, lookAt, REST, Springs, tailLine, type Moment, type Pose } from "@/figur3d/haltung";
+import { airtime, ankleOf, armTo, besideHead, headFrame, headGap, hipOf, leapAt, legTo, lookAt, REST, tailLine, type Look, type Moment, type Pose } from "@/figur3d/haltung";
 import { BONES, buildParts, JOINTS } from "@/figur3d/koerper";
 import { chain, cross, dot, length, move, point, sub, turn, undo, type V3 } from "@/figur3d/mathe";
 import type { Mood } from "@/lib/plan";
 
 const MOODS: Mood[] = ["bereit", "arbeitet", "erinnert", "fertig", "schlaeft"];
 const TRICKS = Object.keys(TRICK_MS) as Trick[];
-const moment = (change: Partial<Moment>): Moment => ({ mood: "bereit", trick: null, since: 0, lasts: 1, time: 3.1, walk: 0, step: 0, facing: -1, gaze: { x: 0, y: 0 }, ...change });
+const moment = (change: Partial<Moment>): Moment => ({ mood: "bereit", trick: null, since: 0, lasts: 1, time: 3.1, walk: 0, step: 0, pace: 0.5, facing: -1, gaze: { x: 0, y: 0 }, ...change });
 
 /** Jede Stimmung, jede Nummer zu jeder Zeit, und der Gang. */
 function everyPose(): { name: string; pose: Pose }[] {
@@ -72,8 +73,8 @@ describe("Haltungen", () => {
     }
   });
 
-  it("bleiben mit den Füssen auf dem Boden oder darüber", () => {
-    for (const { name, pose } of poses) for (const ankle of [pose.lfy, pose.rfy]) expect(ankle, name).toBeGreaterThanOrEqual(13.3);
+  it("bleiben mit den Sohlen auf dem Boden oder darüber", () => {
+    for (const { name, pose } of poses) for (const sole of [pose.lfy, pose.rfy]) expect(sole, name).toBeGreaterThanOrEqual(0);
   });
 
   it("gibt es auch im Spiegel", () => {
@@ -128,24 +129,121 @@ describe("Gelenke", () => {
   });
 });
 
-describe("Federn", () => {
-  it("kommen zur Ruhe, wo sie hinsollen", () => {
-    const springs = new Springs(), goal = { ...REST, y: 40, lx: -70, phones: 1 };
-    for (let frame = 0; frame < 90; frame += 1) springs.step(goal, 1 / 60);
-    for (const key of ["y", "lx", "phones"] as const) expect(springs.now[key]).toBeCloseTo(goal[key], 1);
+describe("Springen", () => {
+  it("folgt der Schwerkraft: kein Absprung ohne Knie, und oben wird er langsam", () => {
+    const down = 0.24, height = 40, fly = airtime(height), at = (t: number) => leapAt(down + t * fly, height, down).y;
+    expect(leapAt(down * 0.6, height, down).knees).toBeGreaterThan(0.9);
+    expect(at(0)).toBeCloseTo(0);
+    expect(at(0.5)).toBeCloseTo(height);
+    expect(at(1)).toBeCloseTo(0);
+    // Überall im Flug dieselbe Beschleunigung.
+    const falls = [0.2, 0.5, 0.8].map((t) => at(t + 0.1) + at(t - 0.1) - 2 * at(t));
+    for (const fall of falls) expect(fall).toBeCloseTo(falls[0], 5);
+    expect(leapAt(down + fly + 0.085, height, down).knees).toBeGreaterThan(0.9);
+  });
+});
+
+describe("Bewegung", () => {
+  type Wish = Omit<Moment, "walk" | "step" | "pace">;
+  const wish = (change: Partial<Wish>): Wish => ({ mood: "bereit", trick: null, since: 0, lasts: 1, time: 0, facing: -1, gaze: { x: 0, y: 0 }, ...change });
+  /** Lässt ihn leben, sechzig Bilder je Sekunde, und schaut in jedem hin. `way` ist sein Weg je Sekunde. */
+  function live(body: Motion, seconds: number, change: Partial<Wish>, see: (look: Look, at: number) => void = () => {}, way = 0) {
+    for (let frame = 1; frame <= seconds * 60; frame += 1) {
+      const at = frame / 60, lasts = change.trick ? TRICK_MS[change.trick] / 1000 : 1;
+      see(body.update(wish({ ...change, trick: change.trick && at < lasts ? change.trick : null, since: at, lasts, time: (change.time ?? 0) + at }), 1 / 60, way / 60), at);
+    }
+  }
+  const standing = () => { const body = new Motion(); body.settle(moment({ time: 0 })); live(body, 1, {}); return body; };
+  const planted = (body: Motion) => body.feet.map(({ x, z, yaw, swing }) => (swing && swing.t > 0 ? null : { x, z, yaw }));
+
+  it("tritt beim Umdrehen um: Was steht, rutscht nicht, und nur ein Fuss ist in der Luft", () => {
+    const body = standing();
+    let before = planted(body), steps = 0, turned = 0;
+    live(body, 7.5, { trick: "dom" }, ({ pose }) => {
+      const now = planted(body);
+      expect(now.filter((foot) => foot === null).length).toBeLessThan(2);
+      now.forEach((foot, side) => {
+        const last = before[side];
+        if (foot && last) expect(Math.hypot(foot.x - last.x, foot.z - last.z) + Math.abs(foot.yaw - last.yaw)).toBeLessThan(1e-9);
+        if (!foot && last) steps += 1;
+      });
+      before = now;
+      turned = Math.max(turned, Math.abs(around(pose.yaw - REST.yaw)));
+    });
+    expect(turned).toBeGreaterThan(2.7);
+    // Hin und zurück, jedes Mal mit ein paar Schritten.
+    expect(steps).toBeGreaterThanOrEqual(6);
+    expect(steps).toBeLessThanOrEqual(12);
+    // Am Ende steht er wieder, wie er stand.
+    expect(around(body.now.yaw - REST.yaw)).toBeCloseTo(0, 1);
+    for (const { x, yaw, side } of body.feet) {
+      expect(Math.abs(x - 17.5 * side)).toBeLessThan(7);
+      expect(Math.abs(around(yaw - REST.yaw - 0.16 * side))).toBeLessThan(0.4);
+    }
   });
 
-  it("drehen sich auf dem kürzesten Weg zurück", () => {
-    const springs = new Springs();
-    springs.jump({ ...REST, yaw: REST.yaw + Math.PI * 2, pitch: -Math.PI * 2 });
-    springs.step(REST, 1 / 60);
-    expect(Math.abs(springs.now.yaw - REST.yaw)).toBeLessThan(0.1);
-    expect(Math.abs(springs.now.pitch)).toBeLessThan(0.1);
+  it("dreht den Kopf vor dem Körper, aber nie weiter als ans Ziel", () => {
+    const body = standing(), start = body.now.yaw;
+    live(body, 1.6, { trick: "dom" }, ({ pose }, at) => {
+      const head = pose.yaw + pose.turn - start, trunk = pose.yaw - start;
+      if (at > 0.3 && at < 0.8) expect(head - trunk).toBeGreaterThan(0.25);
+      expect(head).toBeLessThan(3.2);
+    });
   });
 
-  it("überstehen eine lange Pause", () => {
-    const springs = new Springs();
-    springs.step({ ...REST, y: 60 }, 30);
-    expect(springs.now.y).toBeLessThan(80);
+  it("geht, ohne zu gleiten: Der stehende Fuss bleibt liegen, während die Bühne weiterzieht", () => {
+    for (const speed of [90, 220, -220]) {
+      const body = standing();
+      live(body, 0.6, {}, undefined, speed);
+      let before = planted(body), steps = 0;
+      live(body, 1.5, { time: 1 }, ({ pose }) => {
+        const now = planted(body);
+        expect(Math.sign(pose.yaw)).toBe(Math.sign(speed));
+        now.forEach((foot, side) => {
+          const last = before[side];
+          if (foot && last) { expect(foot.x - last.x).toBeCloseTo(-speed / 60, 6); expect(foot.z).toBe(last.z); }
+          if (!foot && last) steps += 1;
+        });
+        before = now;
+      }, speed);
+      expect(steps).toBeGreaterThan(2);
+    }
+  });
+
+  it("hält jeden stehenden Fuss am Boden: Kein Bein ist zu kurz, auch nicht beim Torkeln", () => {
+    for (const trick of ["dom", "schwindlig", "niesen", "klopfen", "draengeln", "gaehnen"] as const) {
+      const body = standing();
+      live(body, TRICK_MS[trick] / 1000, { trick }, ({ pose }, at) => {
+        for (const foot of body.feet) {
+          if (foot.swing) continue;
+          const ankle = ankleOf(pose, foot.side), { end } = legTo(hipOf(pose, foot.side), ankle, foot.side);
+          expect(length(sub(end, ankle)), `${trick} ${at.toFixed(2)}`).toBeLessThan(0.8);
+        }
+      });
+    }
+  });
+
+  it("landet nach dem Salto auf den Füssen", () => {
+    const body = standing();
+    let high = 0, upside = false;
+    live(body, 2, { trick: "salto" }, ({ pose }) => { high = Math.max(high, pose.y); upside ||= Math.cos(pose.pitch) < -0.9; });
+    expect(high).toBeGreaterThan(75);
+    expect(upside).toBe(true);
+    expect(body.now.y).toBeCloseTo(0, 1);
+    expect(around(body.now.pitch)).toBeCloseTo(0, 1);
+  });
+
+  it("kommt nach jeder Nummer zur Ruhe", () => {
+    for (const trick of TRICKS) {
+      const body = standing();
+      live(body, TRICK_MS[trick] / 1000 + 1.6, { trick });
+      const goal = lookAt(moment({ time: TRICK_MS[trick] / 1000 + 1.6 })).pose;
+      for (const key of ["y", "hip", "lx", "ly", "lz", "rx", "ry", "nod", "tilt", "lean", "phones", "yoyo"] as const) expect(Math.abs(body.now[key] - goal[key]), `${trick}: ${key}`).toBeLessThan(1.6);
+    }
+  });
+
+  it("übersteht eine lange Pause", () => {
+    const body = standing(), { pose } = body.update(wish({ trick: "tanzen", since: 1, lasts: 3, time: 90 }), 30);
+    for (const [key, value] of Object.entries(pose)) expect(Math.abs(value), key).toBeLessThan(400);
   });
 });

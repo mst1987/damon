@@ -1,6 +1,6 @@
 import { GOLD, HOT, INK, RED, RED_DARK, SKIN, SKIN_DARK, SKIN_LIGHT } from "@/components/kopf";
 import { ball, hoop, join, loft, paint, patch, pill, ring, tone, tube, turned, type Mesh, type Tone } from "@/figur3d/formen";
-import { between, type V3 } from "@/figur3d/mathe";
+import { clamp, type V3 } from "@/figur3d/mathe";
 
 /**
  * Damons Körper, Teil für Teil. Maße in den Einheiten der Zeichnung
@@ -60,11 +60,18 @@ function casing(): Mesh[] {
   ];
 }
 
-/** Ein Horn: kurz und glatt, nach aussen geschwungen. */
+/**
+ * Ein Horn: Aussen geht es gerade nach oben, in einer Flucht mit dem Kopf, innen
+ * läuft es im Bogen zur Stirn aus. Gebaut aus flachen Ringen, von unten nach oben.
+ */
 function horn(): Mesh {
-  const [root, bow, tip]: V3[] = [[-35, 172, 0], [-62, 181, 0], [-60.5, 211, 5]];
-  const line = Array.from({ length: 17 }, (_, step) => between(between(root, bow, step / 16), between(bow, tip, step / 16), step / 16));
-  return paint(tube(line, taper(17, 15.5, 14.8, 13.6, 12.2, 10.5, 8.7, 6.9, 5.2, 3.7), 22), { ...red, gloss: 0.02 });
+  const outer = -56.5, top = 213, brow = 183, tip = 3.8, count = 30;
+  const rings = Array.from({ length: count }, (_, step) => {
+    const y = 158 + (top - 158) * (1 - (1 - step / (count - 1)) ** 1.9), down = top - y, high = clamp(down / (top - brow), 0, 1);
+    const r = tip + 15.8 * high ** 2.5, round = down < tip ? Math.sqrt(Math.max(0.01, 1 - (1 - down / tip) ** 2)) : 1;
+    return around([r * round, Math.min(r * 0.95, 12.5) * round], 2.1, y, -3 + 3 * (1 - high), 24).map(([x, h, z]): V3 => [x + outer + r, h, z]);
+  });
+  return paint(loft(rings), { ...red, gloss: 0.02 });
 }
 const mirrored = (mesh: Mesh): Mesh => {
   // Spiegeln kehrt auch den Umlauf der Dreiecke um.
@@ -135,12 +142,13 @@ function fist(): Mesh {
     paint(pill([6.4, 5, 4], [6.8, 11.4, 7.2], 3.4, 3, 10), skin),
     ...[-3.6, 0.6].map((x) => paint(tube([[x, 12.8, 7.3], [x, 16.4, 4.8], [x, 18, 0.6], [x, 16.8, -3.4]], [0.75, 0.75, 0.75, 0.75], 6), ink)));
 }
+/** Drei Finger und ein Daumen, weit gespreizt: So liest man die Hand auch, wenn sie klein ist. */
 function open(): Mesh {
-  const fingers: [V3, V3][] = [[[-6, 12, 0], [-10.6, 22.5, 1]], [[-2.2, 14, 0], [-3.8, 27, 1.4]], [[2, 14, 0], [3.4, 27, 1.4]], [[5.8, 12, 0], [10, 22.5, 1]], [[6.4, 6, 1.4], [15.4, 11.4, 3]]];
-  return join(...cuff(), paint(ball([0, 9, 0], [8.6, 9, 5.4], 18, 12), skin), ...fingers.map(([from, to]) => paint(pill(from, to, 3.7, 3.3, 10), skin)));
+  const fingers: [V3, V3][] = [[[-5.6, 12, 0], [-13.4, 24, 1]], [[0.2, 15, 0], [-0.6, 30.5, 1.4]], [[6, 13, 0], [12, 26, 1]], [[6.4, 5.6, 1.4], [18.4, 10.2, 3.2]]];
+  return join(...cuff(), paint(ball([0, 10, 0], [10.2, 9.8, 5.8], 18, 12), skin), ...fingers.map(([from, to]) => paint(pill(from, to, 4.7, 4.3, 10), skin)));
 }
 function pointing(): Mesh {
-  return join(...cuff(), paint(ball([0, 9.2, 0], [8.8, 8.2, 7.6], 18, 12), skin), paint(pill([-3.6, 13, 0.6], [-4.2, 28, 1.6], 3.9, 3.3, 10), skin),
+  return join(...cuff(), paint(ball([0, 9.2, 0], [8.8, 8.2, 7.6], 18, 12), skin), paint(pill([-3.6, 13, 0.6], [-4.4, 30, 1.6], 4.5, 4, 10), skin),
     paint(pill([6.2, 5, 4], [3.4, 11.6, 7.4], 3.4, 3, 10), skin), ...[1.4, 5].map((x) => paint(pill([x, 13.4, 6], [x, 16, 3.4], 0.75, 0.75, 6), ink)));
 }
 
@@ -173,14 +181,16 @@ function spade(): Mesh {
 /** Die Schlafmütze: hoch hinauf, dann fällt der Zipfel nach rechts. Gestreift, mit Bommel. */
 function nightcap(): Mesh {
   const knots: [V3, number][] = [
-    [[0, 168, -6], 45], [[0, 176, -6], 43.5], [[1, 185.5, -8], 39], [[5, 195.5, -10], 33], [[12, 205.5, -13], 27], [[22, 214.5, -16], 22], [[35, 221.5, -18], 18],
+    [[0, 174, -3], 39], [[0, 183, -3], 40], [[1, 189.5, -5], 38], [[5, 195.5, -10], 33], [[12, 205.5, -13], 27], [[22, 214.5, -16], 22], [[35, 221.5, -18], 18],
     [[49.5, 224, -18], 15], [[63, 221, -15], 12.6], [[74, 212.5, -10], 10.6], [[81, 200.5, -5], 9], [[84.5, 187.5, 0], 7.6], [[85.5, 176, 3], 6.6],
   ];
   const around = 26, tip = knots.length - 1;
   const cloth = tube(knots.map(([at]) => at), knots.map(([, r]) => r), around, { start: false, end: true });
   const stripe = (face: number) => { const level = Math.floor(face / (around * 2)); return level > tip ? 1 : Math.floor((level + 1) / 2) % 2; };
   const tones = [tone(LILAC, LILAC_DARK), tone("#ddd3fb", "#b3a2e8")];
-  return join(paint(cloth, (face) => tones[stripe(face)], 80), paint(hoop([0, 171, -6], [46, 43], [6.6, 6.4], 0.03, 40), white), paint(ball([86, 166, 4], [11.5, 11.5, 11.5], 18, 12), white));
+  // Der Bund liegt rund um die Stirn, vorn tief über dem Rahmen.
+  const bund = ring(44, [44, 37.5], 2.5, (a, b): V3 => [a, 180.5 - 0.09 * b, -2 + b]);
+  return join(paint(cloth, (face) => tones[stripe(face)], 80), paint(tube([...bund, bund[0], bund[1]], Array.from({ length: bund.length + 2 }, () => 6.6), 14), white), paint(ball([86, 166, 4], [11.5, 11.5, 11.5], 18, 12), white));
 }
 
 function headphones(): Mesh {
