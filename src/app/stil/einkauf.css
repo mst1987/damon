@@ -1,56 +1,41 @@
-/* Das Regal: Rückwand, Bretter, Waren darauf, Schilder darunter. */
+/* Einkauf: das Feld für Neues, die Kacheln, der Wagen. */
 .ware { display: block; overflow: visible; }
 .dazu { display: grid; gap: 10px; }
 .dazu form { display: flex; align-items: center; gap: 6px; padding: 5px 5px 5px 16px; border-radius: 17px; background: var(--flaeche); box-shadow: var(--schatten), 0 0 0 1px var(--linie); }
 .dazu form:focus-within { box-shadow: 0 0 0 2px var(--rot); }
 .dazu input { flex: 1; min-height: 44px; padding: 0; border: 0; outline: 0; background: none; font-size: 17px; }
 .gewohnt { display: flex; gap: 7px; margin: 0 calc(var(--rand) * -1); padding: 2px var(--rand); overflow-x: auto; scrollbar-width: none; }
-.vorrat { display: flex; align-items: center; gap: 7px; height: 42px; padding: 0 13px 0 8px; border: 1px dashed var(--strang); border-radius: 13px; background: none; white-space: nowrap; font-size: 15px; font-weight: 520; cursor: pointer; transition: scale .35s var(--feder); }
+.vorrat { display: flex; align-items: center; gap: 7px; height: 44px; padding: 0 14px 0 9px; border: 0; border-radius: 14px; background: var(--mulde); color: var(--tinte); white-space: nowrap; font-size: 15px; font-weight: 520; cursor: pointer; transition: scale .35s var(--feder); }
 .vorrat:active { scale: .95; }
 
-.regal { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-flow: dense; gap: 12px; }
-.fach { --wand: light-dark(#eef5e9, #24301f); --wand2: light-dark(#dcebd3, #1b2618); --brett: light-dark(#cfe0c4, #4a5f40); --kante: light-dark(#b3caa5, #33432c);
-  grid-column: 1 / -1; padding: 0 5px; border-radius: 20px; background: linear-gradient(var(--wand), var(--wand2)); overflow: clip; }
-.fach.schmal { grid-column: span 2; }
-.fach.kalt { --wand: light-dark(#eaf3fc, #1b2a39); --wand2: light-dark(#d6e6f6, #15212e); --brett: light-dark(#c5dbf0, #3e5a75); --kante: light-dark(#a3c3e1, #2a4057); }
-.fach.eisig { --wand: light-dark(#e6f6fa, #18303a); --wand2: light-dark(#d0eaf1, #12252d); --brett: light-dark(#bcdfe9, #38606d); --kante: light-dark(#98c8d5, #274650); }
-.fach.warm { --wand: light-dark(#fdf2e3, #35281a); --wand2: light-dark(#f8e3ca, #291e13); --brett: light-dark(#eed0ab, #6b5133); --kante: light-dark(#d9b286, #4b3822); }
-.fach.rosa { --wand: light-dark(#fdeeee, #392127); --wand2: light-dark(#f8dcdd, #2b181d); --brett: light-dark(#f0c6c9, #6f3f49); --kante: light-dark(#dda5aa, #4d2a32); }
-.fach.lila { --wand: light-dark(#f2edfc, #2a2140); --wand2: light-dark(#e3daf6, #201833); --brett: light-dark(#d3c6ef, #55457d); --kante: light-dark(#b6a3df, #3b2f59); }
-.fach.tuerkis { --wand: light-dark(#e6f6f1, #1a322d); --wand2: light-dark(#cfeae1, #132622); --brett: light-dark(#b9ddd1, #3a655a); --kante: light-dark(#94c6b6, #284840); }
-.fach.sand { --wand: light-dark(#f9efe9, #33261f); --wand2: light-dark(#f0ddd1, #271c16); --brett: light-dark(#e3c5b3, #6a4d3d); --kante: light-dark(#cca78f, #4a352a); }
-.fach.grau { --wand: light-dark(#f2edf4, #2a2130); --wand2: light-dark(#e3dae7, #201825); --brett: light-dark(#d2c5d8, #554760); --kante: light-dark(#b6a5bf, #3a2f43); }
-.fach h2 { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 9px 5px; font-size: 14px; font-weight: 640; letter-spacing: 0; }
-.fach h2 small { font-size: 13px; font-weight: 560; }
-.fach ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.fach.schmal ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.fach li { position: relative; display: grid; }
-/* Jede Ware bringt ihr Stück Brett mit, die letzte verlängert es bis zur Wand. */
-.fach li::before { content: ""; position: absolute; left: -5px; right: -5px; top: 72px; height: 7px; background: linear-gradient(var(--brett), var(--kante)); }
-.fach li:last-child::before { right: -400px; }
-.ding { position: relative; display: grid; grid-template-rows: 72px auto; justify-items: center; padding: 0; border: 0; background: none; cursor: pointer; }
-.ding .ware { align-self: end; margin-bottom: -2px; position: relative; transition: transform .35s var(--feder); }
-.ding:active .ware { transform: translateY(-5px) scale(1.05); }
+/* Die Liste als Kacheln: kleine Gruppen teilen sich eine Reihe, damit keine halb leer bleibt. */
+.waren { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: dense; gap: 18px 9px; }
+.waren > header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; margin-bottom: -6px; font-size: 17px; font-weight: 660; }
+.sorte { --ton: #8a7f93; grid-column: span var(--breit); }
+.sorte.gruen { --ton: #5fae5a; } .sorte.kalt { --ton: #5a9be0; } .sorte.eisig { --ton: #46b3cc; } .sorte.warm { --ton: #e89a3c; } .sorte.rosa { --ton: #e8688a; }
+.sorte.lila { --ton: #9a7be0; } .sorte.tuerkis { --ton: #3bb29a; } .sorte.sand { --ton: #c08358; }
+.sorte h2 { margin: 0 0 7px 3px; font-size: 14px; font-weight: 620; color: var(--leise); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sorte ul { perspective: 760px; display: grid; grid-template-columns: repeat(var(--breit), minmax(0, 1fr)); gap: 9px; }
+.ding { position: relative; width: 100%; height: 100%; min-height: 126px; display: grid; grid-template-rows: auto 1fr; justify-items: center; align-items: center; gap: 4px; padding: 13px 6px 10px; border: 0; border-radius: 20px; background: light-dark(color-mix(in oklab, var(--ton) 20%, #fff), color-mix(in oklab, var(--ton) 32%, #221229)); cursor: pointer; transition: scale .35s var(--feder); }
+.ding:active { scale: .95; }
 .ding:disabled { cursor: default; }
-.schild { width: 100%; padding: 13px 0; font-size: 13.5px; letter-spacing: -.012em; line-height: 1.2; font-weight: 560; text-align: center; hyphens: auto; overflow-wrap: anywhere; }
-.schild small { font-size: 13px; margin-top: 1px; }
-.entfernen { position: absolute; right: -3px; top: -6px; width: 38px; height: 38px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--leise); cursor: pointer; }
-.entfernen .icon { padding: 3px; width: 21px; height: 21px; border-radius: 50%; background: rgb(from var(--flaeche) r g b / .55); }
-.fach li.wagen .ware { animation: huepfen .55s cubic-bezier(.3, 0, .6, 1) forwards; }
-.fach li.weg .ware { animation: verpuffen .3s ease-in forwards; }
-.fach li:is(.wagen, .weg) :is(.schild, .entfernen) { opacity: 0; transition: opacity .3s; }
+.schild { width: 100%; font-size: 14.5px; line-height: 1.18; font-weight: 600; letter-spacing: -.01em; text-align: center; hyphens: auto; overflow-wrap: anywhere; }
+.schild small { margin-top: 2px; font-size: 12.5px; letter-spacing: 0; }
+.schild small:is([data-alter=tage], [data-alter=woche]) { color: var(--rot); font-weight: 600; }
+.menge { position: absolute; z-index: 1; right: 7px; top: 7px; max-width: calc(100% - 14px); padding: 2px 8px; border-radius: 10px; background: var(--flaeche); font-size: 13px; line-height: 1.35; font-weight: 660; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.entfernen { position: absolute; z-index: 1; left: -4px; top: -6px; width: 27px; height: 27px; display: grid; place-items: center; border: 2px solid var(--grund); border-radius: 50%; background: #c2391d; color: #fff; animation: ploppen .35s var(--feder); }
+.bearbeiten li { animation: wackeln .32s ease-in-out calc(var(--n, 0) * -90ms) infinite alternate; }
 
-/* Beim Öffnen fallen die Waren ins Regal, Neues ebenso. */
-.fach { animation: fach .4s ease-out backwards; animation-delay: calc(var(--n, 0) * 70ms); }
-.ding .ware { animation: fallen .55s cubic-bezier(.4, 0, .7, 1) backwards; animation-delay: calc(var(--n, 0) * 60ms + .12s); }
-.ding .kalender { animation: ploppen .4s var(--feder) .6s backwards; }
+/* Beim Öffnen klappen die Gruppen auf. In den Wagen springt es im Bogen nach vorn, Entferntes kippt nach hinten weg. */
+.sorte { transform-origin: 50% 0; animation: aufklappen .6s var(--feder) backwards; animation-delay: calc(var(--n, 0) * 70ms); }
+.waren li { position: relative; }
+.waren li.wagen { z-index: 2; animation: einpacken .56s cubic-bezier(.4, 0, .7, .6) forwards; }
+.waren li.weg { transform-origin: 50% 100%; animation: umkippen .42s ease-in forwards; }
 .drin { animation: ploppen .42s var(--feder) backwards; }
-.brett .ware { animation: fallen .55s cubic-bezier(.4, 0, .7, 1) backwards; animation-delay: calc(var(--n, 0) * 60ms + .25s); }
 /* Eingekauft: Der Wagen nimmt Schwung und fährt davon. */
 section.wagen:has(> .knopf:disabled) { animation: losfahren .55s cubic-bezier(.5, 0, .8, .3) forwards; }
 
-.leeres-regal { display: grid; justify-items: center; gap: 14px; padding: 26px 20px 30px; text-align: center; color: var(--leise); }
-.leeres-regal span { padding: 0 34px; border-bottom: 7px solid var(--strang); border-radius: 3px; }
+.alles-da { display: grid; justify-items: center; gap: 12px; padding: 30px 20px; text-align: center; color: var(--leise); }
 section.wagen { display: grid; gap: 13px; padding: 17px 16px 16px; border-radius: 22px; background: #34193b; color: #fff; }
 section.wagen h2 { display: flex; align-items: center; gap: 9px; }
 section.wagen ul { display: flex; flex-wrap: wrap; gap: 7px; }
@@ -59,24 +44,12 @@ section.wagen ul { display: flex; flex-wrap: wrap; gap: 7px; }
 .drin .icon { color: #cdb6d1; }
 .drin:disabled { opacity: .5; }
 
-.brettchen { display: block; overflow: clip; border-radius: 22px; background: light-dark(linear-gradient(#fdf2e3, #f8e3ca), linear-gradient(#35281a, #291e13)); text-decoration: none; }
-.brettchen .kopf { display: flex; align-items: center; gap: 9px; padding: 14px 14px 12px 16px; }
-.brettchen .kopf small { flex: 1; color: light-dark(#7a5b43, #cbb09a); }
-.brettchen strong { font-size: 17px; }
-.brett { display: flex; justify-content: space-around; align-items: flex-end; padding: 4px 8px 0; border-bottom: 7px solid light-dark(#dfbb91, #5c452b); margin-bottom: 14px; }
-.brett .ware { flex: 0 1 46px; margin-bottom: -1px; }
-
 @media (min-width: 620px) {
-  .regal { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
-  .fach { grid-column: span 12; } .fach.schmal { grid-column: span 4; }
-  .fach ul { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); }
-  .fach li::before { top: 86px; }
-  .ding { grid-template-rows: 86px auto; } .ding .ware { width: 70px; height: 70px; }
+  .waren { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px 12px; }
 }
-@media (min-width: 1180px) { .fach { grid-column: span 6; } }
+@media (min-width: 1180px) { .waren { grid-template-columns: repeat(9, minmax(0, 1fr)); } }
 
-@keyframes fach { from { opacity: 0; translate: 0 16px; } }
-@keyframes fallen { 0% { translate: 0 -46px; opacity: 0; } 55% { translate: 0 0; scale: 1 1; opacity: 1; } 68% { scale: 1.09 .88; } 82% { translate: 0 -5px; scale: .98 1.03; } 100% { translate: 0 0; } }
 @keyframes losfahren { 25% { translate: -16px 0; rotate: -1deg; } to { translate: 115% 0; rotate: 2deg; opacity: .4; } }
-@keyframes huepfen { 30% { transform: translateY(-20px) rotate(-7deg); opacity: 1; } 100% { transform: translateY(80px) rotate(10deg) scale(.55); opacity: 0; } }
-@keyframes verpuffen { to { transform: scale(.4); opacity: 0; } }
+@keyframes einpacken { 35% { transform: translate3d(0, -34px, 150px) rotateY(70deg); opacity: 1; } to { transform: translate3d(0, 150px, 40px) rotateY(330deg) scale(.35); opacity: 0; } }
+@keyframes umkippen { to { transform: rotateX(-92deg); opacity: 0; } }
+@keyframes wackeln { from { rotate: -1.1deg; } to { rotate: 1.1deg; } }

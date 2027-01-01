@@ -58,19 +58,20 @@ export default async function MorePage() {
         {publicKey ? <PushSwitch publicKey={publicKey} /> : <p className="gedaempft">Noch nicht eingerichtet: In der .env fehlen die VAPID-Schlüssel.</p>}
         <Toggle name="karte" on={cardOn()}>
           Heute-Karte
-          <small>Was ansteht, liegt still in der Benachrichtigungsleiste und lässt sich dort abhaken. Sonst steht da der Tipp für den Tag.</small>
+          <small>Das Nächste steht still in der Benachrichtigungsleiste</small>
         </Toggle>
         <FrequencyChoice value={parseFrequency(setting("vorschlaege"))} />
-        <p className="gedaempft">
-          Um {MORNING_TIME} kommt der Plan, um {EVENING_TIME} der Abschluss. An Aufgaben mit Uhrzeit erinnere ich pünktlich und
-          nach {FOLLOW_UP_MINUTES} Minuten noch einmal.
-        </p>
+        <dl className="zeiten">
+          <div><dt>{MORNING_TIME}</dt><dd>Plan für den Tag</dd></div>
+          <div><dt>{EVENING_TIME}</dt><dd>Feierabend</dd></div>
+          <div><dt>Pünktlich</dt><dd>Aufgaben mit Uhrzeit, nach {FOLLOW_UP_MINUTES} Minuten noch einmal</dd></div>
+        </dl>
       </Group>
 
       <Group icon="idee" title="Ideen für den Alltag">
         <Toggle name="ideen" on={ideasOn()}>
           Jeden Morgen neue Ideen
-          <small>Claude sieht dafür, was du in drei Wochen geschafft hast und was ansteht. Das kostet ein paar Cent am Tag.</small>
+          <small>Claude sieht dafür deine letzten drei Wochen. Kostet ein paar Cent am Tag.</small>
         </Toggle>
         {claude && <Act action={freshIdeas} className="knopf klein leise">Jetzt nachdenken</Act>}
       </Group>
@@ -80,24 +81,25 @@ export default async function MorePage() {
       <Group icon="stecker" title="Verbindungen">
         <Link name="Haushaltshilfer" state={household.status === "da" ? "an" : household.status === "aus" ? "aus" : "stoerung"}>
           {household.status === "fehler" && `${household.reason} `}
-          Aufgaben, Einkaufsliste und Essensplan. Ich hake dort ab, verschiebe und ändere die Liste, wenn du es sagst.
+          Aufgaben, Einkaufsliste und Essensplan
         </Link>
         <Link name="Claude" state={claude ? "an" : "aus"}>
-          Damit verstehe ich im Gespräch, was du schreibst, und finde Ideen. Claude sieht dabei deinen Tag, die Einkaufsliste und
-          unser Gespräch. Bei {MESSAGES_PER_DAY} Nachrichten am Tag ist Schluss.
+          Fürs Gespräch und die Ideen. Sieht deinen Tag, die Einkaufsliste und unser Gespräch, höchstens {MESSAGES_PER_DAY} Nachrichten am Tag.
         </Link>
         <Link name="Wetter" state={weather ? "an" : process.env.WETTER_ORT?.trim() === "aus" ? "aus" : "stoerung"}>
-          Die Vorhersage kommt von <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, für
-          die Tipps am Tag. Dorthin geht nur der Ort, sonst nichts.
+          Von <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Dorthin geht nur der Ort.
         </Link>
         <div className="verbindung">
           <h3><i className={clients.length > 0 ? "an" : "aus"} aria-hidden="true" />Claude-App und Widget<small>{clients.length > 0 ? "Verbunden" : "Noch offen"}</small></h3>
-          <p>
-            Dann kennt auch die Claude-App deinen Tag und kann ein Widget für den Startbildschirm bauen. Öffne{" "}
-            <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">deine Konnektoren in Claude</a>,
-            wähle „Hinzufügen“, dann „Eigener Konnektor“ und trag diese Adresse ein:
-          </p>
-          <CopyField label="Adresse" value={`${publicOrigin(await headers())}/mcp`} />
+          <p>Kennen deinen Tag und haken für dich ab</p>
+          <details open={clients.length === 0 || undefined}>
+            <summary>{clients.length === 0 ? "So geht es" : "Noch eine verbinden"}</summary>
+            <p>
+              In <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">deinen Konnektoren</a>{" "}
+              „Hinzufügen“ und „Eigener Konnektor“ wählen, dann diese Adresse eintragen:
+            </p>
+            <CopyField label="Adresse" value={`${publicOrigin(await headers())}/mcp`} />
+          </details>
           {clients.map(({ id, name, since: time }) => (
             <p key={id} className="zugang">
               <span>{name}, seit {since(time)}</span>

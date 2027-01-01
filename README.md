@@ -9,10 +9,10 @@ Hintergrund läuft und seine Arbeit macht.
   zwei Stunden danach. Sonst sagt Damon einen Tipp für den Tag (Wetter, Feiertage und Ladenschluss, das
   Nächste mit Uhrzeit, Essen) oder macht einen Vorschlag; wischen oder antippen blättert weiter. Darunter
   der ganze Tag: abhaken, aufschieben, auf morgen legen, streichen. Alles lässt sich zurücknehmen.
-- **Haushalt:** Was im Haushaltshilfer offen ist, steht unter einem eigenen Dach. Ein Kalenderblatt
-  zeigt den Tag, an dem es dran war; je länger es liegt, desto dicker der Stapel und röter der Kopf.
-- **Einkauf:** die gemeinsame Liste als Regal. Antippen legt in den Wagen, das Kreuz entfernt.
-  „Milch, 6 Eier, 500 g Hack“ versteht er in einem Rutsch.
+- **Haushalt:** Was im Haushaltshilfer offen ist, steht mit im Plan und trägt ein kleines Haus. Links
+  sagt ein Kalenderblatt, von welchem Tag etwas ist; je länger es liegt, desto röter.
+- **Einkauf:** die gemeinsame Liste als Kacheln, sortiert wie der Weg durch den Laden. Antippen legt in
+  den Wagen, unter „Bearbeiten“ nimmt es weg. „Milch, 6 Eier, 500 g Hack“ versteht er in einem Rutsch.
 - **Feierabend:** Was offen blieb, wird Karte für Karte entschieden: erledigt, morgen, nächste Woche
   oder streichen.
 - **Routinen:** erscheinen an den gewählten Wochentagen von selbst im Plan.

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { ageOf, daysAgo, dayChoices, sinceDay } from "@/lib/zeit";
+import { ageOf, daysAgo, dayChoices, dayNames, sinceDay } from "@/lib/zeit";
 
 describe("wie alt etwas ist", () => {
   const today = "2027-01-05";
@@ -32,4 +32,8 @@ it("bietet die Tage an, die man meistens meint, ohne Doppelte", () => {
   expect(dayChoices("2027-01-05").map(({ label }) => label)).toEqual(["Heute", "Morgen", "Samstag", "Nächste Woche"]);
   expect(dayChoices("2027-01-08").map(({ label }) => label)).toEqual(["Heute", "Morgen", "Nächste Woche"]);
   expect(dayChoices("2027-01-10").map(({ label }) => label)).toEqual(["Heute", "Morgen"]);
+});
+
+it("nennt die Tage einer Routine, wie man sie sagt", () => {
+  expect(["1234567", "12345", "67", "135", "3"].map(dayNames)).toEqual(["Jeden Tag", "Montag bis Freitag", "Am Wochenende", "Mo, Mi, Fr", "Mittwochs"]);
 });

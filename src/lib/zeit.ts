@@ -99,6 +99,15 @@ export function ageOf(day: string, today: string): Age {
   return days === 0 ? "heute" : days === 1 ? "gestern" : days < 7 ? "tage" : "woche";
 }
 
+/** Wochentage einer Routine („135“) als Text: "Jeden Tag", "Am Wochenende", "Mo, Mi, Fr". */
+export function dayNames(days: string): string {
+  if (days === "1234567") return "Jeden Tag";
+  if (days === "12345") return "Montag bis Freitag";
+  if (days === "67") return "Am Wochenende";
+  const names = days.length === 1 ? ["Montags", "Dienstags", "Mittwochs", "Donnerstags", "Freitags", "Samstags", "Sonntags"] : ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+  return [...days].map((day) => names[Number(day) - 1]).join(", ");
+}
+
 /** Die Tage, die man meistens meint. Was auf morgen oder heute fällt, steht nicht doppelt da. */
 export function dayChoices(today: string): { label: string; day: string }[] {
   const tomorrow = addDays(today, 1);

@@ -1,7 +1,7 @@
 import type { Ware } from "@/components/waren";
 import type { Article } from "@/lib/haushalt-daten";
 
-/** Welche Zeichnung ein Artikel im Regal bekommt und in welchem Fach er steht. */
+/** Welche Zeichnung ein Artikel bekommt und wo er im Laden steht. */
 
 /**
  * Das erste Treffende gewinnt, deshalb steht das Besondere vor dem Allgemeinen:

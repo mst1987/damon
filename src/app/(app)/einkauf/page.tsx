@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { AddArticles, Cart, Shelves } from "@/components/regal";
+import { AddArticles, Cart, Goods } from "@/components/einkauf";
 import { Product } from "@/components/ware";
 import { requireLogin } from "@/lib/auth";
 import { loadToday } from "@/lib/heute";
@@ -26,18 +26,15 @@ export default async function ShoppingPage() {
   const fixed = shopping.some(({ id }) => id === null);
   return (
     <div className="seite einkauf">
-      <header className="seitenkopf">
-        <h1>Einkauf</h1>
-        <p>{shopping.length === 0 ? "Alles da" : `Noch ${shopping.length} ${shopping.length === 1 ? "Sache" : "Sachen"}`}</p>
-      </header>
+      <header className="seitenkopf"><h1>Einkauf</h1></header>
       <AddArticles usual={usual} />
       {fixed && <p className="stoerung">Abhaken und Entfernen geht, sobald der Haushaltshilfer auf dem neuen Stand ist.</p>}
       {shopping.length > 0 ? (
-        <Shelves articles={shopping} today={now.day} />
+        <Goods articles={shopping} today={now.day} />
       ) : (
-        <div className="leeres-regal">
-          <span aria-hidden="true"><Product ware="tasche" size={84} /></span>
-          <p>{cart.length > 0 ? "Alles im Wagen. Ab zur Kasse!" : "Das Regal ist leer. Was fehlt zu Hause?"}</p>
+        <div className="alles-da">
+          <Product ware="tasche" size={96} />
+          <p>{cart.length > 0 ? "Alles im Wagen. Ab zur Kasse!" : "Alles da. Was fehlt zu Hause?"}</p>
         </div>
       )}
       <Cart articles={cart} />

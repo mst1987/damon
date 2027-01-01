@@ -2,9 +2,8 @@ import type { Metadata } from "next";
 
 import { OpenTask } from "@/components/aufgabenblatt";
 import { Chat } from "@/components/chat";
-import { DaySheet } from "@/components/kalenderblatt";
 import { AliveDamon } from "@/components/figur";
-import { MiniShelf } from "@/components/regal";
+import { AtHome } from "@/components/einkauf";
 import { Tile } from "@/components/zeichen";
 import { ideaById } from "@/lib/alltag";
 import { chatMessages } from "@/lib/aufgaben";
@@ -72,7 +71,7 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
             {today.open.slice(0, 9).map((item) => (
               <li key={`${item.source}-${item.id}`}>
                 <OpenTask item={item}>
-                  {item.source === "haushalt" ? <DaySheet day={item.day ?? today.now.day} today={today.now.day} size="klein" /> : <Tile title={item.title} size={32} />}
+                  <Tile title={item.title} size={36} />
                   <span className="titel">{item.title}</span>
                   {item.time && <time>{item.time}</time>}
                 </OpenTask>
@@ -80,7 +79,7 @@ export default async function ChatPage({ searchParams }: { searchParams: Promise
             ))}
           </ul>
         )}
-        {home && <MiniShelf articles={home.shopping} cart={home.cart.length} />}
+        {home && <AtHome shopping={home.shopping} cart={home.cart.length} />}
       </aside>
     </div>
   );

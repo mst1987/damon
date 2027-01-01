@@ -31,6 +31,12 @@ export function sortPlan(items: readonly PlanItem[], today: string): PlanItem[] 
   return [...items].sort((a, b) => rank(a).localeCompare(rank(b)) || a.title.localeCompare(b.title));
 }
 
+/** Nach Tagen, der früheste zuerst, ohne Tag am Ende. In sich bleibt die Reihenfolge, wie sie kam. */
+export function byDay(items: readonly PlanItem[]): [string | null, PlanItem[]][] {
+  const days = [...new Set(items.map(({ day }) => day))].sort((a, b) => (a ?? "9").localeCompare(b ?? "9"));
+  return days.map((day) => [day, items.filter((item) => item.day === day)]);
+}
+
 /** Wie viele Minuten die Uhrzeit her ist; was noch kommt, zählt negativ. */
 const minutesSince = (item: PlanItem, now: Now) => toMinutes(now.time) - toMinutes(item.time!);
 const fixedOn = (items: readonly PlanItem[], day: string) => items.filter((item) => item.day === day && item.time !== null);

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { dailyDue, dueReminders, eveningText, morningText } from "@/lib/erinnerung";
 import { checkRoutine, checkTask } from "@/lib/eingabe";
-import { dayLine, dueNow, firstFixed, isLate, missedToday, moodFor, sortPlan, type PlanItem } from "@/lib/plan";
+import { byDay, dayLine, dueNow, firstFixed, isLate, missedToday, moodFor, sortPlan, type PlanItem } from "@/lib/plan";
 import { addDays, dayChoices, isDay, mondayOf, nextMonday, postponeTime, relativeDay, weekday } from "@/lib/zeit";
 
 const NOW = { day: "2027-01-07", time: "10:00" };
@@ -76,6 +76,16 @@ it("findet das Erste mit fester Uhrzeit und was sie längst hinter sich hat", ()
 });
 
 describe("Tagesbild", () => {
+  it("fasst nach Tagen zusammen, der früheste zuerst, ohne Tag am Ende", () => {
+    const items = [item("irgendwann", null, null), item("heute"), item("alt", null, "2027-01-02"), item("auch heute", "09:00")];
+    expect(byDay(items).map(([day, entries]) => [day, entries.map(({ title }) => title)])).toEqual([
+      ["2027-01-02", ["alt"]],
+      ["2027-01-07", ["heute", "auch heute"]],
+      [null, ["irgendwann"]],
+    ]);
+    expect(byDay([])).toEqual([]);
+  });
+
   it("sortiert Liegengebliebenes nach vorn und Uhrzeitloses nach hinten", () => {
     const sorted = sortPlan([item("frei"), item("b", "12:00"), item("a", "08:00"), item("alt", null, "2027-01-01")], NOW.day);
     expect(sorted.map((entry) => entry.title)).toEqual(["alt", "a", "b", "frei"]);

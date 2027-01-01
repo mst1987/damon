@@ -6,108 +6,91 @@
 .titelzeile p { color: var(--leise); font-size: 15px; margin-top: 1px; }
 .daneben > section > h2, .seite .spalten h2 { margin-bottom: 8px; }
 
-/* Kalenderblatt: der Kopf sagt mit der Farbe, wie alt etwas ist, der Stapel mit seiner Dicke. */
-.kalender { --kopf: #3f9f7a; --blatt: #fff; flex: none; position: relative; display: block; width: 44px; height: 48px; margin: 5px 10px 9px 2px; border-radius: 9px; color: #2a0f33; background: var(--blatt); --dick: 2px; --lage: 0 0 0 var(--dick) var(--kontur); box-shadow: var(--lage); }
-.kalender .vorn { position: absolute; inset: 0; display: grid; grid-template-rows: 18px 1fr; place-items: center; overflow: clip; border-radius: inherit; background: var(--blatt); font-size: 23px; line-height: 1; font-weight: 740; letter-spacing: -.03em; }
-.kalender b { width: 100%; height: 100%; display: grid; place-items: center; background: var(--kopf); color: #fff; font-size: 12.5px; font-weight: 700; letter-spacing: 0; padding-top: 2px; box-shadow: 0 var(--dick) 0 var(--kontur); }
-/* Die beiden Ringe, an denen es hängt. */
-.kalender::before, .kalender::after { content: ""; position: absolute; z-index: 1; top: -6px; width: 4px; height: 8px; border-radius: 3px; background: #fff; box-shadow: 0 0 0 1.6px var(--kontur); }
-.kalender::before { left: 9px; } .kalender::after { right: 9px; }
-.kalender.gestern { --kopf: #e3891b; --blatt: light-dark(#fffaf0, #fff6e6); box-shadow: var(--lage), 4px 4px 0 var(--blatt), 4px 4px 0 var(--dick) var(--kontur); }
-.kalender.tage { --kopf: #e5452a; --blatt: #fff1dd; box-shadow: var(--lage), 4px 4px 0 var(--blatt), 4px 4px 0 var(--dick) var(--kontur), 8px 8px 0 var(--blatt), 8px 8px 0 var(--dick) var(--kontur); }
-.kalender.woche { --kopf: #a5172a; --blatt: #fbdfba; box-shadow: var(--lage), 4px 4px 0 var(--blatt), 4px 4px 0 var(--dick) var(--kontur), 8px 8px 0 var(--blatt), 8px 8px 0 var(--dick) var(--kontur), 12px 12px 0 var(--blatt), 12px 12px 0 var(--dick) var(--kontur); }
-.kalender.woche .vorn { border-bottom-right-radius: 16px 13px; }
-.kalender.kommt { --kopf: light-dark(#a08bb0, #8a739a); }
-.kalender.klein { width: 34px; height: 37px; margin: 4px 6px 6px 1px; border-radius: 7px; --dick: 1.6px; }
-.kalender.klein .vorn { grid-template-rows: 14px 1fr; font-size: 17px; } .kalender.klein b { font-size: 10.5px; }
-.kalender.klein::before { left: 7px; } .kalender.klein::after { right: 7px; } .kalender.klein::before, .kalender.klein::after { top: -5px; height: 6.5px; width: 3px; }
-.kalender.klein:is(.gestern, .tage, .woche) { box-shadow: var(--lage), 3px 3px 0 var(--blatt), 3px 3px 0 var(--dick) var(--kontur); }
-/* Am Regal zählt nur Tag und Farbe. */
-.kalender.mini { position: absolute; z-index: 1; left: 1px; top: 4px; width: 25px; height: 26px; margin: 0; border-radius: 6px; --dick: 1.5px; }
-.kalender.mini .vorn { grid-template-rows: 9.5px 1fr; font-size: 13.5px; } .kalender.mini b { font-size: 0; }
-.kalender.mini::before { left: 5px; } .kalender.mini::after { right: 5px; } .kalender.mini::before, .kalender.mini::after { top: -3px; width: 2.4px; height: 5.5px; }
-.kalender.mini:is(.gestern, .tage) { box-shadow: var(--lage); }
-.kalender.mini.woche { box-shadow: var(--lage), 2.5px 2.5px 0 var(--blatt), 2.5px 2.5px 0 var(--dick) var(--kontur); }
-.kalender.gross { width: 58px; height: 64px; margin: 6px 25px 14px 2px; border-radius: 12px; --dick: 2.4px; }
-.kalender.gross .vorn { grid-template-rows: 22px 1fr; font-size: 31px; } .kalender.gross b { font-size: 15px; }
-.kalender.gross::before { left: 14px; } .kalender.gross::after { right: 14px; }
-.zeile:has(.abhaken:disabled) .kalender .vorn { animation: abreissen .5s cubic-bezier(.4, 0, .8, .6) forwards; box-shadow: 0 0 0 var(--dick) var(--kontur); overflow: visible; }
+/*
+ * Der Tag als Kalender: links das Blatt mit dem Tag, rechts auf einer Karte, was
+ * dran ist. Was liegen blieb, trägt die Farbe seines Alters auf Blatt und Karte.
+ */
+.agenda { display: grid; gap: 14px; }
+.kalendertag { --alter: #3f9f7a; display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 12px; align-items: start; }
+[data-alter=gestern] { --alter: #e3891b; } [data-alter=tage] { --alter: #e5452a; } [data-alter=woche] { --alter: #a5172a; }
+[data-alter=kommt] { --alter: light-dark(#a08bb0, #8a739a); }
+/* Bei langen Listen bleibt der Tag im Blick. */
+.kalendertag > header { position: sticky; top: calc(var(--oben) + 14px); display: grid; grid-template-columns: 46px; justify-items: center; gap: 6px; padding-top: 7px; text-align: center; perspective: 420px; }
+.kalendertag > header small { margin: 0 -9px; font-size: 12.5px; line-height: 1.15; font-weight: 620; hyphens: manual; }
+.kalendertag:not([data-alter=heute], [data-alter=kommt]) > header small { color: light-dark(color-mix(in oklab, var(--alter) 78%, #2a1530), color-mix(in oklab, var(--alter) 62%, #fff)); }
+.kalender { width: 42px; height: 46px; display: grid; grid-template-rows: 17px 1fr; place-items: center; overflow: clip; border: 2px solid var(--kontur); border-radius: 11px; background: #fff; color: #2a0f33; font-size: 22px; line-height: 1; font-weight: 740; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.kalender b { width: 100%; height: 100%; display: grid; place-items: center; background: var(--alter); color: #fff; font-size: 12px; font-weight: 700; letter-spacing: 0; }
+.kalendertag > ul { border-radius: 22px; background: color-mix(in oklab, var(--alter) var(--hauch, 0%), var(--flaeche)); box-shadow: var(--schatten), 0 0 0 1px var(--linie); }
+.kalendertag:not([data-alter=heute], [data-alter=kommt]) { --hauch: 9%; }
+.kalendertag > ul > li { position: relative; padding: 0 6px 0 11px; }
+.kalendertag > ul > li + li::before { content: ""; position: absolute; left: 69px; right: 14px; top: 0; height: 1px; background: var(--linie); }
 
-/* Zeilen: vorn Blatt oder Zeichen, hinten der Haken. */
-.zeile { position: relative; display: flex; align-items: center; min-height: 66px; }
-.eintrag { flex: 1; display: flex; align-items: center; gap: 13px; min-height: 58px; padding: 4px 0; border: 0; background: none; text-align: left; font-size: 17px; }
+/* Eine Zeile: das Bild, der Name, hinten der Haken. */
+.zeile { display: flex; align-items: center; }
+.eintrag { flex: 1; width: 100%; display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 9px 0; border: 0; background: none; color: inherit; text-align: left; text-decoration: none; font-size: 16.5px; }
 button.eintrag { cursor: pointer; }
-button.eintrag:active { opacity: .6; }
-.titel { flex: 1; font-weight: 580; line-height: 1.26; overflow-wrap: anywhere; transition: color .2s; }
-.titel small { margin-top: 1px; font-size: 14px; }
-.eintrag time { font-size: 16px; font-weight: 640; }
-.spaet time, .spaet small { color: var(--rot); font-weight: 600; }
-.abhaken { flex: none; width: 52px; height: 56px; margin-right: -9px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; }
-.kreis { overflow: visible; }
-.kreis circle { fill: var(--flaeche); stroke: var(--kontur); stroke-width: 2.2; transition: fill .16s, scale .5s var(--feder); transform-box: fill-box; transform-origin: center; }
-.kreis path { fill: none; stroke: light-dark(#c9b8cf, #6d5577); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; transition: stroke .16s; }
-@media (hover: hover) { .abhaken:hover path { stroke: #3f9f7a; } }
-.abhaken:active circle { scale: .9; }
-/* Der Haken sitzt sofort, nicht erst nach der Antwort des Servers. */
-.abhaken:disabled circle, .geschafft .kreis circle { fill: #3fae80; }
-.abhaken:disabled circle { scale: 1.12; }
-.abhaken:disabled path, .geschafft .kreis path { stroke: #fff; }
-.zeile:has(.abhaken:disabled) { animation: gehen .32s ease-in .42s forwards; }
-.zeile:has(.abhaken:disabled) .titel { color: var(--leise); }
+.eintrag > .icon { color: var(--leise); }
+.titel { flex: 1; font-weight: 600; line-height: 1.24; letter-spacing: -.006em; overflow-wrap: anywhere; transition: color .2s; }
+.titel small { display: flex; flex-wrap: wrap; align-items: center; gap: 0 5px; margin-top: 3px; font-size: 14px; letter-spacing: 0; }
+.titel small .icon { color: light-dark(#a8613c, #e0a184); --fleck: light-dark(#f0a683, #8f5238); margin-right: -1px; }
+.titel time { margin-right: 4px; color: var(--tinte); font-size: 14.5px; font-weight: 680; }
+.spaet time { color: var(--rot); }
+.abhaken { position: relative; flex: none; width: 50px; height: 58px; padding: 0; border: 0; background: none; display: grid; place-items: center; perspective: 260px; cursor: pointer; }
+.muenze { display: block; position: relative; width: 32px; height: 32px; transform-style: preserve-3d; }
+.muenze i { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 50%; border: 2.2px solid light-dark(#b9a3c2, #80688c); backface-visibility: hidden; transition: border-color .2s; }
+.muenze i + i { border-color: var(--kontur); background: #3fae80; transform: rotateY(180deg); }
+.muenze path { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+@media (hover: hover) { .abhaken:hover i:first-child { border-color: #3fae80; } }
+/* „Jetzt“ teilt den Tag in vorbei und noch vor dir. */
+.jetzt { height: 20px; display: flex; align-items: center; gap: 8px; color: var(--rot); font-size: 13px; font-weight: 700; }
+.kalendertag > ul > .jetzt { padding-left: 14px; }
+.kalendertag > ul > .jetzt::before, .kalendertag > ul > .jetzt + li::before { display: none; }
+.jetzt::after { content: ""; flex: 1; height: 2px; margin-right: 8px; border-radius: 2px; background: var(--glut); }
 
-/* Ankommen: eins nach dem anderen, die Blätter schwingen an ihren Ringen nach. */
-:is(.zeile, .routinen > li, .gruppe, .spaeter, .angebote li) { animation: herein .46s var(--feder) backwards; animation-delay: calc(var(--n, 0) * 55ms); }
-.zeile .kalender, .dran .kalender { transform-origin: 50% -5px; animation: schwingen 1s ease-out backwards; animation-delay: calc(var(--n, 0) * 55ms + .1s); }
-/* Was über eine Woche liegt, wird ungeduldig. */
-.zeile .kalender.woche { animation: schwingen 1s ease-out backwards, zappeln 7s ease-in-out 3s infinite; }
-/* Funken um den Haken. */
-.abhaken { position: relative; }
-.abhaken::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; opacity: 0; pointer-events: none; box-shadow: 0 -25px #ffd24d, 18px -18px #f25538, 25px 0 #5b9bf0, 18px 18px #3fae80, 0 25px #ffd24d, -18px 18px #a08ce6, -25px 0 #f25538, -18px -18px #5b9bf0; }
-.abhaken:disabled::after { animation: funken .5s cubic-bezier(.1, .7, .3, 1); }
-
-/* Der Haushalt hat ein Dach. Darunter liegt alles, was dort offen ist. */
-.haus { position: relative; margin: 26px -6px 0; }
-.haus svg { display: block; }
-.dach { animation: aufsetzen .62s cubic-bezier(.3, 0, .3, 1) backwards; }
-.schornstein { animation: hochkommen .5s var(--feder) .5s backwards; }
-.dach { position: relative; width: 100%; height: 44px; overflow: visible; }
-.dach path { vector-effect: non-scaling-stroke; }
-.ziegel { fill: #f25538; } .seite { fill: #c93a20; } .stein { fill: #cf7a52; }
-.fugen { fill: none; stroke: #a5290f; stroke-width: 1.6; }
-.kante, .stein, .rand { stroke: var(--kontur); stroke-width: 2.4; stroke-linejoin: round; }
-.kante { fill: none; } .rand { fill: #ffcfab; }
-.schornstein { position: absolute; right: 19%; top: -26px; overflow: visible; }
-.rauch { fill: light-dark(#fff, #59426a); stroke: var(--kontur); stroke-width: 1.8; }
-.rauch circle { transform-box: fill-box; transform-origin: center; animation: rauchen 3.6s ease-in-out infinite; }
-.rauch circle:nth-child(2) { animation-delay: -1.2s; } .rauch circle:nth-child(3) { animation-delay: -2.4s; }
-.wand { margin: -1px 9px 0; padding: 14px 15px 6px; border: 2.2px solid var(--kontur); border-top: 0; border-radius: 0 0 22px 22px; background: var(--flaeche); }
-.wand header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
-.wand header p { font-size: 14.5px; color: var(--leise); }
-.wand li + li { border-top: 1px solid var(--linie); }
-
-.dazu-zeile { width: 100%; display: flex; align-items: center; gap: 13px; min-height: 58px; padding: 0; border: 0; background: none; color: var(--leise); font-size: 16.5px; font-weight: 540; text-align: left; cursor: pointer; }
-.dazu-zeile span { width: 42px; height: 42px; display: grid; place-items: center; border: 2px dashed var(--strang); border-radius: 32%; }
-.dazu-zeile:active { opacity: .6; }
-
-/* Der eigene Plan: ein Strang, an dem die Zeichen hängen. */
-.strang > li::before { content: ""; position: absolute; left: 20px; top: 0; bottom: 0; width: 2px; background: var(--strang); }
-.strang > li:first-child::before { top: 50%; }
-.strang > li:last-child::before { bottom: 50%; }
-.strang .zeichen { position: relative; box-shadow: 0 0 0 4px var(--grund); }
-.jetzt { position: relative; display: flex; align-items: center; height: 36px; gap: 13px; color: var(--rot); }
-.jetzt .logo { position: relative; margin-left: 7px; background: var(--grund); }
-.jetzt span { font-size: 14px; font-weight: 680; }
-.jetzt i { flex: 1; height: 1.5px; background: linear-gradient(90deg, var(--glut), transparent); }
-
+.dazu-zeile { width: 100%; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 0; border: 0; background: none; color: var(--leise); font-size: 16px; font-weight: 560; text-align: left; cursor: pointer; }
+.dazu-zeile span { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 32%; background: var(--mulde); color: var(--tinte); }
 .geschafft { color: var(--leise); }
-.geschafft summary { display: flex; align-items: center; gap: 12px; min-height: 48px; list-style: none; cursor: pointer; font-size: 15.5px; font-weight: 530; }
+.geschafft summary { display: flex; align-items: center; gap: 12px; min-height: 58px; list-style: none; cursor: pointer; font-size: 15.5px; font-weight: 560; }
 .geschafft summary::-webkit-details-marker { display: none; }
+.geschafft summary span { width: 46px; display: grid; place-items: center; color: light-dark(#2f8f68, #6fd0a8); }
 .geschafft::details-content { height: 0; overflow: clip; transition: height .32s cubic-bezier(.3, 0, .1, 1), content-visibility .32s allow-discrete; }
 .geschafft[open]::details-content { height: auto; }
-.geschafft summary > .icon { margin-left: auto; transition: rotate .3s var(--feder); }
+.geschafft summary > .icon { margin-left: auto; margin-right: 15px; transition: rotate .3s var(--feder); }
 .geschafft[open] summary > .icon { rotate: 90deg; }
-.geschafft li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; padding-left: 46px; font-size: 15.5px; }
+.geschafft ul { padding-bottom: 10px; }
+.geschafft li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 42px; padding: 0 10px 0 58px; font-size: 15.5px; }
 .geschafft li span { text-decoration: line-through 1px; overflow-wrap: anywhere; }
+
+.spaeter .eintrag { min-height: 54px; padding: 7px 0; font-size: 15.5px; }
+.spaeter .titel { font-weight: 560; } .spaeter .titel small { margin-top: 1px; }
+.spaeter .kalendertag > ul > li + li::before { left: 59px; }
+
+/* Was der Haushalt sonst noch weiss. */
+.zuhause { border-radius: 22px; background: var(--flaeche); box-shadow: var(--schatten), 0 0 0 1px var(--linie); }
+.zuhause li { position: relative; padding: 0 14px 0 11px; }
+.zuhause li + li::before { content: ""; position: absolute; left: 69px; right: 14px; top: 0; height: 1px; background: var(--linie); }
+
+/*
+ * Abhaken: Die Münze dreht sich auf ihre grüne Seite, dann klappt die Zeile weg
+ * und die nächste rückt nach. War es das Letzte von einem Tag, reisst sein Blatt
+ * ab. Alles hängt am gesperrten Knopf und beginnt deshalb beim Antippen.
+ */
+.abhaken:active .muenze { transform: scale(.9); }
+.abhaken:disabled .muenze { animation: muenze .44s cubic-bezier(.3, 0, .2, 1) forwards; }
+.abhaken::after { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; opacity: 0; pointer-events: none; box-shadow: 0 -25px #ffd24d, 18px -18px #f25538, 25px 0 #5b9bf0, 18px 18px #3fae80, 0 25px #ffd24d, -18px 18px #a08ce6, -25px 0 #f25538, -18px -18px #5b9bf0; }
+.abhaken:disabled::after { animation: funken .5s cubic-bezier(.1, .7, .3, 1) .12s; }
+.zeile:has(.abhaken:disabled) { transform-origin: 50% 0; animation: wegklappen .34s cubic-bezier(.5, 0, .8, .5) .34s forwards; }
+.zeile:has(.abhaken:disabled) .titel { color: var(--leise); }
+.kalendertag:not([data-alter=heute]):has(.zeile:only-child .abhaken:disabled) {
+  animation: nachruecken .22s ease-in .5s forwards;
+  .kalender { animation: abreissen .5s cubic-bezier(.4, 0, .7, .4) .2s forwards; }
+  > ul { animation: wegklappen .34s cubic-bezier(.5, 0, .8, .5) .34s forwards; }
+}
+
+/* Ankommen: Jeder Tag klappt auf wie eine Karte, sein Blatt schwingt nach. */
+.kalendertag > ul { transform-origin: 50% 0; animation: aufklappen .6s var(--feder) backwards; animation-delay: calc(var(--n, 0) * 90ms); }
+.kalender { transform-origin: 50% 0; animation: blaettern .7s var(--feder) backwards; animation-delay: calc(var(--n, 0) * 90ms + .08s); }
+:is(.routinen > li, .gruppe, .angebote li, .zuhause) { transform-origin: 50% 0; animation: aufklappen .55s var(--feder) backwards; animation-delay: calc(var(--n, 0) * 70ms); }
 
 .kompakt li { border-top: 1px solid var(--linie); }
 .kompakt li:first-child { border: 0; }
@@ -115,11 +98,6 @@ button.eintrag:active { opacity: .6; }
 .kompakt .titel { font-weight: 500; }
 .kompakt time { color: var(--leise); font-size: 14.5px; }
 .kompakt .eintrag .icon { color: var(--leise); }
-.spaeter { display: flex; align-items: flex-start; gap: 8px; }
-.spaeter .kalender { margin-top: 9px; }
-.spaeter ul { flex: 1; }
-.spaeter + .spaeter { margin-top: 6px; }
-
 /* Angebote: am Handy zum Wischen, damit sie den Tag nicht nach unten schieben. */
 .angebote ul { display: flex; gap: 10px; margin: 0 calc(var(--rand) * -1); padding: 2px var(--rand) 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: var(--rand); scrollbar-width: none; }
 .angebote li { flex: none; width: min(300px, 82%); scroll-snap-align: start; display: flex; flex-direction: column; justify-content: space-between; gap: 14px; padding: 16px; border-radius: 20px; background: var(--flaeche); box-shadow: var(--schatten); }
@@ -134,7 +112,6 @@ button.eintrag:active { opacity: .6; }
 .melden { display: grid; grid-template-columns: auto 1fr; gap: 12px 13px; padding: 16px; border-radius: 20px; background: light-dark(#ece4fb, #2f2145); }
 .melden p { font-size: 15.5px; }
 .melden .reihe { grid-column: 2; }
-.gericht { display: flex; align-items: center; gap: 13px; font-weight: 540; }
 
 /* Feierabend: eine Karte nach der anderen vom Stapel. */
 .stapel { position: relative; width: 100%; max-width: 520px; margin: 0 auto; }
@@ -152,8 +129,11 @@ button.eintrag:active { opacity: .6; }
 .stapel footer { display: flex; justify-content: space-between; gap: 12px; padding: 16px 6px 0; color: var(--leise); font-size: 15px; }
 
 /* Routinen */
-.anfang { display: grid; gap: 18px; justify-items: center; max-width: 40ch; margin: 4dvh auto 0; text-align: center; color: var(--leise); }
-.anfang .damon { width: 200px; }
+.anfang { display: grid; gap: 20px; justify-items: start; max-width: 560px; }
+.anfang p { max-width: 40ch; color: var(--leise); }
+.anfaenge-bilder { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.anfaenge-bilder li { --ton: #8a7f93; display: grid; transform-origin: 50% 0; animation: aufklappen .55s var(--feder) backwards; animation-delay: calc(var(--n, 0) * 60ms); }
+.anfaenge-bilder .ding { background: var(--flaeche); box-shadow: 0 0 0 1px var(--linie); gap: 8px; }
 .routinen { display: grid; gap: 12px; }
 .routinen > li { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 12px 14px; padding: 16px; border-radius: 22px; background: var(--flaeche); box-shadow: var(--schatten); }
 .routinen p { color: var(--leise); font-size: 14.5px; }
@@ -189,6 +169,10 @@ button.eintrag:active { opacity: .6; }
 .verbindung h3 i { width: 9px; height: 9px; border-radius: 50%; background: var(--strang); }
 .verbindung h3 i.an { background: #45a566; } .verbindung h3 i.stoerung { background: var(--glut); }
 .verbindung p { color: var(--leise); }
+.verbindung summary { padding: 6px 0; color: var(--rot); font-size: 15px; font-weight: 580; cursor: pointer; }
+.zeiten { width: 100%; margin: 0; display: grid; gap: 7px; font-size: 15px; }
+.zeiten div { display: grid; grid-template-columns: 82px 1fr; }
+.zeiten dt { font-weight: 680; } .zeiten dd { margin: 0; color: var(--leise); }
 .kopierfeld { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin: 5px 0; padding: 0 14px; border: 0; border-radius: 13px; background: var(--mulde); cursor: pointer; text-align: left; }
 .kopierfeld code { font: 540 14px var(--mono); overflow-wrap: anywhere; }
 .zugang { display: flex; justify-content: space-between; gap: 12px; }
@@ -204,18 +188,16 @@ button.eintrag:active { opacity: .6; }
 }
 @media (min-width: 1500px) { .heute > .spalten { max-width: 1240px; } }
 
-@keyframes herein { from { opacity: 0; translate: 0 18px; } }
-@keyframes schwingen { 0% { transform: rotate(-13deg); } 28% { transform: rotate(9deg); } 52% { transform: rotate(-5deg); } 74% { transform: rotate(2.5deg); } }
-@keyframes zappeln { 0%, 8%, 100% { transform: none; } 1.5% { transform: rotate(-7deg); } 3% { transform: rotate(6deg); } 4.5% { transform: rotate(-5deg); } 6% { transform: rotate(3deg); } }
+@keyframes aufklappen { from { opacity: 0; transform: perspective(900px) rotateX(-42deg) translateY(-12px); } }
+@keyframes wegklappen { from { transform: perspective(700px) rotateX(0); } to { transform: perspective(700px) rotateX(-88deg); opacity: 0; height: 0; } }
+@keyframes nachruecken { from { height: auto; } to { height: 0; margin-bottom: -14px; } }
+@keyframes blaettern { from { opacity: 0; transform: rotateX(-100deg); } }
+@keyframes abreissen { 25% { transform: rotateX(28deg) translateY(-3px); } to { transform: translate3d(-30px, -70px, 130px) rotateX(150deg) rotateZ(-34deg); opacity: 0; } }
+@keyframes muenze { 45% { transform: translateZ(26px) rotateY(100deg); } to { transform: rotateY(180deg); } }
 @keyframes funken { from { opacity: 1; scale: .35; } to { opacity: 0; scale: 1.35; } }
-@keyframes aufsetzen { 0% { translate: 0 -46px; opacity: 0; rotate: -2deg; } 55% { translate: 0 0; opacity: 1; rotate: 0deg; } 72% { translate: 0 -7px; } 88% { translate: 0 0; } }
-@keyframes hochkommen { from { translate: 0 30px; opacity: 0; } }
 @keyframes schrumpfen-weg { to { opacity: 0; scale: .82; } }
 @keyframes hochfliegen { 20% { translate: 0 5px; } to { opacity: 0; translate: 0 -90px; scale: .9; } }
 @keyframes karte-hoch { 18% { translate: 0 8px; } to { translate: 0 -150px; rotate: 5deg; opacity: 0; } }
 @keyframes karte-seite { 18% { translate: -10px 0; } to { translate: 110% 0; rotate: 11deg; opacity: 0; } }
 @keyframes karte-weg { 25% { rotate: 4deg; } to { translate: -30px 190px; rotate: -17deg; scale: .8; opacity: 0; } }
-@keyframes gehen { to { opacity: 0; } }
-@keyframes abreissen { 25% { transform: rotate(-9deg) translate(-2px, -3px); } 100% { transform: rotate(-32deg) translate(-26px, 74px); opacity: 0; } }
-@keyframes rauchen { 50% { translate: 2px -4px; scale: 1.12; } }
 @keyframes abheben { from { opacity: 0; translate: 0 -12px; scale: .97; } }

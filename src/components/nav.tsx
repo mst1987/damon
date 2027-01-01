@@ -11,7 +11,7 @@ import { Logo, Wordmark } from "@/components/logo";
 /** In der Mitte sitzt Damon selbst; sein Kopf ist der Weg ins Gespräch. */
 const ITEMS: { href: string; label: string; icon: IconName | null; wide?: boolean }[] = [
   { href: "/", label: "Heute", icon: "heute" },
-  { href: "/einkauf", label: "Einkauf", icon: "regal" },
+  { href: "/einkauf", label: "Einkauf", icon: "wagen" },
   { href: "/chat", label: "Damon", icon: null },
   { href: "/routinen", label: "Routinen", icon: "routinen" },
   // Am Handy führt der Mond auf der Startseite dorthin, fünf Plätze sind genug.

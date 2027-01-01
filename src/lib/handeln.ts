@@ -168,7 +168,7 @@ export async function moveArticles(ids: readonly string[], cart: boolean): Promi
   const chosen = [...(data?.shopping ?? []), ...(data?.cart ?? [])].filter(({ id }) => id !== null && ids.includes(id));
   if (chosen.length === 0) return failed("Das steht nicht mehr auf der Liste.");
   for (const { id } of chosen) if (!(await haushalt.putInCart(id!, cart))) return failed(REFUSED);
-  return done(`${enumerate(chosen.map(({ name }) => name))} ${cart ? "im Wagen" : "zurück im Regal"}`, {
+  return done(`${enumerate(chosen.map(({ name }) => name))} ${cart ? "im Wagen" : "zurück auf der Liste"}`, {
     was: "wagen",
     ids: chosen.map(({ id }) => id!),
     cart: !cart,

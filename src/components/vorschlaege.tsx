@@ -3,13 +3,11 @@ import Link from "next/link";
 import { acceptIdea, acceptSuggestion, completeTask, declineIdea, declineSuggestion, moveTask, skipTask } from "@/aktionen";
 import { BILDER } from "@/components/bilder";
 import { Icon } from "@/components/icon";
-import { DaySheet } from "@/components/kalenderblatt";
 import { Speech } from "@/components/sprechblase";
 import { Act } from "@/components/tun";
 import { Drawing, Product } from "@/components/ware";
 import { Tile } from "@/components/zeichen";
 import type { Idea } from "@/lib/alltag";
-import type { PlanItem } from "@/lib/plan";
 import type { Line, Picture } from "@/lib/tipps";
 import type { Suggestion } from "@/lib/vorschlag";
 import { wareFor } from "@/lib/ware";
@@ -39,17 +37,13 @@ const IdeaButtons = ({ idea: { id, action } }: { idea: Idea }) => (
 
 const Sticker = ({ name }: { name: Picture }) => <Drawing shapes={BILDER[name]} size={64} />;
 
-/** Etwas aus dem Haushalt erkennt man am Kalenderblatt, Eigenes an seinem Zeichen. */
-const ItemSticker = ({ item, today }: { item: PlanItem; today: string }) =>
-  item.source === "haushalt" ? <DaySheet day={item.day ?? today} today={today} /> : <Tile title={item.title} size={52} />;
-
-function picture(line: Line, today: string) {
+function picture(line: Line) {
   if (line.kind === "tipp") return <Sticker name={line.picture} />;
   if (line.kind === "idee") return <Sticker name="birne" />;
-  if (line.item) return <ItemSticker item={line.item} today={today} />;
+  if (line.item) return <Tile title={line.item.title} size={54} />;
   const { action } = (line as Extract<Line, { kind: "vorschlag" }>).suggestion;
   if (action.kind === "artikel") return <Product ware={wareFor(action.names[0])} size={62} />;
-  return action.kind === "routine" ? <Tile title={action.title} size={52} /> : <Sticker name="tasche" />;
+  return action.kind === "routine" ? <Tile title={action.title} size={54} /> : <Sticker name="tasche" />;
 }
 
 function buttons(line: Line, today: string) {
@@ -85,7 +79,7 @@ export function Sayings({ lines, now, hello }: { lines: readonly Line[]; now: No
         key: line.key,
         node: (
           <>
-            <header><span className="bild">{picture(line, now.day)}</span><b>{line.label}</b></header>
+            <header><span className="bild">{picture(line)}</span><b>{line.label}</b></header>
             <p><Words text={index === 0 && hello && line.kind === "tipp" ? `${hello} ${line.text}` : line.text} /></p>
             {line.kind === "idee" && line.idea.reason && <small>{line.idea.reason}</small>}
             <footer>{buttons(line, now.day)}</footer>

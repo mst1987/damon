@@ -71,8 +71,9 @@
 @media (min-width: 1160px) {
   .chatseite { display: grid; grid-template-columns: minmax(0, 1fr) 312px; }
   .chatseite aside { position: sticky; top: 0; height: 100dvh; overflow-y: auto; display: grid; align-content: start; gap: 12px; padding: 32px 24px; border-left: 1px solid var(--linie); }
-  .chatseite aside .brettchen { margin-top: 14px; }
+  .chatseite aside .zuhause { margin-top: 14px; }
 }
 
 @keyframes absenden { from { opacity: 0; translate: 0 46px; scale: .86; } }
 @keyframes tupfen { 0%, 60%, 100% { translate: 0 0; } 30% { translate: 0 -5px; } }
+@keyframes herein { from { opacity: 0; translate: 0 18px; } }

@@ -1,9 +1,8 @@
 /*
  * Grundlage: Farben, Schrift, Gerüst, Knöpfe, Felder, Blatt und Meldung.
  *
- * Die eine laute Stelle ist die Bühne (`buehne.css`), die zweite das Regal
- * (`einkauf.css`). Alles andere bleibt ruhig: feine Linien, viel Luft, ein
- * farbiges Plättchen je Aufgabe. Bewegung antwortet auf etwas – eine Uhrzeit,
+ * Die eine laute Stelle ist die Bühne (`buehne.css`). Alles andere bleibt ruhig:
+ * feine Linien, viel Luft, ein Bild je Aufgabe und je Ware. Bewegung antwortet auf etwas – eine Uhrzeit,
  * einen Tipp –, nie zum Schmuck.
  */
 :root {
@@ -54,7 +53,7 @@ button { font: inherit; color: inherit; -webkit-touch-callout: none; }
 .icon { flex: none; display: block; overflow: visible; }
 .icon .strich { fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .icon .fleck { fill: var(--fleck, var(--glut)); }
-.zeichen { flex: none; display: grid; place-items: center; border-radius: 32%; background: color-mix(in oklab, var(--ton) 17%, var(--flaeche)); color: light-dark(color-mix(in oklab, var(--ton) 62%, #2a1530), color-mix(in oklab, var(--ton) 58%, #fff)); --fleck: color-mix(in oklab, var(--ton) 82%, white); }
+.zeichen { flex: none; display: grid; place-items: center; border-radius: 32%; background: light-dark(color-mix(in oklab, var(--ton) 24%, #fff), color-mix(in oklab, var(--ton) 46%, #241530)); }
 .stoerung { display: flex; align-items: flex-start; gap: 9px; color: var(--leise); font-size: 15px; }
 .stoerung .icon { margin-top: 1px; }
 
@@ -80,19 +79,18 @@ button { font: inherit; color: inherit; -webkit-touch-callout: none; }
 .wege li a:active .icon { transform: scale(.86); }
 .wege li a[aria-current] { color: var(--tinte); --fleck: var(--glut); }
 .wege li a[aria-current] .icon { transform: translateY(-1px); }
-/* Damons Platz trägt dieselben Strahlen wie das App-Symbol. */
-.wege .kopf { display: grid; place-items: center; width: 58px; height: 58px; margin-top: -25px; border-radius: 50%; border: 2.4px solid var(--kontur); background: repeating-conic-gradient(from 4deg, #ff8a5c 0 9deg, #ffcf9d 9deg 18deg); box-shadow: 0 0 0 3.5px light-dark(#fff, #1c1022); transition: scale .4s var(--feder); }
+.wege .kopf { display: grid; place-items: center; width: 54px; height: 54px; margin-top: -21px; border-radius: 50%; border: 2.4px solid var(--kontur); background: #ffd0a6; box-shadow: 0 0 0 3.5px light-dark(#fff, #1c1022); transition: scale .4s var(--feder); }
 .wege .mitte a { justify-content: flex-start; }
 .wege .mitte a:active .kopf { scale: .92; }
 .denkt .cursor { animation: blink .5s steps(1) infinite; }
 
 /* Der wievielte in seiner Reihe: Daran hängt, wann er bei `calc(var(--n) * …)` an der Reihe ist. */
-:is(li, .fach, .gruppe, .spaeter, .brett > *, .empfang > *) { --n: 0; }
-:is(li, .fach, .gruppe, .spaeter, .brett > *, .empfang > *):nth-child(2) { --n: 1; }
-:is(li, .fach, .gruppe, .spaeter, .brett > *, .empfang > *):nth-child(3) { --n: 2; }
-:is(li, .fach, .gruppe, .spaeter, .brett > *, .empfang > *):nth-child(4) { --n: 3; }
-:is(li, .fach, .gruppe, .spaeter, .brett > *, .empfang > *):nth-child(5) { --n: 4; }
-:is(li, .fach, .gruppe, .spaeter, .brett > *, .empfang > *):nth-child(n + 6) { --n: 5; }
+:is(li, .kalendertag, .sorte, .gruppe, .empfang > *) { --n: 0; }
+:is(li, .kalendertag, .sorte, .gruppe, .empfang > *):nth-child(2) { --n: 1; }
+:is(li, .kalendertag, .sorte, .gruppe, .empfang > *):nth-child(3) { --n: 2; }
+:is(li, .kalendertag, .sorte, .gruppe, .empfang > *):nth-child(4) { --n: 3; }
+:is(li, .kalendertag, .sorte, .gruppe, .empfang > *):nth-child(5) { --n: 4; }
+:is(li, .kalendertag, .sorte, .gruppe, .empfang > *):nth-child(n + 6) { --n: 5; }
 
 /* Ein Seitenwechsel schiebt kurz an, statt umzuspringen. */
 .app > main > * { animation: seite .4s cubic-bezier(.2, .7, .2, 1); }

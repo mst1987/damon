@@ -1,12 +1,13 @@
-import { Icon } from "@/components/icon";
+import { AUFGABENBILDER } from "@/components/aufgabenbilder";
+import { Drawing } from "@/components/ware";
 import { symbolFor, TONES } from "@/lib/symbol";
 
-/** Das farbige Plättchen vor einer Aufgabe. */
-export function Tile({ title, size = 38 }: { title: string; size?: number }) {
+/** Das Bild zu einer Aufgabe auf seinem farbigen Grund: daran erkennt man sie, bevor man sie liest. */
+export function Tile({ title, size = 46 }: { title: string; size?: number }) {
   const symbol = symbolFor(title);
   return (
     <span className="zeichen" style={{ "--ton": TONES[symbol], width: size, height: size } as React.CSSProperties}>
-      <Icon name={symbol} size={Math.round(size * 0.55)} />
+      <Drawing shapes={AUFGABENBILDER[symbol]} size={Math.round(size * 0.74)} />
     </span>
   );
 }

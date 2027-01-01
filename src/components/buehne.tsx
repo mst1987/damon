@@ -1,6 +1,8 @@
+import { AUFGABENBILDER } from "@/components/aufgabenbilder";
 import { Figure } from "@/components/figur";
 import { Icon } from "@/components/icon";
 import { Fireworks, Scene } from "@/components/szene";
+import { Drawing } from "@/components/ware";
 import { isNewYear, position, type Phase, type Pin } from "@/lib/buehne";
 import type { Mood } from "@/lib/plan";
 import { symbolFor } from "@/lib/symbol";
@@ -59,7 +61,7 @@ export function Stage({
         ))}
         {pins.map((pin) => (
           <span key={pin.id} title={pin.title} className={pin.done ? "nadel weg" : "nadel"} style={{ left: `${pin.left}%`, "--reihe": pin.row } as React.CSSProperties}>
-            <Icon name={pin.done ? "haken" : symbolFor(pin.title)} size={17} />
+            {pin.done ? <Icon name="haken" size={17} /> : <Drawing shapes={AUFGABENBILDER[symbolFor(pin.title)]} size={25} />}
           </span>
         ))}
       </div>

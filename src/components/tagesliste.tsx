@@ -1,116 +1,102 @@
 import { completeTask, reopenTask } from "@/aktionen";
-import { OpenTask } from "@/components/aufgabenblatt";
+import { NewTask, OpenTask } from "@/components/aufgabenblatt";
 import { Icon } from "@/components/icon";
 import { DaySheet } from "@/components/kalenderblatt";
-import { Logo } from "@/components/logo";
 import { Act } from "@/components/tun";
 import { Tile } from "@/components/zeichen";
-import { isLate, type PlanItem } from "@/lib/plan";
-import { relativeDay, sinceDay, type Now } from "@/lib/zeit";
+import { byDay, isLate, type PlanItem } from "@/lib/plan";
+import { ageOf, daysAgo, sinceDay, type Now } from "@/lib/zeit";
+
+/**
+ * Der Tag als Kalender. Zwei Zeichen tragen alles: Das Bild sagt, was es ist,
+ * das Blatt links davon, von wann. Was im Haushalt offen ist, steht dazwischen
+ * und trägt ein kleines Haus.
+ */
 
 const keyOf = (item: PlanItem) => `${item.source}-${item.id}`;
 
-/** Der runde Haken, in jeder Zeile rechts. Er füllt sich beim Antippen sofort. */
-export function Check() {
-  return (
-    <svg className="kreis" aria-hidden="true" width="34" height="34" viewBox="0 0 34 34">
-      <circle cx="17" cy="17" r="14.5" />
-      <path d="M10.6 17.6l4.4 4.5L23.6 12.6" />
-    </svg>
-  );
-}
+/** Der runde Haken, in jeder Zeile rechts: eine Münze, die sich beim Antippen sofort umdreht. */
+export const Check = () => (
+  <span className="muenze" aria-hidden="true"><i /><i><svg width="18" height="18" viewBox="0 0 18 18"><path d="M3.6 9.6l3.7 3.8L14.6 5" /></svg></i></span>
+);
 
-/** Vorn das Blatt mit dem Tag (Haushalt) oder das Zeichen (Eigenes), hinten der Haken. */
-function Row({ item, now }: { item: PlanItem; now: Now }) {
-  const home = item.source === "haushalt";
-  const before = item.day !== null && item.day < now.day;
-  const note = before ? `Liegt ${sinceDay(item.day!, now.day)}` : home ? "Heute dran" : item.routine ? "Routine" : null;
+/** Ein Tag: links sein Blatt, rechts auf einer Karte, was dran ist. */
+function Day({ day, now, note, children }: { day: string | null; now: Now; note?: string; children: React.ReactNode }) {
   return (
-    <li className={isLate(item, now) ? "zeile spaet" : "zeile"}>
-      <OpenTask item={item}>
-        {home ? <DaySheet day={item.day ?? now.day} today={now.day} /> : <Tile title={item.title} size={42} />}
-        <span className="titel">{item.title}{note && <small>{note}</small>}</span>
-        {item.time && <time>{item.time}</time>}
-      </OpenTask>
-      <Act action={completeTask.bind(null, item.source, item.id)} className="abhaken" label={`${item.title} abhaken`} celebrate>
-        <Check />
-      </Act>
-    </li>
-  );
-}
-
-/** Was im Haushalt offen ist: unter einem Dach, das Älteste oben. */
-export function HomeList({ open, now }: { open: readonly PlanItem[]; now: Now }) {
-  const waiting = open.filter(({ day }) => day !== null && day < now.day).length;
-  return (
-    <section className="haus">
-      <svg className="schornstein" aria-hidden="true" width="46" height="58" viewBox="0 0 46 58">
-        <g className="rauch"><circle cx="17" cy="14" r="5.5" /><circle cx="26" cy="7" r="4" /><circle cx="33" cy="2" r="2.6" /></g>
-        <path className="stein" d="M8 26H28V58H8Z" /><path className="rand" d="M5 22H31V29H5Z" />
-      </svg>
-      <svg className="dach" aria-hidden="true" viewBox="0 0 400 46" preserveAspectRatio="none">
-        <path className="ziegel" d="M34 2H366L398 44H2Z" />
-        <path className="seite" d="M300 2H366L398 44H316Z" />
-        <path className="fugen" d="M23.5 16H376.5M13 30H387M70 2V16M118 2V16M166 2V16M214 2V16M262 2V16M310 2V16M46 16V30M94 16V30M142 16V30M190 16V30M238 16V30M286 16V30M334 16V30M70 30V44M118 30V44M166 30V44M214 30V44M262 30V44M310 30V44M358 30V44" />
-        <path className="kante" d="M34 2H366L398 44H2Z" />
-      </svg>
-      <div className="wand">
-        <header>
-          <h2>Haushalt</h2>
-          <p>{waiting === 0 ? "Alles von heute" : waiting === 1 ? "Eins liegt schon länger" : `${waiting} liegen schon länger`}</p>
-        </header>
-        <ul>{open.map((item) => <Row key={keyOf(item)} item={item} now={now} />)}</ul>
-      </div>
+    <section className="kalendertag" data-alter={day ? ageOf(day, now.day) : "kommt"}>
+      <header><DaySheet day={day} today={now.day} />{note && <small>{note}</small>}</header>
+      <ul>{children}</ul>
     </section>
   );
 }
 
-/**
- * Der eigene Tag als Linie: Liegengebliebenes, dann nach Uhrzeit, dazwischen der
- * kleine Damon bei „jetzt“, am Ende was keine Uhrzeit hat.
- */
-export function DayList({ open, now }: { open: readonly PlanItem[]; now: Now }) {
-  // Vor dem ersten Eintrag, der heute noch kommt. Ohne Uhrzeiten hat „jetzt“ keinen Platz.
-  const timed = open.some((item) => item.day === now.day && item.time !== null);
-  const found = open.findIndex((item) => item.day === now.day && (item.time === null || item.time > now.time));
-  const at = found < 0 ? open.length : found;
-  const marker = <li key="jetzt" className="jetzt" aria-hidden="true"><Logo size={28} /><span>{now.time}</span><i /></li>;
-  const rows = open.map((item) => <Row key={keyOf(item)} item={item} now={now} />);
-  return <ol className="strang">{timed ? [...rows.slice(0, at), marker, ...rows.slice(at)] : rows}</ol>;
-}
+/** Der Name und darunter, was man dazu wissen muss: die Uhrzeit und woher es kommt. */
+const Name = ({ item }: { item: PlanItem }) => (
+  <span className="titel">
+    {item.title}
+    {(item.time || item.source === "haushalt" || item.routine) && (
+      <small>
+        {item.time && <time>{item.time}</time>}
+        {item.source === "haushalt" ? <><Icon name="haus" size={16} />Haushalt</> : item.routine && "Routine"}
+      </small>
+    )}
+  </span>
+);
 
-/** Was später kommt, nach Tagen. Aus dem Haushalt nur zum Ansehen. */
-export function LaterList({ items, now }: { items: readonly PlanItem[]; now: Now }) {
-  const days = [...new Set(items.map(({ day }) => day))].sort((a, b) => (a ?? "9").localeCompare(b ?? "9"));
-  return days.map((day) => (
-    <div key={day ?? "irgendwann"} className="spaeter">
-      {day ? <DaySheet day={day} today={now.day} size="klein" /> : <span className="kalender klein kommt"><span className="vorn"><b>Mal</b>?</span></span>}
-      <ul className="kompakt" aria-label={day ? relativeDay(day, now.day) : "Irgendwann"}>
-        {items.filter((item) => item.day === day).map((item) => {
-          const content = (
-            <>
-              <span className="titel">{item.title}</span>
-              {item.source === "haushalt" && <Icon name="haus" size={18} />}
-              {item.time && <time>{item.time}</time>}
-            </>
-          );
-          return (
-            <li key={keyOf(item)}>
-              {item.source === "damon" ? <OpenTask item={item}>{content}</OpenTask> : <span className="eintrag">{content}</span>}
-            </li>
-          );
-        })}
-      </ul>
+const Row = ({ item, now }: { item: PlanItem; now: Now }) => (
+  <li className={isLate(item, now) ? "zeile spaet" : "zeile"}>
+    <OpenTask item={item}><Tile title={item.title} /><Name item={item} /></OpenTask>
+    <Act action={completeTask.bind(null, item.source, item.id)} className="abhaken" label={`${item.title} abhaken`} celebrate><Check /></Act>
+  </li>
+);
+
+/** Erst was liegen blieb, der älteste Tag oben. Dann heute, nach Uhrzeit, mit einem Strich bei „jetzt“. */
+export function Agenda({ open, done, now }: { open: readonly PlanItem[]; done: readonly PlanItem[]; now: Now }) {
+  const waiting = open.filter(({ day }) => day !== null && day < now.day);
+  const today = open.filter((item) => !waiting.includes(item));
+  const rows = today.map((item) => <Row key={keyOf(item)} item={item} now={now} />);
+  // Ohne Uhrzeiten hat „jetzt“ keinen Platz.
+  if (today.some(({ time }) => time !== null)) {
+    const next = today.findIndex(({ time }) => time === null || time > now.time);
+    rows.splice(next < 0 ? rows.length : next, 0, <li key="jetzt" className="jetzt" aria-hidden="true">{now.time}</li>);
+  }
+  return (
+    <div className="agenda">
+      {byDay(waiting).map(([day, items]) => (
+        <Day key={day} day={day} now={now} note={sinceDay(day!, now.day)}>
+          {items.map((item) => <Row key={keyOf(item)} item={item} now={now} />)}
+        </Day>
+      ))}
+      <Day day={now.day} now={now} note="heute">
+        {rows}
+        <li><NewTask className="dazu-zeile"><span><Icon name="plus" size={22} /></span>Etwas eintragen</NewTask></li>
+        {done.length > 0 && <li><DoneList items={done} /></li>}
+      </Day>
     </div>
-  ));
+  );
 }
 
-export function DoneList({ items }: { items: readonly PlanItem[] }) {
-  if (items.length === 0) return null;
+/** Was später kommt. Aus dem Haushalt nur zum Ansehen. */
+export function LaterList({ items, now }: { items: readonly PlanItem[]; now: Now }) {
+  return (
+    <div className="agenda spaeter">
+      {byDay(items).map(([day, entries]) => (
+        <Day key={day ?? "irgendwann"} day={day} now={now} note={day === null ? "irgend­wann" : daysAgo(day, now.day) === -1 ? "morgen" : undefined}>
+          {entries.map((item) => {
+            const content = <><Tile title={item.title} size={36} /><Name item={item} /></>;
+            return <li key={keyOf(item)}>{item.source === "damon" ? <OpenTask item={item}>{content}</OpenTask> : <span className="eintrag">{content}</span>}</li>;
+          })}
+        </Day>
+      ))}
+    </div>
+  );
+}
+
+function DoneList({ items }: { items: readonly PlanItem[] }) {
   return (
     <details className="geschafft">
       <summary>
-        <Check />
+        <span><Icon name="haken" /></span>
         {items.length === 1 ? "Eine Sache geschafft" : `${items.length} Dinge geschafft`}
         <Icon name="weiter" size={18} />
       </summary>

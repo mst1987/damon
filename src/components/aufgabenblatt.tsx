@@ -6,7 +6,6 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { createTask, editTask, laterTask, moveTask, scheduleTask, skipTask } from "@/aktionen";
 import { Sheet } from "@/components/blatt";
 import { Icon, type IconName } from "@/components/icon";
-import { DaySheet } from "@/components/kalenderblatt";
 import { createStore } from "@/components/lager";
 import { perform } from "@/components/laeuft";
 import { Tile } from "@/components/zeichen";
@@ -87,7 +86,7 @@ function TaskForm({ item, now }: { item: PlanItem | null; now: Now }) {
       }}
     >
       <div className="eingabe">
-        <Tile title={title || "Aufgabe"} size={44} />
+        <Tile title={title || "Aufgabe"} size={54} />
         <input
           className="gross"
           aria-label="Was ist zu tun?"
@@ -148,7 +147,7 @@ function FixedTask({ item, now }: { item: PlanItem; now: Now }) {
   return (
     <div className="fest">
       <div className="eingabe">
-        {home ? <DaySheet day={day} today={now.day} /> : <Tile title={item.title} size={44} />}
+        <Tile title={item.title} size={54} />
         <p>
           <strong>{item.title}</strong>
           <small>{home ? "Haushalt" : "Routine"}{day < now.day ? `, ${formatDay(day)}, liegt ${sinceDay(day, now.day)}` : ", heute dran"}</small>

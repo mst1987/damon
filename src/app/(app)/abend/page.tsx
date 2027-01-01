@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { closeDay, completeTask, moveTask, skipTask } from "@/aktionen";
 import { Stage } from "@/components/buehne";
 import { Icon } from "@/components/icon";
-import { DaySheet } from "@/components/kalenderblatt";
+import { LaterList } from "@/components/tagesliste";
 import { Act } from "@/components/tun";
 import { WeekDots } from "@/components/woche";
 import { Tile } from "@/components/zeichen";
@@ -51,7 +51,7 @@ export default async function EveningPage() {
         {first && !closed && (
           <section className="stapel" style={{ "--lagen": shown - 1 } as React.CSSProperties}>
             <article key={first.id}>
-              {first.source === "haushalt" ? <DaySheet day={first.day ?? now.day} today={now.day} size="gross" /> : <Tile title={first.title} size={56} />}
+              <Tile title={first.title} size={92} />
               <h2>{first.title}</h2>
               <p>
                 {first.source === "haushalt" ? "Haushalt, " : first.routine ? "Routine, " : ""}
@@ -77,23 +77,8 @@ export default async function EveningPage() {
 
         <div className="spalten">
           <section>
-            <h2>Morgen, {formatDay(tomorrow)}</h2>
-            {planned.length === 0 ? (
-              <p className="gedaempft">Noch nichts geplant.</p>
-            ) : (
-              <ul className="kompakt">
-                {planned.map((item) => (
-                  <li key={`${item.source}-${item.id}`}>
-                    <span className="eintrag">
-                      <Tile title={item.title} size={30} />
-                      <span className="titel">{item.title}</span>
-                      {item.source === "haushalt" && <Icon name="haus" size={18} />}
-                      {item.time && <time>{item.time}</time>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <h2>Morgen</h2>
+            {planned.length === 0 ? <p className="gedaempft">Noch nichts geplant.</p> : <LaterList items={planned} now={now} />}
           </section>
           {weeks.length > 0 && (
             <section>
@@ -102,7 +87,7 @@ export default async function EveningPage() {
                 {weeks.map(({ routine, dots }) => (
                   <li key={routine.id}>
                     <span className="eintrag">
-                      <Tile title={routine.title} size={30} />
+                      <Tile title={routine.title} size={36} />
                       <span className="titel">{routine.title}</span>
                       <WeekDots dots={dots} />
                     </span>

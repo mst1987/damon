@@ -6,15 +6,15 @@ import { Stage } from "@/components/buehne";
 import { Icon } from "@/components/icon";
 import { Wordmark } from "@/components/logo";
 import { PushHint } from "@/components/push-schalter";
-import { MiniShelf } from "@/components/regal";
-import { DaySheet } from "@/components/kalenderblatt";
-import { DayList, DoneList, HomeList, LaterList } from "@/components/tagesliste";
+import { AtHome } from "@/components/einkauf";
+import { Agenda, LaterList } from "@/components/tagesliste";
 import { Act } from "@/components/tun";
 import { Proposals, Sayings } from "@/components/vorschlaege";
+import { Tile } from "@/components/zeichen";
 import { requireLogin } from "@/lib/auth";
 import { greetingFor, phaseOf, pinsFor } from "@/lib/buehne";
 import { loadToday } from "@/lib/heute";
-import { dayLine, dueNow, moodFor, type PlanItem } from "@/lib/plan";
+import { dayLine, dueNow, moodFor, sortPlan, type PlanItem } from "@/lib/plan";
 import { pushKey } from "@/lib/push";
 import { salute } from "@/lib/tipps";
 import { addDays, formatDay, type Now } from "@/lib/zeit";
@@ -32,10 +32,9 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
   const due = closed ? null : dueNow(open, now);
   const mood = moodFor({ due: due !== null, openCount: open.length, doneCount: done.length, closed });
   const home = household.status === "da" ? household.data : null;
-  const [fromHome, own] = [open.filter(({ source }) => source === "haushalt"), open.filter(({ source }) => source === "damon")];
-  const wanted = aufgabe ? [...open, ...upcoming, ...ahead].find(({ id }) => id === aufgabe) : undefined;
+  const later = sortPlan([...upcoming, ...ahead], now.day);
+  const wanted = aufgabe ? [...open, ...later].find(({ id }) => id === aufgabe) : undefined;
   const publicKey = pushKey();
-  const tomorrowMeal = home?.meals.find(({ day }) => day === addDays(now.day, 1));
 
   return (
     <div className="heute">
@@ -56,7 +55,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
         {due ? (
           <>
             <div className="dran" key={due.id}>
-              {due.source === "haushalt" && <DaySheet day={due.day ?? now.day} today={now.day} size="gross" />}
+              <Tile title={due.title} size={66} />
               <div>
                 <p className="lage">{reason(due, now)}</p>
                 <h1>{due.title}</h1>
@@ -86,36 +85,18 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             <h2>{formatDay(now.day)}</h2>
             <p>{dayLine(open, done.length, now)}</p>
           </header>
-          {fromHome.length > 0 && <HomeList open={fromHome} now={now} />}
-          <section>
-            <h2>Dein Plan</h2>
-            {own.length > 0 && <DayList open={own} now={now} />}
-            <NewTask className="dazu-zeile"><span><Icon name="plus" size={22} /></span>Etwas eintragen</NewTask>
-          </section>
-          <DoneList items={done} />
+          <Agenda open={open} done={done} now={now} />
         </div>
 
         <div className="daneben">
           {due && <Proposals suggestions={suggestions} ideas={ideas} />}
-          {home && <MiniShelf articles={home.shopping} cart={home.cart.length} />}
-          {home && (home.meal || tomorrowMeal) && (
-            <p className="gericht">
-              <Icon name="essen" size={26} />
-              <span>
-                {home.meal ? `Heute gibt es ${home.meal}` : "Heute ist nichts geplant"}
-                {tomorrowMeal && <small>Morgen {tomorrowMeal.title}</small>}
-              </span>
-            </p>
+          {home && (
+            <AtHome shopping={home.shopping} cart={home.cart.length} meals={{ today: home.meal, tomorrow: home.meals.find(({ day }) => day === addDays(now.day, 1))?.title }} />
           )}
           {household.status === "fehler" && (
             <p className="stoerung"><Icon name="achtung" size={20} />Die Haushaltsaufgaben fehlen gerade. {household.reason}</p>
           )}
-          {upcoming.length + ahead.length > 0 && (
-            <section>
-              <h2>Demnächst</h2>
-              <LaterList items={[...upcoming, ...ahead]} now={now} />
-            </section>
-          )}
+          {later.length > 0 && <section><h2>Demnächst</h2><LaterList items={later} now={now} /></section>}
         </div>
       </div>
     </div>

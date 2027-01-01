@@ -35,8 +35,10 @@ je Minute, gestartet in `src/instrumentation.ts`), `wetter.ts` (Open-Meteo, zwis
 
 **Oberfläche** (`src/components/`): `tun.tsx` (`Act`, der Knopf für jede Handlung) und `laeuft.ts`
 (`perform`: ausführen, melden, jubeln) sind der einzige Weg, etwas auszulösen. `blatt.tsx` ist das
-Blatt von unten, `kalenderblatt.tsx` der Tag, an dem etwas dran war, `tagesliste.tsx` die Zeilen,
-`regal.tsx` der Einkauf. `sprechblase.tsx` ist Damons große Blase, `vorschlaege.tsx` ihr Inhalt, `reden.ts`
+Blatt von unten, `tagesliste.tsx` der Tag als Kalender, `einkauf.tsx` der Einkauf. Zwei Zeichen tragen
+die Listen, überall gleich: Das Bild (`zeichen.tsx`) sagt, **was** etwas ist, das Kalenderblatt links
+(`kalenderblatt.tsx`) **von wann**. Aus dem Haushalt kommt, was ein kleines Haus trägt. Kulisse ohne
+Auskunft gehört nicht in die Listen: Dach, Schornstein und Regalbretter gab es und sind wieder draußen. `sprechblase.tsx` ist Damons große Blase, `vorschlaege.tsx` ihr Inhalt, `reden.ts`
 verbindet sie mit der Figur.
 
 ## Zeichenstil
@@ -51,10 +53,15 @@ Schatten, ein Glanzlicht, keine Verläufe.** Der Hintergrund (`szene.tsx`) ist g
   eine `transform`-Bewegung läuft. Der Oberarm liegt hinter dem Pulli, der Unterarm davor.
 - `nummern.css` + `figur.tsx`: was er im Leerlauf und beim Antippen tut. Eine neue Nummer braucht ihren
   Namen in `Trick`, ihre Dauer in `LENGTH` und einen Platz in `IDLE`.
-- `waren.ts`: die Waren im Regal, `bilder.ts`: die Bilder neben den Tipps; Kontur und Schatten setzt `ware.tsx`.
+- `waren.ts`: die Waren, `aufgabenbilder.ts`: die Bilder der Aufgaben, `bilder.ts`: die neben den Tipps;
+  Kontur und Schatten setzt `ware.tsx`. Ein neues Aufgabenbild braucht seine Wörter und seine Farbe in
+  `lib/symbol.ts`.
 - `icon.tsx`: der Zeichensatz der Oberfläche, feiner Strich, höchstens eine gefüllte Stelle.
-- Farben stehen als `light-dark()` in `grund.css`. Bewegt werden nur `transform` und `opacity`; Langsames
-  im Hintergrund läuft in Stufen (`steps`), das schont den Akku.
+- Farben stehen als `light-dark()` in `grund.css`. Bewegung geht in die Tiefe: Karten klappen, Münzen
+  drehen sich, Blätter reissen nach vorn ab (`perspective`). Bewegt werden nur `transform` und `opacity`,
+  dazu die Höhe einer Zeile, die geht; Langsames im Hintergrund läuft in Stufen (`steps`), das schont den Akku.
+- Klassennamen gelten überall. `tag`, `heute`, `woche`, `tage`, `nacht` sind vergeben: Wie alt etwas ist,
+  steht deshalb in `data-alter`.
 
 ## Regeln
 
