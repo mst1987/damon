@@ -1,0 +1,170 @@
+/*
+ * Die Ameise. Stimmungen (`.m`), Nummern (`.n`) und alles, was den ganzen Körper
+ * bewegt (`.all`), teilt sie sich mit Damon (`figur.css`, `nummern.css`). Ihre
+ * Gelenke sind eigene: `.haupt`, `.brust`, `.leib`, `.fuehler` mit `.geissel`,
+ * `.lauf` für die vier Laufbeine, `.vorn` mit `.unten` und `.stab` für die freien.
+ * Wie dort gilt: aussen die Haltung, innen (`.takt`) die Bewegung.
+ */
+
+/* Mit ihr färben sich die warmen Stellen der Oberfläche. Rot bleibt, was drängt. */
+[data-figur="ameise"] {
+  --glut: #9d7bee; --pfirsich: #dccdff; --akzent: light-dark(#3a1d3f, #dccdff); --haupt: #6b47c2;
+  --strahl: #8d6be0; --strahl-hell: #cdb8ff; --fokus: light-dark(#6b47c2, #c9b3ff);
+}
+/* Flieder ginge im Himmel unter, Gold nicht. */
+[data-figur="ameise"] .wordmark i { background: #ffd24d; }
+/* Links von ihr ist der Stab, die kleine Sprechblase rückt ein Stück ab. */
+.platz-links .figur:has(.ameise) + .sagt { margin-right: 15px; }
+
+.ameise .haupt, .ameise .haupt > .takt { transform-origin: 104px 126px; }
+.ameise .brust, .ameise .brust > .takt { transform-origin: 114px 178px; }
+.ameise .leib, .ameise .leib > .takt { transform-origin: 141px 166px; }
+.ameise .fuehler, .ameise .fuehler > .takt { transform-origin: 83px 39px; }
+.ameise .geissel, .ameise .geissel > .takt { transform-origin: 67px -2px; }
+.ameise .vorn.links { transform-origin: 100px 142px; }
+.ameise .links .unten, .ameise .links .unten > .takt { transform-origin: 69px 158px; }
+.ameise .stab, .ameise .stab > .takt { transform-origin: 35px 146px; }
+.ameise .vorn.rechts { transform-origin: 130px 142px; }
+.ameise .rechts .unten, .ameise .rechts .unten > .takt { transform-origin: 152px 156px; }
+.ameise :is(.haupt, .brust, .leib, .fuehler, .geissel, .vorn, .unten, .stab, .lauf) { transition: rotate .42s var(--feder), translate .42s var(--feder), scale .42s var(--feder), opacity .2s; }
+
+/* Ist nichts los: atmen, den Kopf wiegen, mit den Fühlern tasten, jeder für sich. */
+.haupt > .takt { animation: neigen 4.8s ease-in-out infinite; }
+.brust > .takt { animation: atmen 3.6s ease-in-out infinite; }
+.leib > .takt { animation: pumpen 3.6s ease-in-out infinite; }
+.fuehler > .takt { animation: tasten 3.4s ease-in-out infinite; }
+.zwei > .takt { animation-delay: -1.9s; }
+.geissel > .takt { animation: zucken 4.2s ease-in-out infinite; }
+.zwei .geissel > .takt { animation-delay: -2.3s; }
+.offen { animation: blinzeln-auf 4.4s steps(1) infinite; }
+.lid { opacity: 0; animation: blinzeln-zu 4.4s steps(1) infinite; }
+.ameise .stab > .takt { animation: wiegen 3.6s ease-in-out infinite; }
+.ameise .glitzer path { animation: funkeln 1.9s ease-in-out infinite; }
+.ameise .glitzer .g2 { animation-delay: -.7s; }
+.ameise .glitzer .g3 { animation-delay: -1.3s; }
+.ameise .plappern { transform-origin: 100px 101px; }
+.ameise .maul { transform-origin: 100px 105px; }
+.ameise .blase { transform-origin: 104px 108px; }
+.ameise .rufen { transform-origin: 108px 110px; }
+/* Kommt sie an, trippeln alle sechs. */
+.figur .lauf { animation: trippeln .2s ease-in-out 6 alternate; }
+.figur .lauf.b { animation-direction: alternate-reverse; }
+
+/* Arbeitet: Sie zaubert, die Funken kreisen um den Stern. */
+.ameise.arbeitet .vorn.links { rotate: 20deg; }
+.ameise.arbeitet .links .unten { rotate: 14deg; }
+.ameise.arbeitet .stab { rotate: -46deg; }
+.ameise.arbeitet .stab > .takt { animation: ruehren .7s linear infinite; }
+.ameise.arbeitet .haupt { rotate: -4deg; }
+.ameise.arbeitet .geissel > .takt { animation: zucken .9s ease-in-out infinite; }
+.wirbel { animation: drehen 1.4s linear infinite; }
+
+/* Erinnert: Der Stab wedelt hoch über dem Kopf, die andere Pfote ruft. */
+.ameise.erinnert .vorn.links { rotate: 24deg; }
+.ameise.erinnert .links .unten { rotate: 14deg; }
+.ameise.erinnert .stab { rotate: -50deg; }
+.ameise.erinnert .stab > .takt { animation: wedeln-stab .42s ease-in-out infinite alternate; }
+.ameise.erinnert .vorn.rechts { rotate: -60deg; }
+.ameise.erinnert .rechts .unten { rotate: 97deg; }
+.ameise.erinnert .haupt { rotate: -4deg; }
+.ameise.erinnert .haupt > .takt { animation-duration: 1.7s; }
+
+/* Fertig: Luftsprung, alle Beine von sich. */
+.ameise:is(.fertig, .gaehnen, .draengeln) .vorn.links { rotate: 30deg; }
+.ameise:is(.fertig, .gaehnen, .draengeln) .stab { rotate: -49deg; }
+.ameise:is(.fertig, .gaehnen, .draengeln) .vorn.rechts { rotate: -75deg; }
+.ameise:is(.fertig, .gaehnen, .draengeln) .rechts .unten { rotate: -125deg; }
+.ameise.fertig .lauf { rotate: 13deg; }
+.ameise.fertig .lauf + .lauf { rotate: -13deg; }
+.ameise.fertig .leib > .takt { animation: wackeln .45s ease-in-out infinite; }
+
+/* Schläft: Der Kopf liegt auf den Pfoten, ein Blatt ist die Decke, der Stern glimmt. */
+.ameise.schlaeft .haupt { translate: -2px 85px; rotate: 3deg; }
+.ameise.schlaeft .haupt > .takt { animation: schlafen 4.4s ease-in-out infinite; }
+.ameise.schlaeft .brust { translate: 14px 46px; }
+.ameise.schlaeft .leib { translate: 0 23px; rotate: 6deg; }
+.ameise.schlaeft .laeufe, .ameise.schlaeft .vorn { opacity: 0; }
+.ameise.schlaeft .schatten { transform-box: fill-box; transform-origin: center; scale: 1.3 1; translate: 12px 0; }
+.ameise .laeufe { transition: opacity .2s; }
+.decke > .takt { transform-origin: 170px 222px; animation: atmen 4.4s ease-in-out infinite; }
+.ameise.schlaeft .fuehler { rotate: -34deg; }
+.ameise.schlaeft .geissel { rotate: -16deg; }
+.ameise.schlaeft .fuehler > .takt, .ameise.schlaeft .geissel > .takt { animation: tasten 7s ease-in-out infinite; }
+.ameise .nachtlicht .glitzer path { animation-duration: 4.4s; }
+
+/* Die gemeinsamen Nummern. */
+.putzen .n.putzen, .krabbeln .n.krabbeln { opacity: 1; visibility: visible; transition: opacity .16s; }
+.ameise:is(.putzen, .krabbeln, .zaubern) .gesicht > .m { opacity: 0; visibility: hidden; }
+.ameise.umsehen .haupt > .takt { animation: kopfdrehen 3.8s ease-in-out; }
+.ameise.redet .vorn.links { rotate: 12deg; }
+.ameise.redet .links .unten { rotate: 8deg; }
+.ameise.redet .stab { rotate: -27deg; }
+.ameise.redet .stab > .takt { animation: betonen .65s ease-in-out 4 alternate; }
+.ameise.redet .haupt > .takt { animation: nicken-takt .65s ease-in-out 4 alternate; }
+.ameise.niesen .haupt > .takt { animation: niesen 3s ease-in-out; }
+.ameise.niesen .fuehler > .takt { animation: peitschen 3s ease-in-out; }
+.ameise.niesen .vorn.rechts { rotate: -60deg; }
+.ameise.niesen .rechts .unten { rotate: 101deg; }
+.ameise.schwindlig .stab { rotate: -40deg; }
+.ameise.tanzen .vorn.links { animation: armwelle-l .84s ease-in-out infinite; }
+.ameise.tanzen .vorn.rechts { animation: armwelle-r .84s ease-in-out -.42s infinite; }
+/* Musik: Sie dirigiert und wippt. */
+.ameise.musik .vorn.links { rotate: 14deg; }
+.ameise.musik .links .unten { rotate: 8deg; }
+.ameise.musik .stab { rotate: -22deg; }
+.ameise.musik .stab > .takt { animation: dirigieren 1.04s ease-in-out infinite; }
+.ameise.musik .haupt > .takt { animation: nicken-takt .52s ease-in-out infinite alternate; }
+.ameise.musik .leib > .takt { animation: wackeln 1.04s ease-in-out infinite; }
+
+/* Putzen: Die rechte Pfote holt den Fühler herunter und streicht ihn aus, wie es Ameisen tun. */
+.ameise.putzen .zwei { rotate: -82deg; }
+.ameise.putzen .zwei > .takt, .ameise.putzen .zwei .geissel > .takt { animation: ausstreichen 1.3s ease-in-out infinite; }
+.ameise.putzen .vorn.rechts { rotate: -95deg; scale: 1.1; }
+.ameise.putzen .rechts .unten { rotate: -113deg; }
+.ameise.putzen .rechts .unten > .takt { animation: streichen 1.3s ease-in-out infinite; }
+.ameise.putzen .haupt { rotate: 5deg; }
+
+/* Krabbeln: ein kurzer Lauf hin und zurück, die Fühler suchen voraus. */
+.ameise.krabbeln .all { animation: krabbeln 4.4s ease-in-out; }
+.ameise.krabbeln .lauf { animation: trippeln .13s ease-in-out infinite alternate; }
+.ameise.krabbeln .lauf.b { animation-direction: alternate-reverse; }
+.ameise.krabbeln .haupt > .takt { animation: nicken-takt .26s ease-in-out infinite alternate; }
+.ameise.krabbeln .fuehler > .takt { animation: tasten .52s ease-in-out infinite; }
+
+/* Zaubern: ausholen, ein Bogen mit Funkenspur, und schon ist etwas da. */
+.zaubern .n.zaubern { visibility: visible; animation: strahlt 5.2s steps(1); }
+.ameise.zaubern .gesicht > .m.bereit { opacity: 1; visibility: visible; animation: strahlt-nicht 5.2s steps(1); }
+.ameise.zaubern .vorn.links { animation: ausholen 5.2s ease-in-out; }
+.ameise.zaubern .stab { animation: schwung 5.2s ease-in-out; }
+.ameise.zaubern .haupt > .takt { animation: staunt-hoch 5.2s ease-in-out; }
+.funkenspur > g { animation: aufleuchten .5s ease-out backwards; }
+.paff { opacity: 0; transform-box: view-box; transform-origin: 8px 14px; animation: puffen 5.2s linear; }
+.herbei { transform-origin: 8px 14px; animation: erscheinen 5.2s ease-in-out both; }
+.herbei > .takt { transform-origin: 8px 14px; animation: schweben 1.5s ease-in-out infinite; }
+
+@keyframes blinzeln-auf { 0% { opacity: 1; } 46% { opacity: 0; } 49% { opacity: 1; } 93% { opacity: 0; } 95.5% { opacity: 1; } }
+@keyframes blinzeln-zu { 0% { opacity: 0; } 46% { opacity: 1; } 49% { opacity: 0; } 93% { opacity: 1; } 95.5% { opacity: 0; } }
+@keyframes neigen { 0%, 100% { transform: rotate(-1.6deg); } 50% { transform: translateY(2px) rotate(1.6deg); } }
+@keyframes pumpen { 50% { transform: rotate(-3deg) scale(1.025); } }
+@keyframes wackeln { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(7deg); } }
+@keyframes tasten { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(6deg); } }
+@keyframes zucken { 0%, 58%, 100% { transform: none; } 66% { transform: rotate(-15deg); } 74% { transform: rotate(7deg); } 82% { transform: rotate(-9deg); } 90% { transform: rotate(3deg); } }
+@keyframes trippeln { from { transform: rotate(-9deg); } to { transform: translateY(-3px) rotate(9deg); } }
+@keyframes wiegen { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
+@keyframes wedeln-stab { from { transform: rotate(-16deg); } to { transform: rotate(10deg); } }
+@keyframes ruehren { 0%, 100% { transform: translate(3px, 0) rotate(5deg); } 25% { transform: translate(0, 3px) rotate(0deg); } 50% { transform: translate(-3px, 0) rotate(-7deg); } 75% { transform: translate(0, -3px) rotate(0deg); } }
+@keyframes armwelle-l { 0%, 100% { rotate: 2deg; } 50% { rotate: 34deg; } }
+@keyframes armwelle-r { 0%, 100% { rotate: -30deg; } 50% { rotate: -84deg; } }
+@keyframes peitschen { 0% { transform: none; } 42%, 58% { transform: rotate(-16deg); } 62%, 68% { transform: rotate(24deg); } 74% { transform: rotate(-10deg); } 82% { transform: rotate(6deg); } 100% { transform: none; } }
+@keyframes dirigieren { 0%, 100% { transform: rotate(-16deg); } 25% { transform: rotate(9deg) translateY(-3px); } 50% { transform: rotate(-24deg) translateY(2px); } 75% { transform: rotate(5deg); } }
+@keyframes ausstreichen { 0%, 100% { transform: none; } 50% { transform: rotate(-9deg); } }
+@keyframes streichen { 0%, 100% { transform: rotate(14deg); } 50% { transform: rotate(-16deg); } }
+@keyframes krabbeln { 0%, 100% { transform: none; } 22%, 34% { transform: translateX(-26px) rotate(-1deg); } 62%, 76% { transform: translateX(22px) rotate(1deg); } }
+@keyframes ausholen { 0%, 100% { rotate: 0deg; } 9%, 13% { rotate: -14deg; } 24%, 84% { rotate: 22deg; } }
+@keyframes schwung { 0%, 100% { rotate: 0deg; } 9%, 13% { rotate: -52deg; } 24% { rotate: -8deg; } 30%, 84% { rotate: -34deg; } }
+@keyframes staunt-hoch { 0%, 100% { transform: none; } 9%, 13% { transform: translateY(3px) rotate(-5deg); } 26%, 84% { transform: translateY(-2px) rotate(-4deg); } 55% { transform: rotate(-2deg); } }
+@keyframes strahlt { 0% { opacity: 0; } 27%, 86% { opacity: 1; } 87%, 100% { opacity: 0; } }
+@keyframes strahlt-nicht { 0% { opacity: 1; } 27%, 86% { opacity: 0; } 87%, 100% { opacity: 1; } }
+@keyframes aufleuchten { 0% { opacity: 0; transform: scale(.2); } 30% { opacity: 1; transform: scale(1.2); } 100% { opacity: 0; transform: scale(.6); } }
+@keyframes puffen { 0%, 25% { opacity: 0; transform: scale(.4); } 26% { opacity: 1; } 33%, 84% { opacity: 0; transform: scale(1.1); } 85% { opacity: 1; transform: scale(.6); } 91%, 100% { opacity: 0; transform: scale(1.05); } }
+@keyframes erscheinen { 0%, 25% { transform: scale(0) rotate(-120deg); } 31% { transform: scale(1.24) rotate(10deg); } 35%, 80% { transform: none; } 83% { transform: scale(1.16); } 86%, 100% { transform: scale(0) rotate(60deg); } }

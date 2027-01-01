@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 
 import { createTask, editTask, laterTask, moveTask, scheduleTask, skipTask } from "@/aktionen";
 import { Sheet } from "@/components/blatt";
@@ -34,6 +34,15 @@ export function TaskSheet({ now }: { now: Now }) {
       ))}
     </Sheet>
   );
+}
+
+/** Ein Verweis wie `/?aufgabe=…`, etwa aus dem Widget, öffnet gleich ihr Blatt. Danach ist die Adresse wieder die alte. */
+export function LinkedTask({ item }: { item: PlanItem }) {
+  useEffect(() => {
+    openTask(item);
+    window.history.replaceState(null, "", "/");
+  }, [item]);
+  return null;
 }
 
 /** Führt etwas aus und schliesst das Blatt, wenn es geklappt hat. */

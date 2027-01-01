@@ -4,6 +4,7 @@ import { checkOwnRequest } from "@/lib/auth";
 import * as handeln from "@/lib/handeln";
 import { loadToday } from "@/lib/heute";
 import { CARD_TAG } from "@/lib/karte";
+import { withIcon } from "@/lib/push";
 import { nextCard } from "@/lib/wecker";
 
 export const runtime = "nodejs";
@@ -31,5 +32,5 @@ export async function POST(request: Request) {
   revalidatePath("/", "layout");
 
   const card = outcome.ok && text("tag") === CARD_TAG ? nextCard(await loadToday()) : null;
-  return Response.json({ ok: outcome.ok, karte: card }, { status: outcome.ok ? 200 : 409 });
+  return Response.json({ ok: outcome.ok, karte: card && withIcon(card) }, { status: outcome.ok ? 200 : 409 });
 }

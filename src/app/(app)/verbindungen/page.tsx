@@ -6,12 +6,13 @@ import { Icon, type IconName } from "@/components/icon";
 import { Install } from "@/components/installieren";
 import { CopyField } from "@/components/kopieren";
 import { PushSwitch } from "@/components/push-schalter";
-import { FrequencyChoice, Toggle } from "@/components/schalter";
+import { FigurePick, FrequencyChoice, Toggle } from "@/components/schalter";
 import { Act } from "@/components/tun";
 import { setting } from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
 import { hasClaude } from "@/lib/claude";
 import { EVENING_TIME, FOLLOW_UP_MINUTES, MORNING_TIME } from "@/lib/erinnerung";
+import { currentFigure } from "@/lib/figur";
 import { MESSAGES_PER_DAY } from "@/lib/gespraech";
 import { loadHousehold } from "@/lib/haushalt";
 import { ideasOn } from "@/lib/ideen";
@@ -53,6 +54,8 @@ export default async function MorePage() {
   return (
     <div className="seite mehr">
       <header className="seitenkopf"><h1>Mehr</h1></header>
+
+      <Group icon="figur" title="Deine Figur"><FigurePick value={currentFigure()} /></Group>
 
       <Group icon="glocke" title="Hinweise">
         {publicKey ? <PushSwitch publicKey={publicKey} /> : <p className="gedaempft">Noch nicht eingerichtet: In der .env fehlen die VAPID-Schlüssel.</p>}

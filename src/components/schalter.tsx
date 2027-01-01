@@ -2,7 +2,9 @@
 
 import { useOptimistic, useTransition } from "react";
 
-import { setFrequency, setSwitch } from "@/aktionen";
+import { setFigure, setFrequency, setSwitch } from "@/aktionen";
+import { Body } from "@/components/figur";
+import type { FigureName } from "@/components/kopf";
 import { perform } from "@/components/laeuft";
 import type { Frequency } from "@/lib/vorschlag";
 
@@ -40,6 +42,34 @@ export function FrequencyChoice({ value }: { value: Frequency }) {
             onChange={() => start(async () => { show(choice); await perform(() => setFrequency(choice), { quiet: true }); })}
           />
           <span>{label}</span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
+
+const FIGURES: [FigureName, string, string][] = [["damon", "Damon", "mit Hörnern"], ["ameise", "Ameise", "mit Zauberstab"]];
+
+/** Wer auf der Bühne steht. Die neue Figur freut sich kurz. */
+export function FigurePick({ value }: { value: FigureName }) {
+  const [shown, show] = useOptimistic(value);
+  const [, start] = useTransition();
+  return (
+    <fieldset className="figuren">
+      <legend className="nur-vorlesen">Figur</legend>
+      {FIGURES.map(([figure, name, look]) => (
+        <label key={figure}>
+          <input
+            type="radio"
+            name="figur"
+            checked={shown === figure}
+            onChange={() => start(async () => { show(figure); await perform(() => setFigure(figure), { quiet: true, celebrate: true }); })}
+          />
+          <span>
+            <Body figure={figure} mood="bereit" />
+            <b>{name}</b>
+            <small>{look}</small>
+          </span>
         </label>
       ))}
     </fieldset>

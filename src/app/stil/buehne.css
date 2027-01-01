@@ -109,7 +109,7 @@
 .rede > footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 42px; padding-right: 74px; }
 .rede:only-child > footer { padding-right: 0; }
 .rede:only-child > footer:empty { display: none; }
-.rede .knopf { background: #c2391d; color: #fff; }
+.rede .knopf { background: var(--haupt); color: #fff; }
 .rede .knopf.leise { background: #eee3f2; color: #2a1530; }
 .nacht .rede .knopf.leise { background: #ddcdec; }
 /* Angenommen fliegt es davon, abgelehnt schrumpft es weg. */

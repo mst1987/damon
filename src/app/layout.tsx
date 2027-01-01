@@ -3,6 +3,7 @@ import "@fontsource-variable/jetbrains-mono";
 import "./stil/grund.css";
 import "./stil/figur.css";
 import "./stil/nummern.css";
+import "./stil/ameise.css";
 import "./stil/buehne.css";
 import "./stil/seiten.css";
 import "./stil/einkauf.css";
@@ -13,7 +14,6 @@ import type { Metadata, Viewport } from "next";
 export const metadata: Metadata = {
   title: { default: "Damon", template: "%s · Damon" },
   description: "Dein Tag, von Damon geplant.",
-  manifest: "/manifest.webmanifest",
   icons: { icon: "/icon.svg", apple: "/icons/apple-180.png" },
   appleWebApp: { capable: true, title: "Damon", statusBarStyle: "default" },
   robots: { index: false, follow: false },

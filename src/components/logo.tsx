@@ -1,19 +1,55 @@
+"use client";
+
 import { useId } from "react";
 
+import { useFigure } from "@/components/haut";
 import {
-  GLASS, GLASS_DARK, GLASS_LIGHT, GLOW, HEAD_BOX, HORN, HORN_SHADE, HOT, INK, PLATE, RED, RED_DARK, SCREEN, SKIN, SKIN_DARK,
-  SKIN_SIDE,
+  ANT, GLASS, GLASS_DARK, GLASS_LIGHT, GLOW, HEAD_BOX, HORN, HORN_SHADE, HOT, INK, PLATE, RED, RED_DARK, SCREEN, SKIN, SKIN_DARK,
+  SKIN_SIDE, type FigureName,
 } from "@/components/kopf";
 
 const MIRROR = "translate(214 0) scale(-1 1)";
 const BOX = `${HEAD_BOX.x} ${HEAD_BOX.y} ${HEAD_BOX.size} ${HEAD_BOX.size}`;
 const round = { strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
-/**
- * Der Kopf: ein Terminal mit Hörnern, auf dem Schirm die Eingabezeile. Klein
- * bleiben nur Kontur und Flächen stehen, gross kommen Schatten und Glanz dazu.
- */
-export function Logo({ size = 32 }: { size?: number }) {
+/** Der Kopf der gewählten Figur. Klein bleiben nur Kontur und Flächen stehen, gross kommen Schatten und Glanz dazu. */
+export function Logo({ size = 32, figure }: { size?: number; figure?: FigureName }) {
+  const chosen = useFigure();
+  return (figure ?? chosen) === "ameise" ? <AntHead size={size} /> : <DamonHead size={size} />;
+}
+
+function AntHead({ size }: { size: number }) {
+  const id = useId();
+  const small = size < 40, w = small ? 6.6 : 4.4;
+  const feeler = `${ANT.shaft}${ANT.whip}`;
+  return (
+    <svg className="logo" aria-hidden="true" width={size} height={size} viewBox={`${ANT.box.x} ${ANT.box.y} ${ANT.box.size} ${ANT.box.size}`}>
+      <clipPath id={id}><path d={ANT.head} /></clipPath>
+      <path d={ANT.head} fill={ANT.dark} />
+      <g clipPath={`url(#${id})`}><path d={ANT.head} fill={ANT.base} transform={small ? undefined : "translate(-4 -7)"} /></g>
+      {!small && <path d={ANT.shine} fill="none" stroke="#fff" strokeWidth="4.4" {...round} />}
+      <path d={ANT.head} fill="none" stroke={INK} strokeWidth={w} />
+      {[undefined, "translate(200 0) scale(-1 1)"].map((transform) => (
+        <g key={transform ?? "links"} transform={transform} fill="none" {...round}>
+          <path d={feeler} stroke={INK} strokeWidth={6 + 1.6 * w} /><path d={ANT.club} stroke={INK} strokeWidth={9 + 1.6 * w} />
+          <path d={feeler} stroke={ANT.base} strokeWidth="6" /><path d={ANT.club} stroke={ANT.leg} strokeWidth="9" />
+        </g>
+      ))}
+      {[70, 130].map((x) => (
+        <g key={x} transform={`translate(${x} 85)`}>
+          <ellipse rx={small ? 16 : 14.5} ry={small ? 20 : 18.5} fill={INK} />
+          {!small && <path d="M-10.8 5A11 13.8 0 0 0 10.8 5Q0 11.5 -10.8 5Z" fill={ANT.eye} />}
+          <ellipse cx="-4" cy="-7" rx={small ? 7 : 6} ry={small ? 8 : 7} fill="#fff" />{!small && <circle cx="5.4" cy="7.4" r="3" fill="#fff" />}
+        </g>
+      ))}
+      <ellipse cx="60.5" cy="107.5" rx="9" ry="6.2" fill={ANT.blush} /><ellipse cx="139.5" cy="107.5" rx="9" ry="6.2" fill={ANT.blush} />
+      <path d="M90 104Q100 114 110 104" fill="none" stroke={INK} strokeWidth={small ? 6 : 4} {...round} />
+    </svg>
+  );
+}
+
+/** Ein Terminal mit Hörnern, auf dem Schirm die Eingabezeile. */
+function DamonHead({ size }: { size: number }) {
   const id = useId();
   if (size < 40) {
     return (

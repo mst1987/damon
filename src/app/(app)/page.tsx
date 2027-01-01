@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { closeDay, completeTask, laterTask } from "@/aktionen";
-import { NewTask } from "@/components/aufgabenblatt";
+import { LinkedTask, NewTask } from "@/components/aufgabenblatt";
 import { Stage } from "@/components/buehne";
 import { Icon } from "@/components/icon";
 import { Wordmark } from "@/components/logo";
@@ -25,18 +25,21 @@ export const dynamic = "force-dynamic";
 const reason = ({ source, time }: PlanItem, now: Now) =>
   `${source === "haushalt" ? "Haushalt, " : ""}${time! > now.time ? `gleich um ${time}` : `jetzt dran, seit ${time}`}`.replace(/^./, (letter) => letter.toUpperCase());
 
-export default async function TodayPage() {
+export default async function TodayPage({ searchParams }: { searchParams: Promise<{ aufgabe?: string }> }) {
   await requireLogin();
+  const { aufgabe } = await searchParams;
   const { now, household, open, done, closed, upcoming, ahead, suggestions, ideas, lines } = await loadToday();
   const due = closed ? null : dueNow(open, now);
   const mood = moodFor({ due: due !== null, openCount: open.length, doneCount: done.length, closed });
   const home = household.status === "da" ? household.data : null;
   const [fromHome, own] = [open.filter(({ source }) => source === "haushalt"), open.filter(({ source }) => source === "damon")];
+  const wanted = aufgabe ? [...open, ...upcoming, ...ahead].find(({ id }) => id === aufgabe) : undefined;
   const publicKey = pushKey();
   const tomorrowMeal = home?.meals.find(({ day }) => day === addDays(now.day, 1));
 
   return (
     <div className="heute">
+      {wanted && <LinkedTask item={wanted} />}
       <Stage
         mood={mood}
         phase={closed ? "nacht" : phaseOf(now.time)}

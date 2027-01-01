@@ -2,7 +2,7 @@
 .ware { display: block; overflow: visible; }
 .dazu { display: grid; gap: 10px; }
 .dazu form { display: flex; align-items: center; gap: 6px; padding: 5px 5px 5px 16px; border-radius: 17px; background: var(--flaeche); box-shadow: var(--schatten), 0 0 0 1px var(--linie); }
-.dazu form:focus-within { box-shadow: 0 0 0 2px var(--rot); }
+.dazu form:focus-within { box-shadow: 0 0 0 2px var(--fokus); }
 .dazu input { flex: 1; min-height: 44px; padding: 0; border: 0; outline: 0; background: none; font-size: 17px; }
 .gewohnt { display: flex; gap: 7px; margin: 0 calc(var(--rand) * -1); padding: 2px var(--rand); overflow-x: auto; scrollbar-width: none; }
 .vorrat { display: flex; align-items: center; gap: 7px; height: 42px; padding: 0 13px 0 8px; border: 1px dashed var(--strang); border-radius: 13px; background: none; white-space: nowrap; font-size: 15px; font-weight: 520; cursor: pointer; transition: scale .35s var(--feder); }
