@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { dailyDue, dueReminders, eveningText, morningText } from "@/lib/erinnerung";
 import { checkRoutine, checkTask } from "@/lib/eingabe";
-import { dayLine, isLate, moodFor, pickNext, sortPlan, type PlanItem } from "@/lib/plan";
+import { dayLine, dueNow, firstFixed, isLate, missedToday, moodFor, sortPlan, type PlanItem } from "@/lib/plan";
 import { addDays, dayChoices, isDay, mondayOf, nextMonday, postponeTime, relativeDay, weekday } from "@/lib/zeit";
 
 const NOW = { day: "2027-01-07", time: "10:00" };
@@ -47,25 +47,32 @@ describe("zeit", () => {
   });
 });
 
-describe("pickNext", () => {
-  it("nimmt, was seine Uhrzeit erreicht hat, vor allem anderen", () => {
-    const next = pickNext([item("frei"), item("alt", null, "2027-01-05"), item("neun", "09:00")], NOW);
-    expect(next).toMatchObject({ item: { title: "neun" }, waiting: false });
+describe("dueNow", () => {
+  const due = (...items: PlanItem[]) => dueNow(items, NOW)?.title ?? null;
+
+  it("zeigt etwas mit Uhrzeit von einer Viertelstunde vorher bis zwei Stunden danach", () => {
+    expect(due(item("noch nicht", "10:16"))).toBeNull();
+    expect(due(item("gleich", "10:15"))).toBe("gleich");
+    expect(due(item("gerade", "08:00"))).toBe("gerade");
+    expect(due(item("vorbei", "07:59"))).toBeNull();
   });
 
-  it("zieht eine Uhrzeit eine Viertelstunde vor", () => {
-    expect(pickNext([item("frei"), item("gleich", "10:15")], NOW)?.item.title).toBe("gleich");
-    expect(pickNext([item("frei"), item("später", "10:20")], NOW)?.item.title).toBe("frei");
+  it("lässt alles ohne Uhrzeit und alles von anderen Tagen unten", () => {
+    expect(due(item("frei"), item("alt", null, "2027-01-05"), item("gestern", "10:00", "2027-01-06"))).toBeNull();
   });
 
-  it("holt Liegengebliebenes vor Aufgaben ohne Uhrzeit", () => {
-    expect(pickNext([item("frei"), item("alt", "18:00", "2027-01-05")], NOW)?.item.title).toBe("alt");
+  it("nimmt bei mehreren das, was jetzt am nächsten liegt", () => {
+    expect(due(item("neun", "09:00"), item("zehn", "10:10"))).toBe("zehn");
+    expect(due(item("viertel nach", "10:15"), item("kurz vor zehn", "09:50"))).toBe("kurz vor zehn");
   });
+});
 
-  it("kündigt den nächsten Termin nur an, wenn sonst nichts da ist", () => {
-    expect(pickNext([item("abends", "18:00")], NOW)).toMatchObject({ waiting: true });
-    expect(pickNext([], NOW)).toBeNull();
-  });
+it("findet das Erste mit fester Uhrzeit und was sie längst hinter sich hat", () => {
+  const items = [item("abends", "18:00"), item("mittags", "12:00"), item("früh", "07:00"), item("frei"), item("dann", "07:30", "2027-01-08")];
+  expect(firstFixed(items, NOW)?.title).toBe("mittags");
+  expect(firstFixed(items, { day: "2027-01-08", time: "00:00" })?.title).toBe("dann");
+  expect(firstFixed([item("früh", "07:00")], NOW)).toBeNull();
+  expect(missedToday(items, NOW).map(({ title }) => title)).toEqual(["früh"]);
 });
 
 describe("Tagesbild", () => {
@@ -75,12 +82,12 @@ describe("Tagesbild", () => {
   });
 
   it("wählt Damons Stimmung", () => {
-    const base = { doneCount: 1, closed: false, now: NOW };
-    expect(moodFor({ ...base, open: [], closed: true })).toBe("schlaeft");
-    expect(moodFor({ ...base, open: [] })).toBe("fertig");
-    expect(moodFor({ ...base, open: [], doneCount: 0 })).toBe("bereit");
-    expect(moodFor({ ...base, open: [item("a", "09:00")] })).toBe("erinnert");
-    expect(moodFor({ ...base, open: [item("a", "11:00")] })).toBe("bereit");
+    const base = { due: false, openCount: 2, doneCount: 1, closed: false };
+    expect(moodFor({ ...base, closed: true, due: true })).toBe("schlaeft");
+    expect(moodFor({ ...base, due: true })).toBe("erinnert");
+    expect(moodFor(base)).toBe("bereit");
+    expect(moodFor({ ...base, openCount: 0 })).toBe("fertig");
+    expect(moodFor({ ...base, openCount: 0, doneCount: 0 })).toBe("bereit");
   });
 
   it("nennt, was von früher liegt", () => {
@@ -118,7 +125,8 @@ describe("Erinnerungen", () => {
   it("schweigt, wenn nichts ansteht", () => {
     expect(morningText([])).toBeNull();
     expect(eveningText(0)).toBeNull();
-    expect(morningText(["A", "B", "C"])?.text).toBe("Zuerst: A, dann 2 weitere.");
+    expect(morningText(["A", "B", "C", "D"])?.text).toBe("A, B und 2 weitere.");
+    expect(morningText(["A"], "Ab etwa 15 Uhr regnet es.")).toEqual({ title: "Heute steht eine Sache an", text: "A. Ab etwa 15 Uhr regnet es." });
   });
 });
 

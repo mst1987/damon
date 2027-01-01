@@ -50,7 +50,8 @@ describe("Damon für die Claude-App", () => {
   it("liefert den Stand und hakt ab", async () => {
     const id = aufgaben.createTask({ title: "Steuer", day: NOW.day, time: "09:05" });
     const { structuredContent, content } = await call("heute");
-    expect(structuredContent).toMatchObject({ jetzt: { id, titel: "Steuer", wartet: false }, haushalt_verbunden: false, einkauf: [] });
+    expect(structuredContent).toMatchObject({ jetzt: { id, titel: "Steuer" }, als_naechstes: null, haushalt_verbunden: false, einkauf: [] });
+    expect(structuredContent?.tipps).toContainEqual({ art: "Dein Tag", text: "Bis 09:05 steht nichts Festes an.", bild: "uhr" });
     expect(JSON.parse(content[0].text)).toEqual(structuredContent);
 
     expect((await call("aufgabe_erledigt", { id })).isError).toBe(false);

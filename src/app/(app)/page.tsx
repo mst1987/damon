@@ -10,28 +10,26 @@ import { MiniShelf } from "@/components/regal";
 import { DaySheet } from "@/components/kalenderblatt";
 import { DayList, DoneList, HomeList, LaterList } from "@/components/tagesliste";
 import { Act } from "@/components/tun";
-import { Proposals } from "@/components/vorschlaege";
+import { Proposals, Sayings } from "@/components/vorschlaege";
 import { requireLogin } from "@/lib/auth";
 import { greetingFor, phaseOf, pinsFor } from "@/lib/buehne";
 import { loadToday } from "@/lib/heute";
-import { dayLine, moodFor, pickNext, type PlanItem } from "@/lib/plan";
+import { dayLine, dueNow, moodFor, type PlanItem } from "@/lib/plan";
 import { pushKey } from "@/lib/push";
-import { addDays, formatDay, sinceDay, type Now } from "@/lib/zeit";
+import { salute } from "@/lib/tipps";
+import { addDays, formatDay, type Now } from "@/lib/zeit";
 
 export const dynamic = "force-dynamic";
 
-/** Warum gerade diese Aufgabe oben steht. */
-function reason({ item, waiting }: { item: PlanItem; waiting: boolean }, now: Now): string {
-  if (waiting) return `Als Nächstes, um ${item.time}`;
-  if (item.day && item.day < now.day) return `${item.source === "haushalt" ? "Haushalt, liegt" : "Liegt"} ${sinceDay(item.day, now.day)}`;
-  return item.time ? `Jetzt dran, seit ${item.time}` : item.source === "haushalt" ? "Haushalt, heute dran" : "Jetzt dran";
-}
+/** Warum gerade diese Aufgabe oben steht. Ohne Uhrzeit kommt keine hierher. */
+const reason = ({ source, time }: PlanItem, now: Now) =>
+  `${source === "haushalt" ? "Haushalt, " : ""}${time! > now.time ? `gleich um ${time}` : `jetzt dran, seit ${time}`}`.replace(/^./, (letter) => letter.toUpperCase());
 
 export default async function TodayPage() {
   await requireLogin();
-  const { now, household, open, done, closed, upcoming, ahead, suggestions, ideas } = await loadToday();
-  const next = closed ? null : pickNext(open, now);
-  const mood = moodFor({ open, doneCount: done.length, closed, now });
+  const { now, household, open, done, closed, upcoming, ahead, suggestions, ideas, lines } = await loadToday();
+  const due = closed ? null : dueNow(open, now);
+  const mood = moodFor({ due: due !== null, openCount: open.length, doneCount: done.length, closed });
   const home = household.status === "da" ? household.data : null;
   const [fromHome, own] = [open.filter(({ source }) => source === "haushalt"), open.filter(({ source }) => source === "damon")];
   const publicKey = pushKey();
@@ -39,25 +37,32 @@ export default async function TodayPage() {
 
   return (
     <div className="heute">
-      <Stage mood={mood} phase={closed ? "nacht" : phaseOf(now.time)} now={now} pins={pinsFor(open, done, now.day)} greeting={greetingFor(now, open.length)}>
+      <Stage
+        mood={mood}
+        phase={closed ? "nacht" : phaseOf(now.time)}
+        now={now}
+        pins={pinsFor(open, done, now.day)}
+        greeting={due ? greetingFor(now, open.length) : undefined}
+        speech={!due && !closed && <Sayings lines={lines} now={now} hello={salute(now)} />}
+      >
         <div className="kopfzeile">
           <Wordmark />
           <Link href="/abend" className="glas rund" aria-label="Tag abschließen"><Icon name="abend" /></Link>
           <NewTask className="glas rund"><Icon name="plus" size={26} /></NewTask>
         </div>
-        {next ? (
+        {due ? (
           <>
-            <div className="dran" key={next.item.id}>
-              {next.item.source === "haushalt" && <DaySheet day={next.item.day ?? now.day} today={now.day} size="gross" />}
+            <div className="dran" key={due.id}>
+              {due.source === "haushalt" && <DaySheet day={due.day ?? now.day} today={now.day} size="gross" />}
               <div>
-                <p className="lage">{reason(next, now)}</p>
-                <h1>{next.item.title}</h1>
+                <p className="lage">{reason(due, now)}</p>
+                <h1>{due.title}</h1>
               </div>
             </div>
-            <div className="reihe" key={next.item.id}>
-              <Act action={completeTask.bind(null, next.item.source, next.item.id)} className="knopf haupt" celebrate>Erledigt</Act>
-              <Act action={laterTask.bind(null, next.item.source, next.item.id, 15)} className="knopf glas">15 Min. später</Act>
-              <Link href={`/chat?hilfe=${encodeURIComponent(`${next.item.source}:${next.item.id}`)}`} className="knopf glas nur-zeichen" aria-label="Hilf mir dabei"><Icon name="hilfe" /></Link>
+            <div className="reihe">
+              <Act key={due.id} action={completeTask.bind(null, due.source, due.id)} className="knopf haupt" celebrate>Erledigt</Act>
+              <Act key={`${due.id}-spaeter`} action={laterTask.bind(null, due.source, due.id, 30)} className="knopf glas">30 Min. später</Act>
+              <Link href={`/chat?hilfe=${encodeURIComponent(`${due.source}:${due.id}`)}`} className="knopf glas nur-zeichen" aria-label="Hilf mir dabei"><Icon name="hilfe" /></Link>
             </div>
           </>
         ) : closed ? (
@@ -67,17 +72,7 @@ export default async function TodayPage() {
             <div className="reihe"><Act action={closeDay.bind(null, false)} className="knopf glas">Tag wieder öffnen</Act></div>
           </>
         ) : (
-          <>
-            <p className="lage">{formatDay(now.day)}</p>
-            <h1>{done.length > 0 ? "Alles geschafft" : "Was hast du heute vor?"}</h1>
-            <div className="reihe">
-              {done.length > 0 ? (
-                <Link className="knopf glas" href="/abend">Tag abschließen</Link>
-              ) : (
-                <Link className="knopf glas" href="/chat">Mit Damon planen</Link>
-              )}
-            </div>
-          </>
+          <h1 className="nur-vorlesen">{formatDay(now.day)}</h1>
         )}
       </Stage>
 
@@ -98,7 +93,7 @@ export default async function TodayPage() {
         </div>
 
         <div className="daneben">
-          <Proposals suggestions={suggestions} ideas={ideas} />
+          {due && <Proposals suggestions={suggestions} ideas={ideas} />}
           {home && <MiniShelf articles={home.shopping} cart={home.cart.length} />}
           {home && (home.meal || tomorrowMeal) && (
             <p className="gericht">

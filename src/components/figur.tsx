@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Damon, type Trick } from "@/components/damon";
+import { turnPage, useRound, useTalkative } from "@/components/reden";
 import type { Mood } from "@/lib/plan";
 
 /** Wie lange eine Nummer dauert, in Millisekunden. Die Bewegungen dazu stehen in `nummern.css`. */
 const LENGTH: Record<Trick, number> = {
   umsehen: 3800, gaehnen: 3400, kaugummi: 4600, musik: 6200, jojo: 4800, schoner: 6800, niesen: 3000,
-  draengeln: 2000, salto: 1150, tanzen: 3360, platzt: 3600, hopst: 600, schwindlig: 2900,
+  draengeln: 2000, salto: 1150, tanzen: 3360, platzt: 3600, hopst: 600, schwindlig: 2900, redet: 2600,
 };
 const IDLE: Record<Mood, readonly Trick[]> = {
   bereit: ["umsehen", "gaehnen", "kaugummi", "musik", "jojo", "schoner", "niesen"],
@@ -77,11 +78,30 @@ export function AliveDamon({ mood }: { mood: Mood }) {
   return <Damon mood={mood} trick={turn?.trick} />;
 }
 
-/** Die Figur auf der Bühne. Antippen: Er hüpft und sagt etwas; wer nicht aufhört, macht ihn schwindlig. */
-export function Figure({ mood, greeting }: { mood: Mood; greeting?: string }) {
+/**
+ * Die Figur auf der Bühne. Antippen: Er hüpft und sagt etwas; wer nicht aufhört,
+ * macht ihn schwindlig. Steht über ihm die grosse Sprechblase (`talks`), blättert
+ * ein Tipp darin weiter.
+ */
+export function Figure({ mood, greeting, talks = false }: { mood: Mood; greeting?: string; talks?: boolean }) {
   const [says, setSays] = useState<{ text: string; ms: number } | null>(null);
   const { turn, play } = useTricks(mood, (text) => setSays({ text, ms: 1600 }));
   const taps = useRef<number[]>([]);
+  const round = useRound();
+  const more = useTalkative();
+
+  // Zu jedem neuen Satz bewegt er den Mund, zum ersten sobald er angekommen ist.
+  const speak = useRef(play);
+  useEffect(() => {
+    speak.current = play;
+  });
+  const arrived = useRef(false);
+  useEffect(() => {
+    if (!talks || mood !== "bereit") return;
+    const timer = setTimeout(() => speak.current("redet"), arrived.current ? 0 : 900);
+    arrived.current = true;
+    return () => clearTimeout(timer);
+  }, [talks, round, mood]);
 
   useEffect(() => {
     if (!says) return;
@@ -112,13 +132,14 @@ export function Figure({ mood, greeting }: { mood: Mood; greeting?: string }) {
       return;
     }
     if (turn?.trick === "schwindlig") return;
+    if (talks && more) return turnPage();
     play(mood === "schlaeft" ? "platzt" : pick(["hopst", "hopst", "salto"]));
-    setSays({ text: pick(SAYS[mood], says?.text), ms: 2600 });
+    if (!talks) setSays({ text: pick(SAYS[mood], says?.text), ms: 2600 });
   };
 
   return (
     <>
-      <button type="button" className="figur" aria-label="Damon antippen" onClick={tap}>
+      <button type="button" className="figur" aria-label={talks && more ? "Nächster Tipp von Damon" : "Damon antippen"} onClick={tap}>
         {/* Die neue Runde startet die Bewegung von vorn, auch wenn es dieselbe ist. */}
         <Damon key={turn ? turn.round : "steht"} mood={mood} trick={turn?.trick} />
       </button>

@@ -19,9 +19,8 @@ function Paint({ shape }: { shape: Shape }) {
   return <><path d={d} fill={color} /><path d={d} fill="url(#sichel)" stroke={INK} strokeWidth="1.2" strokeLinejoin="round" /></>;
 }
 
-/** Eine Ware aus dem Regal: Tuschekontur, Farbe, harter Schatten. Die Zeichnungen stehen in `waren.ts`. */
-export function Product({ ware, size = 60 }: { ware: Ware; size?: number }) {
-  const shapes = WAREN[ware] as readonly Shape[];
+/** Ein kleines Bild aus Körpern, Flächen und Strichen: Tuschekontur, Farbe, harter Schatten. */
+export function Drawing({ shapes, size = 60 }: { shapes: readonly Shape[]; size?: number }) {
   return (
     <svg className="ware" aria-hidden="true" width={size} height={size} viewBox="0 0 64 64">
       <g fill={INK} stroke={INK} strokeLinecap="round" strokeLinejoin="round">
@@ -31,3 +30,6 @@ export function Product({ ware, size = 60 }: { ware: Ware; size?: number }) {
     </svg>
   );
 }
+
+/** Eine Ware aus dem Regal. Die Zeichnungen stehen in `waren.ts`. */
+export const Product = ({ ware, size }: { ware: Ware; size?: number }) => <Drawing shapes={WAREN[ware]} size={size} />;

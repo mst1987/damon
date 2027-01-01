@@ -9,13 +9,14 @@ import type { Now } from "@/lib/zeit";
 const HOURS = ["09:00", "12:00", "15:00", "18:00", "21:00"];
 
 /**
- * Damons Bühne: das Rheinufer zur Tageszeit, darüber steht, was jetzt dran ist.
- * Er steht auf der Kaimauer, wo es gerade ist; die Aufgaben mit Uhrzeit sitzen
+ * Damons Bühne: das Rheinufer zur Tageszeit, darüber steht, was gerade ansteht –
+ * oder was Damon dazu sagt (`speech`). Er steht auf der Kaimauer, wo es gerade ist; die Aufgaben mit Uhrzeit sitzen
  * als Zeichen darin. Der gezeichnete Teil sagt nichts, was nicht auch als Text
  * dasteht.
  */
 export function Stage({
   children,
+  speech,
   mood,
   phase,
   now,
@@ -24,6 +25,8 @@ export function Stage({
   greeting,
 }: {
   children: React.ReactNode;
+  /** Die grosse Sprechblase über Damon. */
+  speech?: React.ReactNode;
   mood: Mood;
   phase: Phase;
   now: Now;
@@ -40,14 +43,15 @@ export function Stage({
 
   return (
     <section
-      className={`buehne ${phase} ${stand < 50 ? "platz-rechts" : "platz-links"}${line ? "" : " ohne-linie"}`}
+      className={`buehne ${phase} ${stand < 50 ? "platz-rechts" : "platz-links"}${line ? "" : " ohne-linie"}${speech ? " redet-gerade" : ""}`}
       style={{ "--jetzt": `${share}%`, "--steht": `${stand}%`, "--reihen": rows } as React.CSSProperties}
     >
       <div className="himmel" aria-hidden="true"><i className="gestirn" /></div>
       <Scene />
       {isNewYear(now) && <Fireworks />}
       <div className="inhalt">{children}</div>
-      <div className="steg"><Figure mood={mood} greeting={greeting} /></div>
+      {speech}
+      <div className="steg"><Figure mood={mood} greeting={greeting} talks={Boolean(speech)} /></div>
       <div className="kai" aria-hidden="true">
         {line && <i className="zeiger" />}
         {line && HOURS.map((hour) => (

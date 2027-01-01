@@ -5,13 +5,13 @@
  */
 .damon .n { opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
 .gaehnen .n.gaehnen, .kaugummi .n.kaugummi, .musik .n.musik, .tanzen .n.tanzen, .niesen .n.niesen, .schwindlig .n.schwindlig,
-.schoner .n.schoner, .jojo .n.jojo, .platzt .n.platzt { opacity: 1; visibility: visible; transition: opacity .16s; }
+.schoner .n.schoner, .jojo .n.jojo, .platzt .n.platzt, .redet .n.redet { opacity: 1; visibility: visible; transition: opacity .16s; }
 /* Diese bringen ihr eigenes Gesicht mit. */
 .damon:is(.gaehnen, .kaugummi, .musik, .tanzen, .niesen, .schwindlig, .schoner) .gesicht > .m { opacity: 0; visibility: hidden; }
 
 /* Wo die Hände etwas anderes tun, ist die Tasche leer. */
 .damon:is(.gaehnen, .niesen, .draengeln, .salto, .schoner, .schwindlig) .tasche { opacity: 0; transition-delay: 0s; }
-.damon:is(.jojo, .musik) .tasche { clip-path: inset(0 0 0 50%); }
+.damon:is(.jojo, .musik, .redet) .tasche { clip-path: inset(0 0 0 50%); }
 .damon.musik .tasche { clip-path: inset(0 50% 0 0); }
 
 /* Umsehen: erst links, dann rechts, dabei hebt sich die Braue. */
@@ -83,6 +83,14 @@
 .platzt .n.platzt { opacity: 0; animation: blinzelt 3.6s linear; }
 .platzt .n.knall { animation: knallen-kurz 3.6s linear; }
 
+/* Reden: Der Mund geht auf und zu, eine Hand zeigt auf das Gesagte. */
+.redet .mund { opacity: 0; }
+.redet .links { rotate: 52deg; }
+.redet .links .unterarm { rotate: 92deg; }
+.redet .links .unterarm > .takt { animation: betonen .65s ease-in-out 4 alternate; }
+.redet .kopf > .takt { animation: nicken-takt .65s ease-in-out 4 alternate; }
+.plappern { transform-origin: 106px 104px; animation: plappern .52s steps(1) 5; }
+
 /* Angetippt. */
 .hopst .all { animation: hopsen .6s cubic-bezier(.3, 0, .4, 1); }
 .schwindlig .all { animation: taumeln 1.3s ease-in-out infinite; }
@@ -102,6 +110,8 @@
 @keyframes nicken-takt { from { transform: translateY(-1px) rotate(-3.5deg); } to { transform: translateY(5px) rotate(3.5deg); } }
 @keyframes fusswippen { from { transform: rotate(0); } to { transform: rotate(9deg) translateY(-2px); } }
 @keyframes schnippen { from { transform: rotate(-16deg); } to { transform: rotate(10deg); } }
+@keyframes betonen { from { transform: rotate(-9deg); } to { transform: rotate(8deg); } }
+@keyframes plappern { 0% { transform: none; } 25% { transform: scaleY(.3); } 45% { transform: scale(.82, .8); } 70% { transform: scaleY(.45); } 85% { transform: scale(.92, 1.06); } }
 @keyframes zupfen { 0%, 100% { transform: rotate(-9deg); } 50% { transform: rotate(5deg); } }
 @keyframes jojo { from { transform: translateY(0); } to { transform: translateY(32px); } }
 @keyframes faden { from { transform: scaleY(.05); } to { transform: scaleY(1); } }

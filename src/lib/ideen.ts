@@ -1,13 +1,12 @@
 import "server-only";
 
-import Anthropic from "@anthropic-ai/sdk";
-
 import { finishedSince, ideaAnswers, saveIdeas, type Idea } from "@/lib/alltag";
 import { routineRate, listRoutines, saveSetting, setting, takeTurn } from "@/lib/aufgaben";
-import { CHAT_MODEL, hasClaude, type Ask } from "@/lib/gespraech";
+import { askClaude, CHAT_MODEL, hasClaude, type Ask } from "@/lib/claude";
 import { loadHistory } from "@/lib/haushalt";
 import type { Today } from "@/lib/heute";
 import { parseIdeaAction } from "@/lib/ideen-regeln";
+import { weatherNote } from "@/lib/wetter-regeln";
 import { addDays, formatDay, weekday } from "@/lib/zeit";
 
 /**
@@ -54,7 +53,7 @@ const SCHEMA = {
 const SYSTEM = `Du bist Damon, der persönliche Agent des Nutzers für seinen Tag. Du siehst, wie sein Alltag läuft, und machst ihm höchstens drei Vorschläge für heute und die nächsten Tage. Du sprichst Deutsch und duzt ihn.
 
 Eine gute Idee:
-- stützt sich auf etwas, das in den Daten steht: ein Muster, eine Lücke, etwas Liegengebliebenes, das Essen der Woche, einen Feiertag
+- stützt sich auf etwas, das in den Daten steht: ein Muster, eine Lücke, etwas Liegengebliebenes, das Essen der Woche, das Wetter, einen Feiertag
 - ist klein und lässt sich sofort umsetzen
 - nimmt ihm etwas ab oder macht den Tag angenehmer; auch eine Pause oder etwas Schönes zählt
 - steht nicht schon im Plan, auf der Liste oder unter den abgelehnten Ideen
@@ -86,7 +85,7 @@ export function patterns(entries: readonly { day: string; title: string }[]): st
 }
 
 export function describeDay(
-  today: Pick<Today, "now" | "open" | "upcoming" | "ahead" | "done" | "household" | "usual">,
+  today: Pick<Today, "now" | "open" | "upcoming" | "ahead" | "done" | "household" | "usual" | "weather">,
   history: readonly { day: string; title: string }[]
 ): string {
   const { now, household } = today;
@@ -104,7 +103,9 @@ export function describeDay(
       .map(({ title, day, time, source }) => `- ${title}${day ? `, ${day}` : ", ohne Tag"}${time ? ` ${time}` : ""}${source === "haushalt" ? " (Haushalt)" : ""}`)
       .join("\n") || "- nichts";
 
-  return `Heute ist ${formatDay(now.day)} (${now.day}), ${now.time} Uhr, in Deutschland.
+  const sky = weatherNote(today.weather, now, addDays(now.day, 1));
+
+  return `Heute ist ${formatDay(now.day)} (${now.day}), ${now.time} Uhr, in Deutschland.${sky ? `\nWetter: ${sky}.` : ""}
 
 Heute offen:
 ${items(today.open)}
@@ -148,9 +149,6 @@ export function parseIdeas(answer: string): Omit<Idea, "id">[] {
     return [{ text: text.trim(), reason: typeof grund === "string" ? grund.trim().slice(0, 200) : "", action }];
   });
 }
-
-const askClaude: Ask = (params) =>
-  new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY?.trim(), timeout: 90_000, maxRetries: 1 }).messages.create(params);
 
 /** Holt neue Ideen und ersetzt die alten. `null`: heute ist die Grenze erreicht. */
 export async function findIdeas(today: Today, ask: Ask = askClaude): Promise<number | null> {

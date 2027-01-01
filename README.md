@@ -5,8 +5,10 @@ Hintergrund läuft und seine Arbeit macht.
 
 ## Was er kann
 
-- **Heute:** zeigt die eine Aufgabe, die jetzt dran ist, dazu den ganzen Tag. Abhaken, aufschieben,
-  auf morgen legen, streichen. Alles lässt sich mit „Rückgängig“ zurücknehmen.
+- **Heute:** Oben steht nur, was wirklich ansteht: etwas mit Uhrzeit, von einer Viertelstunde vorher bis
+  zwei Stunden danach. Sonst sagt Damon einen Tipp für den Tag (Wetter, Feiertage und Ladenschluss, das
+  Nächste mit Uhrzeit, Essen) oder macht einen Vorschlag; wischen oder antippen blättert weiter. Darunter
+  der ganze Tag: abhaken, aufschieben, auf morgen legen, streichen. Alles lässt sich zurücknehmen.
 - **Haushalt:** Was im Haushaltshilfer offen ist, steht unter einem eigenen Dach. Ein Kalenderblatt
   zeigt den Tag, an dem es dran war; je länger es liegt, desto dicker der Stapel und röter der Kopf.
 - **Einkauf:** die gemeinsame Liste als Regal. Antippen legt in den Wagen, das Kreuz entfernt.
@@ -15,8 +17,8 @@ Hintergrund läuft und seine Arbeit macht.
   oder streichen.
 - **Routinen:** erscheinen an den gewählten Wochentagen von selbst im Plan.
 - **Hinweise aufs Handy:** morgens der Plan, zur Uhrzeit die Aufgabe, nach 30 Minuten noch einmal,
-  abends der Abschluss. Dazu die stille **Heute-Karte**, die immer das Nächste zeigt. Abhaken geht
-  direkt am Hinweis (Android und PC).
+  abends der Abschluss. Dazu die stille **Heute-Karte** mit dem, was ansteht, oder dem Tipp für den Tag.
+  Abhaken geht direkt am Hinweis (Android und PC).
 - **Vorschläge und Ideen:** Feste Regeln fragen etwa nach einer Uhrzeit für Liegengebliebenes. Einmal
   am Morgen sieht Claude die letzten drei Wochen an und schlägt höchstens drei Dinge vor.
 - **Gespräch:** „Plane meinen Samstag“, „Nimm die Eier von der Liste“, „Hilf mir beim Bad“. Er trägt
@@ -26,6 +28,9 @@ Hintergrund läuft und seine Arbeit macht.
 Damons Gesicht zeigt den Stand: bereit, arbeitet, ruft, jubelt, schläft. Ist nichts los, sucht er
 sich etwas zu tun. Auf der Startseite steht er auf der Tageslinie, wo es gerade ist; der Himmel über
 Köln folgt der Uhrzeit.
+
+Das Wetter kommt von [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), voreingestellt für Köln. Ein anderer
+Ort steht in `WETTER_ORT`.
 
 Noch nicht dabei: Kalender und Mail.
 

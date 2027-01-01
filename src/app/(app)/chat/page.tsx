@@ -9,15 +9,19 @@ import { Tile } from "@/components/zeichen";
 import { ideaById } from "@/lib/alltag";
 import { chatMessages } from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
-import { hasClaude, MAX_MESSAGE } from "@/lib/gespraech";
+import { hasClaude } from "@/lib/claude";
+import { MAX_MESSAGE } from "@/lib/gespraech";
 import { loadToday, type Today } from "@/lib/heute";
 import { isLate } from "@/lib/plan";
 
 export const metadata: Metadata = { title: "Damon" };
 export const dynamic = "force-dynamic";
 
-/** Was ein Knopf anderswo ins Gespräch mitgibt. Der Titel kommt aus dem Plan, nicht aus der Adresse. */
-function opening({ hilfe, idee }: Record<string, string | undefined>, today: Today): string | undefined {
+const ASKED: Record<string, string> = { planen: "Plane meinen Tag", kochen: "Was koche ich heute?", ideen: "Was könnte ich heute angehen?" };
+
+/** Was ein Knopf anderswo ins Gespräch mitgibt. Der Wortlaut kommt von hier, nie aus der Adresse. */
+function opening({ hilfe, idee, frage }: Record<string, string | undefined>, today: Today): string | undefined {
+  if (frage && Object.hasOwn(ASKED, frage)) return ASKED[frage];
   if (hilfe) {
     const [source, id] = [hilfe.slice(0, hilfe.indexOf(":")), hilfe.slice(hilfe.indexOf(":") + 1)];
     const item = [...today.open, ...today.upcoming].find((entry) => entry.source === source && entry.id === id);
@@ -31,9 +35,9 @@ function opening({ hilfe, idee }: Record<string, string | undefined>, today: Tod
 function starters({ open, now, household }: Today): string[] {
   const hard = open.find((item) => isLate(item, now)) ?? open.find((item) => !item.time);
   return [
-    open.length > 1 ? "Plane meinen Tag" : "Was könnte ich heute angehen?",
+    open.length > 1 ? ASKED.planen : ASKED.ideen,
     hard ? `Hilf mir bei „${hard.title}“` : "Ich will eine neue Gewohnheit anfangen",
-    household.status === "da" && !household.data.meal ? "Was koche ich heute?" : "Setz Milch und Brot auf die Liste",
+    household.status === "da" && !household.data.meal ? ASKED.kochen : "Setz Milch und Brot auf die Liste",
   ];
 }
 

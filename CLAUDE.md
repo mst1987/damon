@@ -11,11 +11,17 @@ CSS in `src/app/stil/`. Bewusst kein ORM und kein Tailwind: Der Server ist klein
 
 **Regeln (rein, getestet):** `zeit.ts`, `plan.ts`, `erinnerung.ts`, `eingabe.ts`, `haushalt-daten.ts`,
 `verstehen.ts` („morgen um 11 Arzt“), `artikel.ts` („6 Eier, Milch“), `gewohnheit.ts`, `vorschlag.ts`,
-`karte.ts`, `ware.ts`, `zurueck.ts`, `antwort.ts`, `buehne.ts`, `symbol.ts` – alle in `src/lib/`.
+`karte.ts`, `ware.ts`, `zurueck.ts`, `antwort.ts`, `buehne.ts`, `symbol.ts`, `kalender.ts` (Feiertage in NRW,
+Ladenschluss), `wetter-regeln.ts`, `tipps.ts` – alle in `src/lib/`.
+
+**Was oben steht:** `dueNow` (`plan.ts`) entscheidet, ob etwas ansteht. Nur dann steht eine Aufgabe auf der
+Bühne, auf der Heute-Karte und unter `jetzt` in der Claude-App. Sonst spricht Damon: `linesFor` (`tipps.ts`)
+stellt Tipps, Nachfragen, Vorschläge und Ideen in ihre Reihenfolge. Haushaltsaufgaben drängen sich nicht vor.
 
 **Mit Datenbank oder Netz:** `db.ts` (Schema, Migrationen), `aufgaben.ts`, `alltag.ts`, `haushalt.ts`
 (die Schnittstelle `/api/damon/*` des Haushaltshilfers), `push.ts`, `wecker.ts` (die innere Uhr, einmal
-je Minute, gestartet in `src/instrumentation.ts`), `heute.ts` (der Stand des Tages für alle).
+je Minute, gestartet in `src/instrumentation.ts`), `wetter.ts` (Open-Meteo, zwischengespeichert),
+`claude.ts` (der Zugang zum Modell), `heute.ts` (der Stand des Tages für alle).
 
 - `src/lib/handeln.ts`: **jede Handlung genau einmal.** Knöpfe (`src/aktionen.ts`), Hinweise
   (`api/hinweis`), Gespräch und Claude-App rufen dieselben Funktionen auf. Jede antwortet mit einem
@@ -29,7 +35,8 @@ je Minute, gestartet in `src/instrumentation.ts`), `heute.ts` (der Stand des Tag
 **Oberfläche** (`src/components/`): `tun.tsx` (`Act`, der Knopf für jede Handlung) und `laeuft.ts`
 (`perform`: ausführen, melden, jubeln) sind der einzige Weg, etwas auszulösen. `blatt.tsx` ist das
 Blatt von unten, `kalenderblatt.tsx` der Tag, an dem etwas dran war, `tagesliste.tsx` die Zeilen,
-`regal.tsx` der Einkauf.
+`regal.tsx` der Einkauf. `sprechblase.tsx` ist Damons große Blase, `vorschlaege.tsx` ihr Inhalt, `reden.ts`
+verbindet sie mit der Figur.
 
 ## Zeichenstil
 
@@ -43,7 +50,7 @@ Schatten, ein Glanzlicht, keine Verläufe.** Der Hintergrund (`szene.tsx`) ist g
   eine `transform`-Bewegung läuft. Der Oberarm liegt hinter dem Pulli, der Unterarm davor.
 - `nummern.css` + `figur.tsx`: was er im Leerlauf und beim Antippen tut. Eine neue Nummer braucht ihren
   Namen in `Trick`, ihre Dauer in `LENGTH` und einen Platz in `IDLE`.
-- `waren.ts`: die Waren im Regal; Kontur und Schatten setzt `ware.tsx`.
+- `waren.ts`: die Waren im Regal, `bilder.ts`: die Bilder neben den Tipps; Kontur und Schatten setzt `ware.tsx`.
 - `icon.tsx`: der Zeichensatz der Oberfläche, feiner Strich, höchstens eine gefüllte Stelle.
 - Farben stehen als `light-dark()` in `grund.css`. Bewegt werden nur `transform` und `opacity`; Langsames
   im Hintergrund läuft in Stufen (`steps`), das schont den Akku.

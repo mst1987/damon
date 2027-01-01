@@ -10,5 +10,6 @@ export default defineConfig({
       "server-only": fileURLToPath(new URL("./src/test/server-only.ts", import.meta.url)),
     },
   },
-  test: { include: ["src/**/*.test.ts"], environment: "node" },
+  // Tests gehen nie ins Netz, auch nicht für das Wetter.
+  test: { include: ["src/**/*.test.ts"], environment: "node", env: { WETTER_ORT: "aus" } },
 });

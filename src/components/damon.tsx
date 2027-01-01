@@ -13,7 +13,8 @@ import type { Mood } from "@/lib/plan";
 export type Trick =
   | "umsehen" | "gaehnen" | "kaugummi" | "musik" | "jojo" | "schoner" | "niesen" // im Leerlauf
   | "draengeln" | "salto" | "tanzen" | "platzt" // wenn er ruft, jubelt, schläft
-  | "hopst" | "schwindlig"; // beim Antippen
+  | "hopst" | "schwindlig" // beim Antippen
+  | "redet"; // zu jedem Satz in der Sprechblase
 
 const LABELS: Record<Mood, string> = {
   bereit: "Damon steht bereit",
@@ -135,6 +136,8 @@ function Forearm({ side }: { side: "links" | "rechts" }) {
     <Side side={side}>
       <g className="unterarm"><g className="takt">
         <g transform="translate(3 1.5)">
+          {/* Beim Reden zeigt er mit dem Finger nach oben, zur Sprechblase. */}
+          {side === "links" && <g className="n redet"><Line d="M58 198L56.500 213" w={12.4} /><Line d="M58 198L56.500 213" w={6.800} color={SKIN} /></g>}
           <g className="m erinnert">{side === "links" ? <Hand open /> : <Hand />}</g>
           <g className="m bereit arbeitet fertig schlaeft"><Hand /></g>
         </g>
@@ -261,9 +264,12 @@ export function Damon({ mood, trick = null }: { mood: Mood; trick?: Trick | null
                   <rect x="122" y="67.5" width="7" height="11" rx="3" fill="#fff" /><rect x="132" y="91" width="4" height="4.6" rx="1.8" fill="#fff" />
                 </g>
                 <Line className="braue" d="M116.5 58.5Q129 51.5 142.5 58" color={GLOW} w={4.6} />
-                <Line d="M96 107Q106 114.5 118.5 106" color={GLOW} w={4.4} />
-                <path d="M109.5 111L113 118L117 107.5Z" fill="#fff" />
+                <g className="mund"><Line d="M96 107Q106 114.5 118.5 106" color={GLOW} w={4.4} /><path d="M109.5 111L113 118L117 107.5Z" fill="#fff" /></g>
               </g>
+              <g className="n redet"><g className="plappern">
+                <path d="M94 103.5H119C121.5 103.5 122 105 121.5 107.5C119.5 116.5 114 121 106.5 121S93.500 116.5 91.5 107.5C91 105 91.5 103.5 94 103.5Z" fill="#a8260f" stroke={GLOW} strokeWidth="2.4" />
+                <path d="M97 117Q106.500 109 116 117Q112 121 106.500 121T97 117Z" fill="#ff9d87" /><path d="M111 104.500H117.500L114.400 111Z" fill="#fff" />
+              </g></g>
 
               <g className="m arbeitet">
                 <Line d="M66 65L96 71M144 65L114 71" color={GLOW} w={4.8} />

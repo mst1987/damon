@@ -31,7 +31,7 @@ export default async function EveningPage() {
     <div className="abendseite">
       <Stage
         line={false}
-        mood={first && !closed ? "bereit" : moodFor({ open: [], doneCount: done.length, closed, now })}
+        mood={moodFor({ due: false, openCount: open.length, doneCount: done.length, closed })}
         phase={closed || phaseOf(now.time) === "nacht" ? "nacht" : "abend"}
         now={now}
       >

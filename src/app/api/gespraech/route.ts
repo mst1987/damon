@@ -1,6 +1,7 @@
 import * as aufgaben from "@/lib/aufgaben";
 import { checkOwnRequest } from "@/lib/auth";
-import { converse, describeError, hasClaude, MAX_MESSAGE, MESSAGES_PER_DAY } from "@/lib/gespraech";
+import { hasClaude } from "@/lib/claude";
+import { converse, describeError, MAX_MESSAGE, MESSAGES_PER_DAY } from "@/lib/gespraech";
 import { loadToday } from "@/lib/heute";
 import type { Receipt } from "@/lib/zurueck";
 

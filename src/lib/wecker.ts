@@ -37,11 +37,13 @@ const DO_IT = [
 /** Der Gang zum Einkaufen führt zur Liste, alles andere zum Tag. */
 const pageFor = (title: string) => (symbolFor(title) === "einkauf" ? "/einkauf" : "/");
 
+const firstTip = ({ lines }: Pick<Today, "lines">) => lines.find(({ kind }) => kind === "tipp")?.text;
+
 /** Die Heute-Karte als Nachricht – oder `null`, wenn sich seit der letzten nichts geändert hat. */
-export function nextCard(today: Pick<Today, "open" | "done" | "closed" | "now">): Message | null {
-  const { open, done, closed, now } = today;
+export function nextCard(today: Pick<Today, "open" | "done" | "closed" | "now" | "lines">): Message | null {
+  const { open, done, closed, now, lines } = today;
   if (!cardOn() || now.time < CARD_HOURS.from || now.time > CARD_HOURS.to) return null;
-  const card = dayCard({ open, doneCount: done.length, closed, now });
+  const card = dayCard({ open, doneCount: done.length, closed, now, tip: firstTip({ lines }) });
   if (!card) return null;
   const mark = `${now.day} ${card.title} ${card.text}`;
   if (setting("karte-stand") === mark) return null;
@@ -56,10 +58,16 @@ export function nextCard(today: Pick<Today, "open" | "done" | "closed" | "now">)
   };
 }
 
-/** Von selbst gemeldet wird abwechselnd ein Vorschlag aus festen Regeln und eine Idee. */
-function nudge({ suggestions, ideas }: Today, preferIdea: boolean): Message | null {
+/** Tipps, für die es sich lohnt, das Handy anzustupsen. */
+const WORTH_IT = new Set(["laden", "karneval", "uhr", "wetter"]);
+
+/** Von selbst gemeldet: vormittags ein Tipp, wenn es etwas ändert, sonst abwechselnd Vorschlag und Idee. */
+function nudge({ suggestions, ideas, lines }: Today, time: string): Message | null {
+  const tip = time === "10:30" ? lines.find((line) => line.kind === "tipp" && WORTH_IT.has(line.key)) : undefined;
+  if (tip?.kind === "tipp") return { title: tip.label, text: tip.text, url: tip.link?.href ?? "/", tag: "vorschlag" };
   const [top] = suggestions;
   const [idea] = ideas;
+  const preferIdea = time === "14:00";
   if (idea && (preferIdea || !top)) {
     const talk = idea.action.kind === "tipp";
     return {
@@ -140,13 +148,13 @@ export async function tick(now: Now = nowLocal()): Promise<void> {
   // Wer morgens schon etwas abgehakt hat, kennt seinen Tag.
   if (done.length === 0) {
     await daily("morgen", MORNING_TIME, () => {
-      const text = morningText(open.map((item) => item.title));
+      const text = morningText(open.map((item) => item.title), firstTip(today));
       return text && { ...text, url: "/", tag: "morgen" };
     });
   }
   if (goodMoment(open, now)) {
     for (const time of NUDGE_TIMES[parseFrequency(setting("vorschlaege"))]) {
-      await daily(`vorschlag-${time}`, time, () => nudge(today, time === "14:00"));
+      await daily(`vorschlag-${time}`, time, () => nudge(today, time));
     }
   }
   await daily("abend", EVENING_TIME, () => {

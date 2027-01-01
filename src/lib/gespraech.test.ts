@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as aufgaben from "@/lib/aufgaben";
+import type { Ask } from "@/lib/claude";
 import { openDatabase } from "@/lib/db";
-import { converse, describeError, runTool, systemPrompt, type Ask } from "@/lib/gespraech";
+import { converse, describeError, runTool, systemPrompt } from "@/lib/gespraech";
 import { takeBack } from "@/lib/handeln";
 import { loadToday } from "@/lib/heute";
 import type { Receipt } from "@/lib/zurueck";

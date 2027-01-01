@@ -1,6 +1,7 @@
 import type { HouseholdMark } from "@/lib/aufgaben";
 import type { ReminderTask } from "@/lib/erinnerung";
 import { isDue, type Habit } from "@/lib/gewohnheit";
+import { fitsDay, isDayOff, shopsOpen } from "@/lib/kalender";
 import type { PlanItem } from "@/lib/plan";
 import { addDays, enumerate, toMinutes, weekday, type Now, sinceDay } from "@/lib/zeit";
 
@@ -24,6 +25,8 @@ export const MAX_SUGGESTIONS = 3;
 /** Ab so vielen Artikeln lohnt sich der Weg. */
 export const SHOPPING_THRESHOLD = 5;
 const FIRST_SLOT = toMinutes("08:00");
+/** An freien Tagen fängt niemand um acht an. */
+const FIRST_SLOT_OFF = toMinutes("10:00");
 const LAST_SLOT = toMinutes("20:00");
 const SLOT = 30;
 
@@ -31,8 +34,8 @@ const clock = (minutes: number) =>
   `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
 
 /** Die nächste halbe Stunde, in der noch nichts steht. Nach 20 Uhr ist Schluss. */
-export function freeSlot(taken: readonly string[], now: Now, notBefore = FIRST_SLOT): string | null {
-  const start = Math.max(notBefore, Math.ceil((toMinutes(now.time) + 15) / SLOT) * SLOT);
+export function freeSlot(taken: readonly string[], now: Now, notBefore = 0): string | null {
+  const start = Math.max(notBefore, isDayOff(now.day) ? FIRST_SLOT_OFF : FIRST_SLOT, Math.ceil((toMinutes(now.time) + 15) / SLOT) * SLOT);
   for (let slot = start; slot <= LAST_SLOT; slot += SLOT) {
     if (taken.every((time) => Math.abs(toMinutes(time) - slot) >= SLOT)) return clock(slot);
   }
@@ -59,20 +62,22 @@ export function suggest(input: {
     found.push({ key, ...build(time) });
     taken.push(time);
   };
-  const plan = (item: PlanItem, text: (time: string) => string) =>
+  /** Der erste aus der Reihe, zu dem noch nichts gesagt ist. Immer nur einer: Alles auf einmal wäre eine Mahnung. */
+  const planFirst = (items: readonly PlanItem[], text: (item: PlanItem, time: string) => string) => {
+    const item = items.find(({ source, id, title }) => !input.dismissed.has(`planen:${source}:${id}`) && fitsDay(title, now.day));
+    if (!item) return;
     add(`planen:${item.source}:${item.id}`, (time) => ({
-      text: text(time),
+      text: text(item, time),
       accept: `Ja, um ${time}`,
       action: { kind: "planen", source: item.source, id: item.id, time },
     }));
+  };
 
-  // Das am längsten Liegende zuerst.
-  const late = open.filter((item) => item.day && item.day < now.day);
-  for (const item of [...late].sort((a, b) => a.day!.localeCompare(b.day!))) {
-    plan(item, (time) => `„${item.title}“ liegt ${sinceDay(item.day!, now.day)}. Heute um ${time}?`);
-  }
+  // Das am längsten Liegende. Ist es geplant oder abgelehnt, kommt das nächste dran.
+  const late = open.filter((item) => item.day && item.day < now.day).sort((a, b) => a.day!.localeCompare(b.day!));
+  planFirst(late, (item, time) => `„${item.title}“ liegt ${sinceDay(item.day!, now.day)}. Heute um ${time}?`);
 
-  if (input.shopping >= SHOPPING_THRESHOLD && !open.some((item) => /einkauf/i.test(item.title))) {
+  if (input.shopping >= SHOPPING_THRESHOLD && shopsOpen(now.day) && !open.some((item) => /einkauf/i.test(item.title))) {
     add(
       "einkaufen",
       (time) => ({
@@ -97,12 +102,11 @@ export function suggest(input: {
     });
   }
 
-  for (const item of open.filter((entry) => entry.day === now.day && !entry.time)) {
-    plan(item, (time) => `„${item.title}“ hat noch keine Zeit. Um ${time}?`);
-  }
+  planFirst(open.filter(({ day, time }) => day === now.day && !time), (item, time) => `„${item.title}“ hat noch keine Zeit. Um ${time}?`);
 
-  const idea = open.length <= 1 ? input.someday.find((item) => item.day === null) : undefined;
-  if (idea) plan(idea, (time) => `Heute ist Luft. Wie wäre es um ${time} mit „${idea.title}“?`);
+  if (open.length <= 1) {
+    planFirst(input.someday.filter(({ day }) => day === null), (item, time) => `Heute ist Luft. Wie wäre es um ${time} mit „${item.title}“?`);
+  }
 
   for (const { title, days } of input.repeated) {
     const key = `routine:${title.toLowerCase()}`;

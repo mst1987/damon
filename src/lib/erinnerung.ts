@@ -1,5 +1,5 @@
 import type { PlanItem } from "@/lib/plan";
-import { toMinutes, type Now } from "@/lib/zeit";
+import { enumerateShort, toMinutes, type Now } from "@/lib/zeit";
 
 /**
  * Wann Damon sich meldet – reine Regeln, der Versand steht in `wecker.ts`.
@@ -51,12 +51,12 @@ export function dailyDue(time: string, now: Now, alreadySent: boolean): boolean 
   return !alreadySent && age >= 0 && age <= MAX_AGE_MINUTES;
 }
 
-export function morningText(titles: readonly string[]): { title: string; text: string } | null {
+/** Was ansteht und dazu der Tipp für den Tag. Ohne Aufgaben bleibt es still. */
+export function morningText(titles: readonly string[], tip?: string): { title: string; text: string } | null {
   if (titles.length === 0) return null;
-  const rest = titles.length - 1;
   return {
     title: titles.length === 1 ? "Heute steht eine Sache an" : `Heute stehen ${titles.length} Dinge an`,
-    text: `Zuerst: ${titles[0]}${rest > 0 ? `, dann ${rest} weitere` : ""}.`,
+    text: `${enumerateShort(titles)}.${tip ? ` ${tip}` : ""}`,
   };
 }
 

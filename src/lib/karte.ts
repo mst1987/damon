@@ -1,10 +1,11 @@
-import { pickNext, type PlanItem } from "@/lib/plan";
-import { enumerate, type Now } from "@/lib/zeit";
+import { dueNow, type PlanItem } from "@/lib/plan";
+import { enumerateShort, type Now } from "@/lib/zeit";
 
 /**
- * Die Heute-Karte: eine stille Benachrichtigung, die liegen bleibt und immer
- * das Nächste zeigt – so nah an einem Widget, wie eine Web-App kommt. Verschickt
- * wird sie nur, wenn sich ihr Inhalt ändert.
+ * Die Heute-Karte: eine stille Benachrichtigung, die liegen bleibt – so nah an
+ * einem Widget, wie eine Web-App kommt. Für sie gilt dieselbe Regel wie für die
+ * Bühne: Eine Aufgabe steht erst darauf, wenn sie ansteht, sonst ein Tipp.
+ * Verschickt wird sie nur, wenn sich ihr Inhalt ändert.
  */
 
 export const CARD_TAG = "heute";
@@ -18,19 +19,21 @@ export function dayCard(input: {
   doneCount: number;
   closed: boolean;
   now: Now;
+  /** Der erste Tipp für den Tag (`tipps.ts`). */
+  tip?: string;
 }): Card | null {
-  const { open, doneCount, closed, now } = input;
-  if (closed) return { title: "Feierabend", text: "Bis morgen melde ich mich nicht mehr.", item: null };
-  const next = pickNext(open, now)?.item;
-  if (!next) {
-    if (doneCount === 0) return null;
-    return { title: "Alles geschafft", text: `${doneCount === 1 ? "Eine Sache" : `${doneCount} Dinge`} erledigt.`, item: null };
+  const { open, doneCount, closed, now, tip } = input;
+  const card = (title: string, text: string, item: Card["item"] = null) => ({ title, text, item });
+  if (closed) return card("Feierabend", "Bis morgen melde ich mich nicht mehr.");
+
+  const due = dueNow(open, now);
+  if (due) {
+    const rest = open.filter((item) => item !== due).map(({ title }) => title);
+    return card(`${due.time} ${due.title}`, rest.length > 0 ? `Danach ${enumerateShort(rest)}.` : "Danach ist frei.", { id: due.id, source: due.source });
   }
-  const rest = open.filter((item) => item !== next).map(({ title }) => title);
-  const after = rest.length > 3 ? `${rest.slice(0, 2).join(", ")} und ${rest.length - 2} weitere` : enumerate(rest);
-  return {
-    title: next.time && next.day === now.day ? `${next.time} ${next.title}` : next.title,
-    text: after ? `Danach ${after}.` : "Danach ist frei.",
-    item: { id: next.id, source: next.source },
-  };
+  if (open.length === 0) {
+    if (doneCount > 0) return card("Alles geschafft", `${doneCount === 1 ? "Eine Sache" : `${doneCount} Dinge`} erledigt.`);
+    return tip ? card("Heute steht nichts an", tip) : null;
+  }
+  return card(open.length === 1 ? "Heute noch eine Sache" : `Heute noch ${open.length} Dinge`, tip ?? `${enumerateShort(open.map(({ title }) => title))}.`);
 }

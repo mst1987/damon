@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import * as alltag from "@/lib/alltag";
 import * as aufgaben from "@/lib/aufgaben";
+import type { Ask } from "@/lib/claude";
 import { openDatabase } from "@/lib/db";
-import type { Ask } from "@/lib/gespraech";
 import { acceptIdea, declineIdea } from "@/lib/handeln";
 import { loadToday } from "@/lib/heute";
 import { describeDay, findIdeas, parseIdeas, patterns } from "@/lib/ideen";

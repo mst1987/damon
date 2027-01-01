@@ -10,11 +10,11 @@ export type Shape =
   | readonly ["f", string, string, number?]
   | readonly ["s", string, string, number, number?];
 
-const k = (d: string, color: string): Shape => ["k", d, color];
-const f = (d: string, color: string, opacity?: number): Shape => ["f", d, color, opacity];
-const s = (d: string, color: string, width = 2, opacity?: number): Shape => ["s", d, color, width, opacity];
+export const k = (d: string, color: string): Shape => ["k", d, color];
+export const f = (d: string, color: string, opacity?: number): Shape => ["f", d, color, opacity];
+export const s = (d: string, color: string, width = 2, opacity?: number): Shape => ["s", d, color, width, opacity];
 /** Kreis oder Ellipse als Pfad. */
-const O = (x: number, y: number, r: number, ry = r) => `M${x - r} ${y}a${r} ${ry} 0 1 0 ${2 * r} 0a${r} ${ry} 0 1 0 ${-2 * r} 0Z`;
+export const O = (x: number, y: number, r: number, ry = r) => `M${x - r} ${y}a${r} ${ry} 0 1 0 ${2 * r} 0a${r} ${ry} 0 1 0 ${-2 * r} 0Z`;
 
 const P = "#3a1d3f", W = "#fff", C = "#fff6ec", G = "#6fbf73", GD = "#3f8f55", R = "#f0573a", Y = "#ffcf5a";
 const B = "#5a9be0", BR = "#a8683f", BD = "#6e3f28", L = "#d9cfe0";

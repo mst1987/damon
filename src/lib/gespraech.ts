@@ -1,11 +1,13 @@
-import Anthropic from "@anthropic-ai/sdk";
+import type Anthropic from "@anthropic-ai/sdk";
 
+import { askClaude, CHAT_MODEL, type Ask } from "@/lib/claude";
 import type { Article } from "@/lib/haushalt-daten";
 import * as handeln from "@/lib/handeln";
 import type { Outcome } from "@/lib/handeln";
 import type { Today } from "@/lib/heute";
 import type { PlanItem } from "@/lib/plan";
-import { formatDay, isDay, isTime } from "@/lib/zeit";
+import { weatherNote } from "@/lib/wetter-regeln";
+import { addDays, formatDay, isDay, isTime } from "@/lib/zeit";
 import type { Receipt } from "@/lib/zurueck";
 
 /**
@@ -17,13 +19,10 @@ import type { Receipt } from "@/lib/zurueck";
  * Schritten; ohne `ANTHROPIC_API_KEY` gibt es die Seite, aber kein Gespräch.
  */
 
-export const CHAT_MODEL = "claude-sonnet-5-6";
 export const MESSAGES_PER_DAY = 100;
 export const MAX_MESSAGE = 4000;
 const MAX_STEPS = 10;
 const HISTORY = 20;
-
-export const hasClaude = () => Boolean(process.env.ANTHROPIC_API_KEY?.trim());
 
 const text = (description: string) => ({ type: "string" as const, description });
 const ids = { type: "array" as const, items: { type: "string" as const }, maxItems: 50 };
@@ -129,7 +128,7 @@ export const TOOLS: Anthropic.Messages.Tool[] = [
 
 const WEB_SEARCH = { type: "web_search_20250305", name: "web_search", max_uses: 5 } as const;
 
-type State = Pick<Today, "now" | "open" | "upcoming" | "ahead" | "done" | "household" | "usual">;
+type State = Pick<Today, "now" | "open" | "upcoming" | "ahead" | "done" | "household" | "usual" | "weather">;
 
 const line = (item: PlanItem) =>
   JSON.stringify({
@@ -142,9 +141,10 @@ const line = (item: PlanItem) =>
 const articleLine = ({ id, name, amount, since }: Article) =>
   JSON.stringify({ id, name, menge: amount ?? undefined, seit: since ?? undefined });
 
-export function systemPrompt({ now, open, upcoming, ahead, done, household, usual }: State): string {
+export function systemPrompt({ now, open, upcoming, ahead, done, household, usual, weather }: State): string {
   const list = <T>(items: readonly T[], show: (item: T) => string) => items.map(show).join("\n") || "nichts";
   const home = household.status === "da" ? household.data : null;
+  const sky = weatherNote(weather, now, addDays(now.day, 1));
   return `Du bist Damon, der persönliche Agent des Nutzers für seinen Tag. Du sprichst Deutsch, duzt ihn und schreibst kurz: ein bis vier Sätze, bei Aufzählungen eine schlichte Liste mit "- ". Keine Überschriften, keine Sternchen, kein Fachjargon.
 
 So arbeitest du:
@@ -161,7 +161,7 @@ Wenn er Hilfe bei einer Aufgabe will:
 - Braucht es einen Text (Nachricht, Mail, Anruf), schreib ihn fertig in seinem Namen zwischen <entwurf> und </entwurf>, ohne Erklärung darin. Er schickt ihn selbst.
 - Fehlt dir etwas Entscheidendes, stell genau eine Frage.
 
-Jetzt: ${formatDay(now.day)}, ${now.day}, ${now.time} Uhr.
+Jetzt: ${formatDay(now.day)}, ${now.day}, ${now.time} Uhr.${sky ? ` Wetter: ${sky}.` : ""}
 
 <stand>
 Heute offen:
@@ -271,18 +271,6 @@ export async function runTool(
 
 /** Was während einer Antwort schon zu sehen ist. */
 export type Progress = { onText?: (piece: string) => void; onReceipts?: (receipts: readonly Receipt[]) => void };
-
-export type Ask = (
-  params: Anthropic.Messages.MessageCreateParamsNonStreaming,
-  onText?: (piece: string) => void
-) => Promise<Pick<Anthropic.Messages.Message, "content" | "stop_reason">>;
-
-const askClaude: Ask = (params, onText) => {
-  const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY?.trim(), timeout: 120_000, maxRetries: 1 });
-  const stream = client.messages.stream(params);
-  if (onText) stream.on("text", onText);
-  return stream.finalMessage();
-};
 
 /** Eine Runde: Claude antwortet, benutzt Werkzeuge und fasst am Ende zusammen. */
 export async function converse(

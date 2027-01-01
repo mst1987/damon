@@ -29,6 +29,7 @@ describe("freeSlot", () => {
     expect(freeSlot([], now)).toBe("09:30");
     expect(freeSlot(["09:45"], now)).toBe("10:30");
     expect(freeSlot([], { day: DO, time: "05:00" })).toBe("08:00");
+    expect(freeSlot([], { day: "2027-01-09", time: "05:00" })).toBe("10:00");
   });
   it("schlägt abends nichts mehr vor", () => {
     expect(freeSlot([], { day: DO, time: "20:01" })).toBeNull();
@@ -36,20 +37,14 @@ describe("freeSlot", () => {
 });
 
 describe("suggest", () => {
-  it("fragt zuerst nach dem, was am längsten liegt, und vergibt keine Zeit doppelt", () => {
-    const list = suggest({
-      ...base,
-      open: [
-        item("neu"),
-        item("gestern", { day: "2027-01-06" }),
-        item("alt", { day: "2027-01-03", source: "haushalt" }),
-      ],
-    });
+  it("fragt nach dem, was am längsten liegt, immer nur nach einem, und vergibt keine Zeit doppelt", () => {
+    const open = [item("neu"), item("gestern", { day: "2027-01-06" }), item("alt", { day: "2027-01-03", source: "haushalt" })];
+    const list = suggest({ ...base, open });
     expect(list.map((entry) => entry.text)).toEqual([
       "„alt“ liegt seit 4 Tagen. Heute um 09:30?",
-      "„gestern“ liegt seit gestern. Heute um 10:00?",
-      "„neu“ hat noch keine Zeit. Um 10:30?",
+      "„neu“ hat noch keine Zeit. Um 10:00?",
     ]);
+    expect(suggest({ ...base, open, dismissed: new Set(["planen:haushalt:alt"]) })[0].text).toContain("„gestern“");
     expect(list[0].action).toEqual({ kind: "planen", source: "haushalt", id: "alt", time: "09:30" });
   });
 
@@ -57,6 +52,12 @@ describe("suggest", () => {
     expect(suggest({ ...base, shopping: 4 })).toEqual([]);
     expect(suggest({ ...base, shopping: 5 })[0]).toMatchObject({ key: "einkaufen", accept: "Ja, um 16:00" });
     expect(suggest({ ...base, shopping: 5, open: [item("Einkaufen", { time: "17:00" })] })).toEqual([]);
+  });
+
+  it("schlägt an Sonn- und Feiertagen nichts vor, was dann nicht geht", () => {
+    const open = [item("Altglas wegbringen", { day: "2026-12-20" }), item("Bad putzen", { day: "2026-12-28" })];
+    const list = suggest({ ...base, open, shopping: 9, now: { day: "2027-01-01", time: "09:10" } });
+    expect(list.map(({ text }) => text)).toEqual(["„Bad putzen“ liegt seit 4 Tagen. Heute um 10:00?"]);
   });
 
   it("nutzt einen leeren Tag für Aufgaben ohne Tag", () => {

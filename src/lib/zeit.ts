@@ -115,3 +115,7 @@ export function dayChoices(today: string): { label: string; day: string }[] {
 export function enumerate(names: readonly string[]): string {
   return names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} und ${names.at(-1)}`;
 }
+
+/** Dasselbe, aber ab vier gekürzt: "Milch, Brot und 3 weitere". */
+export const enumerateShort = (names: readonly string[]): string =>
+  names.length > 3 ? `${names.slice(0, 2).join(", ")} und ${names.length - 2} weitere` : enumerate(names);

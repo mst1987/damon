@@ -1,7 +1,7 @@
 import type { Article } from "@/lib/haushalt-daten";
 import { runTool, TOOLS } from "@/lib/gespraech";
 import type { Today } from "@/lib/heute";
-import { isLate, pickNext, type PlanItem } from "@/lib/plan";
+import { dueNow, firstFixed, isLate, type PlanItem } from "@/lib/plan";
 
 /**
  * Damon für die Claude-App: ein kleiner MCP-Server (JSON-RPC über HTTP, ohne
@@ -33,7 +33,7 @@ export const MCP_TOOLS = [
     name: SHOW,
     title: "Tag ansehen",
     description:
-      "Damons ganzer Stand: was jetzt dran ist, offene und erledigte Aufgaben, die nächsten Tage, Einkaufsliste und Essen. Vor jeder Änderung aufrufen, die ids stehen hier.",
+      "Damons ganzer Stand: was gerade ansteht, Tipps für den Tag, offene und erledigte Aufgaben, die nächsten Tage, Einkaufsliste und Essen. Vor jeder Änderung aufrufen, die ids stehen hier.",
     inputSchema: { type: "object", properties: {} },
     annotations: { title: "Tag ansehen", readOnlyHint: true, openWorldHint: false },
   },
@@ -55,10 +55,10 @@ export const MCP_TOOLS = [
 const INSTRUCTIONS =
   "Damon ist der persönliche Tagesplaner des Nutzers: Aufgaben, Routinen und die Einkaufsliste seines Haushalts. Uhrzeiten sind Ortszeit in Deutschland. Aufgaben erst abhaken oder streichen, wenn der Nutzer das sagt.";
 
-type State = Pick<Today, "now" | "closed" | "open" | "upcoming" | "ahead" | "done" | "household" | "usual">;
+type State = Pick<Today, "now" | "closed" | "open" | "upcoming" | "ahead" | "done" | "household" | "usual" | "lines" | "weather">;
 
 /** Der Stand als schlichtes JSON. Die Feldnamen benutzt auch das Widget – nicht umbenennen. */
-export function describeState({ now, closed, open, upcoming, ahead, done, household }: State) {
+export function describeState({ now, closed, open, upcoming, ahead, done, household, lines }: State) {
   const task = (item: PlanItem) => ({
     id: item.id,
     titel: item.title,
@@ -69,12 +69,16 @@ export function describeState({ now, closed, open, upcoming, ahead, done, househ
   });
   const article = ({ id, name, amount, category, since }: Article) => ({ id, name, menge: amount, kategorie: category, seit: since });
   const home = household.status === "da" ? household.data : null;
-  const next = closed ? null : pickNext(open, now);
+  const due = closed ? null : dueNow(open, now);
+  const next = closed ? null : firstFixed(open.filter((item) => item !== due), now);
   return {
     tag: now.day,
     uhrzeit: now.time,
     feierabend: closed,
-    jetzt: next && { ...task(next.item), wartet: next.waiting },
+    /** Nur was wirklich ansteht. Sonst ist es leer, und die Tipps sind dran. */
+    jetzt: due && task(due),
+    als_naechstes: next && task(next),
+    tipps: lines.map((line) => ({ art: line.label, text: line.text, bild: line.kind === "tipp" ? line.picture : line.kind })),
     offen: open.map(task),
     spaeter: [...upcoming, ...ahead].map(task).sort((a, b) => (a.tag ?? "9").localeCompare(b.tag ?? "9")),
     erledigt: done.map(({ id, title }) => ({ id, titel: title })),

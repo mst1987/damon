@@ -10,13 +10,15 @@ import { FrequencyChoice, Toggle } from "@/components/schalter";
 import { Act } from "@/components/tun";
 import { setting } from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
+import { hasClaude } from "@/lib/claude";
 import { EVENING_TIME, FOLLOW_UP_MINUTES, MORNING_TIME } from "@/lib/erinnerung";
-import { hasClaude, MESSAGES_PER_DAY } from "@/lib/gespraech";
+import { MESSAGES_PER_DAY } from "@/lib/gespraech";
 import { loadHousehold } from "@/lib/haushalt";
 import { ideasOn } from "@/lib/ideen";
 import { pushKey } from "@/lib/push";
 import { parseFrequency } from "@/lib/vorschlag";
 import { cardOn } from "@/lib/wecker";
+import { loadWeather } from "@/lib/wetter";
 import { connectedClients, publicOrigin } from "@/lib/zugang";
 
 export const metadata: Metadata = { title: "Mehr" };
@@ -44,7 +46,7 @@ const since = (time: number) => new Intl.DateTimeFormat("de-DE", { day: "numeric
 
 export default async function MorePage() {
   await requireLogin();
-  const household = await loadHousehold();
+  const [household, weather] = await Promise.all([loadHousehold(), loadWeather()]);
   const publicKey = pushKey();
   const claude = hasClaude();
   const clients = connectedClients();
@@ -56,7 +58,7 @@ export default async function MorePage() {
         {publicKey ? <PushSwitch publicKey={publicKey} /> : <p className="gedaempft">Noch nicht eingerichtet: In der .env fehlen die VAPID-Schlüssel.</p>}
         <Toggle name="karte" on={cardOn()}>
           Heute-Karte
-          <small>Das Nächste steht still in der Benachrichtigungsleiste und lässt sich dort abhaken.</small>
+          <small>Was ansteht, liegt still in der Benachrichtigungsleiste und lässt sich dort abhaken. Sonst steht da der Tipp für den Tag.</small>
         </Toggle>
         <FrequencyChoice value={parseFrequency(setting("vorschlaege"))} />
         <p className="gedaempft">
@@ -83,6 +85,10 @@ export default async function MorePage() {
         <Link name="Claude" state={claude ? "an" : "aus"}>
           Damit verstehe ich im Gespräch, was du schreibst, und finde Ideen. Claude sieht dabei deinen Tag, die Einkaufsliste und
           unser Gespräch. Bei {MESSAGES_PER_DAY} Nachrichten am Tag ist Schluss.
+        </Link>
+        <Link name="Wetter" state={weather ? "an" : process.env.WETTER_ORT?.trim() === "aus" ? "aus" : "stoerung"}>
+          Die Vorhersage kommt von <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>, für
+          die Tipps am Tag. Dorthin geht nur der Ort, sonst nichts.
         </Link>
         <div className="verbindung">
           <h3><i className={clients.length > 0 ? "an" : "aus"} aria-hidden="true" />Claude-App und Widget<small>{clients.length > 0 ? "Verbunden" : "Noch offen"}</small></h3>

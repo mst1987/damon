@@ -55,7 +55,7 @@ describe("Besondere Tage", () => {
   });
 
   it("bekommen ihren eigenen Gruß", () => {
-    expect(greetingFor({ day: "2027-01-01", time: "10:00" }, 3)).toBe("Frohes neues Jahr 2027!");
+    expect(greetingFor({ day: "2027-01-01", time: "10:00" }, 3)).toBe("Frohes neues Jahr!");
     expect(greetingFor({ day: "2027-01-07", time: "07:00" }, 3)).toBe("Guten Morgen!");
     expect(greetingFor({ day: "2027-01-07", time: "18:00" }, 1)).toContain("Eins noch");
   });

@@ -14,8 +14,9 @@ export type PlanItem = {
 
 export type Mood = "bereit" | "arbeitet" | "erinnert" | "fertig" | "schlaeft";
 
-/** So lange vor einer Uhrzeit geht sie Aufgaben ohne Uhrzeit vor. */
-const LEAD_MINUTES = 15;
+/** So lange vor seiner Uhrzeit rückt etwas nach oben, und so lange danach bleibt es dort. */
+const BEFORE = 15;
+const AFTER = 120;
 
 export function isLate(item: PlanItem, now: Now): boolean {
   if (!item.day) return false;
@@ -30,43 +31,39 @@ export function sortPlan(items: readonly PlanItem[], today: string): PlanItem[] 
   return [...items].sort((a, b) => rank(a).localeCompare(rank(b)) || a.title.localeCompare(b.title));
 }
 
-/**
- * Die eine Aufgabe, die jetzt dran ist.
- *
- * Reihenfolge: was seine Uhrzeit heute erreicht hat (oder gleich erreicht), dann
- * was von früher liegt, dann was heute irgendwann passt. Erst wenn davon nichts
- * da ist, kommt die nächste Uhrzeit – mit `waiting`, damit niemand glaubt, er
- * müsse um neun schon den Termin von achtzehn Uhr erledigen.
- */
-export function pickNext(
-  items: readonly PlanItem[],
-  now: Now
-): { item: PlanItem; waiting: boolean } | null {
-  const sorted = sortPlan(items, now.day);
-  const today = sorted.filter((item) => item.day === now.day);
-  const reached = today.find(
-    (item) => item.time && toMinutes(item.time) - LEAD_MINUTES <= toMinutes(now.time)
-  );
-  const next =
-    reached ??
-    sorted.find((item) => item.day !== null && item.day < now.day) ??
-    today.find((item) => !item.time);
-  if (next) return { item: next, waiting: false };
+/** Wie viele Minuten die Uhrzeit her ist; was noch kommt, zählt negativ. */
+const minutesSince = (item: PlanItem, now: Now) => toMinutes(now.time) - toMinutes(item.time!);
+const fixedOn = (items: readonly PlanItem[], day: string) => items.filter((item) => item.day === day && item.time !== null);
 
-  const later = today.find((item) => item.time);
-  return later ? { item: later, waiting: true } : null;
+/**
+ * Was gerade ansteht – und sonst nichts: etwas mit Uhrzeit für heute, kurz davor
+ * bis zwei Stunden danach. Stehen mehrere an, das, was „jetzt“ am nächsten liegt.
+ * Ohne Uhrzeit und Liegengebliebenes drängen sich nicht vor; danach fragt Damon
+ * in seinen Tipps (`tipps.ts`).
+ */
+export function dueNow(items: readonly PlanItem[], now: Now): PlanItem | null {
+  const away = (item: PlanItem) => Math.abs(minutesSince(item, now));
+  return (
+    fixedOn(items, now.day)
+      .filter((item) => minutesSince(item, now) >= -BEFORE && minutesSince(item, now) <= AFTER)
+      .sort((a, b) => away(a) - away(b) || a.time!.localeCompare(b.time!) || a.title.localeCompare(b.title))[0] ?? null
+  );
 }
 
-/** Was Damon gerade für ein Gesicht macht. */
-export function moodFor(input: {
-  open: readonly PlanItem[];
-  doneCount: number;
-  closed: boolean;
-  now: Now;
-}): Mood {
+/** Was heute seine Uhrzeit längst hinter sich hat. */
+export const missedToday = (items: readonly PlanItem[], now: Now): PlanItem[] =>
+  fixedOn(items, now.day).filter((item) => minutesSince(item, now) > AFTER);
+
+/** Das Erste mit fester Uhrzeit, heute ab `now` oder an einem anderen Tag. */
+export function firstFixed(items: readonly PlanItem[], { day, time }: Now): PlanItem | null {
+  return fixedOn(items, day).filter((item) => item.time! > time).sort((a, b) => a.time!.localeCompare(b.time!))[0] ?? null;
+}
+
+/** Was Damon gerade für ein Gesicht macht. Gerufen wird nur, wenn wirklich etwas ansteht. */
+export function moodFor(input: { due: boolean; openCount: number; doneCount: number; closed: boolean }): Mood {
   if (input.closed) return "schlaeft";
-  if (input.open.length === 0) return input.doneCount > 0 ? "fertig" : "bereit";
-  return input.open.some((item) => isLate(item, input.now)) ? "erinnert" : "bereit";
+  if (input.due) return "erinnert";
+  return input.openCount === 0 && input.doneCount > 0 ? "fertig" : "bereit";
 }
 
 /** Der Satz unter dem Datum. */
