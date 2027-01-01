@@ -52,6 +52,22 @@ describe("Dein Tag", () => {
   });
 });
 
+it("sagt alles auch in zwei, drei Wörtern, damit es in die kleine Blase passt", () => {
+  const over: Partial<Input> = {
+    open: [item("Altglas"), item("Paket", "09:00"), item("Zug", "18:30")], later: [item("Zahnarzt", "11:00", FR)], shopping: 4, claude: true,
+    meals: [{ day: FR, title: "Curry" }], suggestions: [suggestion("Bad")], ideas: [{ id: 1, text: "Eine lange Idee.", reason: null, action: { kind: "tipp" } } as unknown as Input["ideas"][number]],
+  };
+  // Ein gewöhnlicher Tag, Samstag, Neujahr, Heiligabend, Karneval, Rosenmontag und die Zeitumstellung.
+  const days = [DO, SA, "2027-01-01", "2027-12-24", "2027-02-04", "2027-02-08", "2027-03-27"];
+  const said = days.flatMap((day) => ["01:00", "08:00", "12:00", "15:00", "20:00"].flatMap((time) =>
+    [{}, over, { weather: hours(day, [16, 17]) }, { weather: hours(day) }, { doneCount: 2 }].flatMap((more) => lines(time, more, day))));
+  expect(new Set(said.map(({ key }) => key)).size).toBeGreaterThan(12);
+  for (const { short, text } of said) {
+    expect([text, short.length > 3 && short.length <= 23]).toEqual([text, true]);
+    expect(short).not.toMatch(/\.$/);
+  }
+});
+
 describe("Nachts und abends", () => {
   it("wünscht Damon eine gute Nacht und sagt, wann es losgeht", () => {
     expect(texts("01:20")).toEqual(["Heute hast du keine festen Termine. Schlaf gut."]);

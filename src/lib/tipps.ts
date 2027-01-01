@@ -19,7 +19,13 @@ import { addDays, daysAgo, relativeDay, type Now } from "@/lib/zeit";
 export type Picture = WeatherLine["picture"] | "nacht" | "uhr" | "laden" | "tasche" | "topf" | "stern" | "kappe" | "birne";
 
 type Way = { href: string; text: string };
-export type Line = { key: string; label: string; text: string } & (
+export type Line = {
+  key: string;
+  label: string;
+  text: string;
+  /** Dasselbe in zwei, drei Wörtern: Auf dem Widget ist Damons Blase klein. */
+  short: string;
+} & (
   | { kind: "tipp"; picture: Picture; link?: Way }
   /** Etwas von heute, das noch offen ist: erledigt oder nicht mehr heute? */
   | { kind: "frage"; item: PlanItem }
@@ -59,8 +65,8 @@ const OUTSIDE = /altglas|rasen|garten|laub\b|\bhund\b|gassi|spazier|joggen|\blau
 /** Was auf dem Weg zum Einkaufen mitgeht. */
 const ON_THE_WAY = /altglas|pfand|\bpost\b|paket|apotheke|reinigung|bücherei|abholen|zurückbringen/i;
 
-const tip = (key: string, label: string, picture: Picture, text: string, link?: Way | false): Line => ({
-  kind: "tipp", key, label, picture, text, ...(link && { link }),
+const tip = (key: string, label: string, picture: Picture, short: string, text: string, link?: Way | false): Line => ({
+  kind: "tipp", key, label, picture, short, text, ...(link && { link }),
 });
 const join = (...parts: (string | null | undefined | false)[]) => parts.filter(Boolean).join(" ");
 /** Setzt die Zahl ein oder nimmt die Form für eins: `amount(2, "eine Sache", "# Sachen")`. */
@@ -80,13 +86,13 @@ function goodNight({ now, open }: Input): Line | null {
   const plan = !first
     ? "Heute hast du keine festen Termine."
     : first.time! < "10:00" ? `Um ${first.time} geht es los.` : `Bis ${first.time} steht nichts Festes an.`;
-  return tip("nacht", "Gute Nacht", "nacht", `${plan} Schlaf gut.`);
+  return tip("nacht", "Gute Nacht", "nacht", "Schlaf gut!", `${plan} Schlaf gut.`);
 }
 
 function allDone({ open, doneCount }: Input): Line | null {
   if (open.length > 0 || doneCount === 0) return null;
   const text = `${amount(doneCount, "Eine Sache ist", "# Dinge sind")} erledigt, offen ist nichts mehr. Der Rest des Tages gehört dir.`;
-  return tip("geschafft", "Alles geschafft", "stern", text, { href: "/abend", text: "Tag abschließen" });
+  return tip("geschafft", "Alles geschafft", "stern", "Alles geschafft!", text, { href: "/abend", text: "Tag abschließen" });
 }
 
 /** Nachfragen: was seine Uhrzeit längst hinter sich hat, und abends auch, was heute ohne Uhrzeit dran war. */
@@ -97,6 +103,7 @@ function questions({ now, open }: Input): Extract<Line, { kind: "frage" }>[] {
     key: `frage:${item.source}:${item.id}`,
     item,
     label: item.time ? "Kurze Frage" : "Heute noch",
+    short: "Schon erledigt?",
     text: `„${item.title}“ ${item.time ? `war um ${item.time} dran` : "ist für heute geplant"}. Schon erledigt?`,
   }));
 }
@@ -108,7 +115,7 @@ function holidayToday({ now: { day, time }, shopping }: Input): Line | null {
   const opens = nextShopDay(day);
   const when = opens === addDays(day, 1) ? "morgen" : `am ${relativeDay(opens, day).split(",")[0]}`;
   const text = join(`Heute ist ${name}, die Läden haben zu.`, shopping > 0 && `Was auf der Liste steht, bekommst du erst ${when}.`);
-  return tip("laden", "Läden", "laden", text, shopping > 0 && { href: "/einkauf", text: "Zur Liste" });
+  return tip("laden", "Läden", "laden", "Läden haben zu", text, shopping > 0 && { href: "/einkauf", text: "Zur Liste" });
 }
 
 /** Ab morgen ist zu, und auf der Liste steht noch etwas. */
@@ -123,7 +130,7 @@ function closingSoon({ now: { day, time }, shopping }: Input): Line | null {
     closed === 1 ? `Morgen ist ${holiday(tomorrow) ?? "Sonntag"}, da haben die Läden zu.` : `Ab morgen haben die Läden ${closed === 2 ? "zwei" : closed} Tage zu.`,
     amount(shopping, "Auf der Liste steht noch eine Sache.", "Auf der Liste stehen noch # Sachen.")
   );
-  return tip("laden", "Läden", "laden", text, { href: "/einkauf", text: "Zur Liste" });
+  return tip("laden", "Läden", "laden", early ? "Läden schließen früh" : "Morgen ist zu", text, { href: "/einkauf", text: "Zur Liste" });
 }
 
 /** Karneval und die Zeitumstellung: kein Feiertag, aber der Tag läuft anders. */
@@ -131,12 +138,12 @@ function unusual({ now: { day, time } }: Input): Line | null {
   if (time < DAWN) return null;
   const today = carnival(day);
   if (today && time < "16:00") {
-    return tip("karneval", "Karneval", "kappe", `Heute ist ${today}. ${today === "Rosenmontag" ? "Viele Läden haben zu, und durch die Stadt kommt man kaum." : "Ab mittags haben viele Läden und Praxen zu."}`);
+    return tip("karneval", "Karneval", "kappe", `${today}!`, `Heute ist ${today}. ${today === "Rosenmontag" ? "Viele Läden haben zu, und durch die Stadt kommt man kaum." : "Ab mittags haben viele Läden und Praxen zu."}`);
   }
   const next = carnival(addDays(day, 1));
-  if (next) return tip("karneval", "Karneval", "kappe", `Morgen ist ${next}. Viele Läden ${next === "Rosenmontag" ? "bleiben dann zu" : "machen dann mittags zu"}.`);
+  if (next) return tip("karneval", "Karneval", "kappe", `Morgen ${next}`, `Morgen ist ${next}. Viele Läden ${next === "Rosenmontag" ? "bleiben dann zu" : "machen dann mittags zu"}.`);
   const change = time >= "14:00" ? clockChange(day) : null;
-  return change && tip("uhr", "Zeitumstellung", "uhr", `Heute Nacht wird die Uhr eine Stunde ${change === "vor" ? "vorgestellt, die Nacht ist also kürzer." : "zurückgestellt, du darfst länger schlafen."}`);
+  return change && tip("uhr", "Zeitumstellung", "uhr", `Uhr eine Stunde ${change}`, `Heute Nacht wird die Uhr eine Stunde ${change === "vor" ? "vorgestellt, die Nacht ist also kürzer." : "zurückgestellt, du darfst länger schlafen."}`);
 }
 
 type Sky = WeatherLine & { outside?: PlanItem };
@@ -159,7 +166,8 @@ function overview({ now, open, doneCount, meals, claude }: Input, weather: Sky |
   const plan = next ? `Bis ${next.time} steht nichts Festes an.` : free ? "Heute steht nichts an." : open.length > 0 && "Feste Termine hast du heute keine.";
   const text = join(weather?.text, plan, meal && `Zu essen gibt es ${meal}.`);
   const talk = claude && open.length > 1 ? { href: "/chat?frage=planen", text: "Plane meinen Tag" } : free && { href: "/chat", text: "Mit mir planen" };
-  return text ? tip("tag", "Dein Tag", weather?.picture ?? "uhr", text, talk) : null;
+  const short = weather?.short ?? (next ? `Frei bis ${next.time}` : free ? "Heute ist frei" : "Nichts mit Uhrzeit");
+  return text ? tip("tag", "Dein Tag", weather?.picture ?? "uhr", short, text, talk) : null;
 }
 
 /** Am Abend der Blick auf morgen. */
@@ -172,7 +180,7 @@ function outlook({ now, later, open, weather }: Input): Line | null {
     ? first.time! < "12:00" ? `Morgen geht es um ${first.time} mit „${first.title}“ los.` : `Morgen steht bis ${first.time} nichts Festes an.`
     : planned.length === 0 ? "Für morgen ist noch nichts geplant." : `Für morgen ${amount(planned.length, "ist eine Sache", "sind # Dinge")} geplant, ohne feste Uhrzeit.`;
   const early = morningWeather(weather, now.day, tomorrow);
-  return tip("morgen", "Für morgen", early?.picture ?? "nacht", join(plan, early?.text), open.length > 0 && { href: "/abend", text: "Tag abschließen" });
+  return tip("morgen", "Für morgen", early?.picture ?? "nacht", early?.short ?? (first ? `Morgen ab ${first.time}` : planned.length > 0 ? `Morgen: ${amount(planned.length, "1 Sache", "# Dinge")}` : "Morgen ist frei"), join(plan, early?.text), open.length > 0 && { href: "/abend", text: "Tag abschließen" });
 }
 
 /** Ein Weg, zwei Dinge. `known` sind die, über die Damon schon spricht. */
@@ -184,7 +192,7 @@ function onTheWay({ now, open, shopping }: Input, known: readonly (PlanItem | un
 /** Nur wer den Essensplan benutzt, vermisst darin etwas. */
 function noMeal({ now: { day, time }, meals, claude }: Input): Line | null {
   if (meals.length === 0 || meals.some((meal) => meal.day === day) || time < "10:00" || time >= "18:30") return null;
-  return tip("essen", "Essen", "topf", "Fürs Essen heute steht noch nichts im Plan.", claude && { href: "/chat?frage=kochen", text: "Was koche ich?" });
+  return tip("essen", "Essen", "topf", "Was gibt es heute?", "Fürs Essen heute steht noch nichts im Plan.", claude && { href: "/chat?frage=kochen", text: "Was koche ich?" });
 }
 
 /** Vorschläge und Ideen im Wechsel. Worüber Damon schon spricht, das schlägt er nicht noch einmal vor. */
@@ -193,9 +201,9 @@ function offers({ open, later, suggestions, ideas }: Input, said: readonly (Plan
   const list = suggestions.flatMap((suggestion): Line[] => {
     const { key, text, action } = suggestion;
     const item = action.kind === "planen" ? known.find(({ id, source }) => id === action.id && source === action.source) : undefined;
-    return item && said.includes(item) ? [] : [{ kind: "vorschlag", key, label: "Vorschlag", text, suggestion, item: item ?? null }];
+    return item && said.includes(item) ? [] : [{ kind: "vorschlag", key, label: "Vorschlag", short: "Ein Vorschlag", text, suggestion, item: item ?? null }];
   });
-  const more = ideas.map((idea): Line => ({ kind: "idee", key: `idee:${idea.id}`, label: "Idee", text: idea.text, idea }));
+  const more = ideas.map((idea): Line => ({ kind: "idee", key: `idee:${idea.id}`, label: "Idee", short: "Ich hab eine Idee", text: idea.text, idea }));
   return Array.from({ length: Math.max(list.length, more.length) }, (_, index) => [list[index], more[index]]).flat().filter(Boolean);
 }
 
@@ -215,12 +223,12 @@ export function linesFor(input: Input): Line[] {
     ...asked,
     closingSoon(input),
     unusual(input),
-    alone && tip("wetter", "Wetter", weather.picture, weather.text),
+    alone && tip("wetter", "Wetter", weather.picture, weather.short, weather.text),
     outlook(input),
-    errand && tip("weg", "Ein Weg weniger", "tasche", `Wenn du einkaufen gehst, nimm „${errand.title}“ gleich mit auf den Weg.`, { href: "/einkauf", text: "Zur Liste" }),
+    errand && tip("weg", "Ein Weg weniger", "tasche", "Ein Weg, zwei Dinge", `Wenn du einkaufen gehst, nimm „${errand.title}“ gleich mit auf den Weg.`, { href: "/einkauf", text: "Zur Liste" }),
     ...offers(input, [...taken, errand]),
     noMeal(input),
     !morning && overview(input, alone ? null : weather),
-    claude && ideas.length === 0 && now.time >= DAWN && tip("mehr", "Noch etwas?", "birne", "Soll ich mir etwas für deinen Tag überlegen?", { href: "/chat?frage=ideen", text: "Ja, bitte" }),
+    claude && ideas.length === 0 && now.time >= DAWN && tip("mehr", "Noch etwas?", "birne", "Brauchst du Ideen?", "Soll ich mir etwas für deinen Tag überlegen?", { href: "/chat?frage=ideen", text: "Ja, bitte" }),
   ].filter((line) => Boolean(line)) as Line[];
 }

@@ -2,6 +2,7 @@ import type { Article } from "@/lib/haushalt-daten";
 import { runTool, TOOLS } from "@/lib/gespraech";
 import type { Today } from "@/lib/heute";
 import { dueNow, firstFixed, isLate, type PlanItem } from "@/lib/plan";
+import { symbolFor } from "@/lib/symbol";
 
 /**
  * Damon für die Claude-App: ein kleiner MCP-Server (JSON-RPC über HTTP, ohne
@@ -66,6 +67,7 @@ export function describeState({ now, closed, open, upcoming, ahead, done, househ
     uhrzeit: item.time,
     art: item.source === "haushalt" ? "haushalt" : item.routine ? "routine" : "eigene",
     ueberfaellig: isLate(item, now),
+    zeichen: symbolFor(item.title),
   });
   const article = ({ id, name, amount, category, since }: Article) => ({ id, name, menge: amount, kategorie: category, seit: since });
   const home = household.status === "da" ? household.data : null;
@@ -78,7 +80,7 @@ export function describeState({ now, closed, open, upcoming, ahead, done, househ
     /** Nur was wirklich ansteht. Sonst ist es leer, und die Tipps sind dran. */
     jetzt: due && task(due),
     als_naechstes: next && task(next),
-    tipps: lines.map((line) => ({ art: line.label, text: line.text, bild: line.kind === "tipp" ? line.picture : line.kind })),
+    tipps: lines.map((line) => ({ art: line.label, text: line.text, kurz: line.short, bild: line.kind === "tipp" ? line.picture : line.kind })),
     offen: open.map(task),
     spaeter: [...upcoming, ...ahead].map(task).sort((a, b) => (a.tag ?? "9").localeCompare(b.tag ?? "9")),
     erledigt: done.map(({ id, title }) => ({ id, titel: title })),

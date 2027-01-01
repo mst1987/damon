@@ -92,6 +92,8 @@ const clock = (time: string) => `${Number(time.slice(0, 2))} Uhr`;
 
 export type WeatherLine = {
   text: string;
+  /** Dasselbe in zwei, drei Wörtern, fürs Widget. */
+  short: string;
   picture: "regen" | "schnee" | "sturm" | "sonne" | "wolke";
   /** Etwas, worauf man sich einstellen sollte. */
   urgent: boolean;
@@ -104,21 +106,21 @@ export function dayWeather(hours: readonly Hour[] | null, { day, time }: Now): W
   const outlook = hours && outlookFor(hours, day, time, "22:00");
   if (!outlook) return null;
   const { wet, high, gust, clear } = outlook;
-  const line = (text: string, picture: WeatherLine["picture"], urgent = true, dryUntil: string | null = null) => ({ text, picture, urgent, dryUntil });
+  const line = (short: string, text: string, picture: WeatherLine["picture"], urgent = true, dryUntil: string | null = null) => ({ short, text, picture, urgent, dryUntil });
 
-  if (gust >= STORM) return line(`Es wird stürmisch, mit Böen bis ${gust} km/h.`, "sturm");
+  if (gust >= STORM) return line("Es wird stürmisch", `Es wird stürmisch, mit Böen bis ${gust} km/h.`, "sturm");
   if (wet) {
     const snow = wet.kind === "schnee";
     const picture = snow ? "schnee" : "regen";
     if (toMinutes(wet.from) > toMinutes(time)) {
       const what = { regen: "regnet es", schnee: "schneit es", gewitter: "kann es gewittern" }[wet.kind];
-      return line(`Ab etwa ${clock(wet.from)} ${what}.`, picture, true, wet.from);
+      return line(`${{ regen: "Regen", schnee: "Schnee", gewitter: "Gewitter" }[wet.kind]} ab ${clock(wet.from)}`, `Ab etwa ${clock(wet.from)} ${what}.`, picture, true, wet.from);
     }
-    if (wet.until) return line(`Bis etwa ${clock(wet.until)} ${snow ? "schneit" : "regnet"} es noch.`, picture);
-    return line(snow ? `Es schneit heute weiter bei höchstens ${degrees(high)}.` : `Es bleibt heute nass bei höchstens ${degrees(high)}.`, picture, false);
+    if (wet.until) return line(`${snow ? "Schnee" : "Regen"} bis ${clock(wet.until)}`, `Bis etwa ${clock(wet.until)} ${snow ? "schneit" : "regnet"} es noch.`, picture);
+    return line(snow ? "Es schneit weiter" : "Es bleibt nass", snow ? `Es schneit heute weiter bei höchstens ${degrees(high)}.` : `Es bleibt heute nass bei höchstens ${degrees(high)}.`, picture, false);
   }
-  if (high >= HOT) return line(`Heute werden es ${degrees(high)}. Lüfte früh und lass dann die Rollläden unten.`, "sonne");
-  return line(`Es bleibt trocken bei höchstens ${degrees(high)}.`, clear ? "sonne" : "wolke", false);
+  if (high >= HOT) return line(`Heute ${degrees(high)}`, `Heute werden es ${degrees(high)}. Lüfte früh und lass dann die Rollläden unten.`, "sonne");
+  return line(`${degrees(high).replace("minus", "Minus")}, trocken`, `Es bleibt trocken bei höchstens ${degrees(high)}.`, clear ? "sonne" : "wolke", false);
 }
 
 /** Womit man am nächsten Morgen rechnen muss. `null`, wenn mit nichts Besonderem. */
@@ -126,11 +128,11 @@ export function morningWeather(hours: readonly Hour[] | null, today: string, tom
   const early = hours && outlookFor(hours, tomorrow, "06:00", "10:00");
   if (!early) return null;
   const night = [...hours].filter((hour) => (hour.day === today && hour.time >= "20:00") || (hour.day === tomorrow && hour.time < "10:00"));
-  const line = (text: string, picture: WeatherLine["picture"]) => ({ text, picture, urgent: true, dryUntil: null });
-  if (early.wet?.kind === "schnee") return line("Früh schneit es, plan etwas mehr Zeit ein.", "schnee");
-  if (early.low <= 0 && night.some(({ rain }) => rain >= WET)) return line("Früh kann es glatt sein.", "schnee");
-  if (early.gust >= STORM) return line(`Früh wird es stürmisch, mit Böen bis ${early.gust} km/h.`, "sturm");
-  if (early.wet) return line("Früh regnet es.", "regen");
+  const line = (short: string, text: string, picture: WeatherLine["picture"]) => ({ short, text, picture, urgent: true, dryUntil: null });
+  if (early.wet?.kind === "schnee") return line("Früh schneit es", "Früh schneit es, plan etwas mehr Zeit ein.", "schnee");
+  if (early.low <= 0 && night.some(({ rain }) => rain >= WET)) return line("Früh ist es glatt", "Früh kann es glatt sein.", "schnee");
+  if (early.gust >= STORM) return line("Früh ist es stürmisch", `Früh wird es stürmisch, mit Böen bis ${early.gust} km/h.`, "sturm");
+  if (early.wet) return line("Früh regnet es", "Früh regnet es.", "regen");
   return null;
 }
 
