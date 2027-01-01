@@ -53,8 +53,9 @@ Gespräch und Ideen brauchen einen eigenen Schlüssel aus der Claude Console (`A
 am besten mit einem monatlichen Limit. Ohne ihn geht alles andere trotzdem. Kosten entstehen nur bei
 Nachrichten (höchstens 100 am Tag) und bei den Ideen (einmal am Morgen, abschaltbar unter „Mehr“).
 
-**Damon in der Claude-App:** in Claude unter Einstellungen → Konnektoren einen eigenen Konnektor mit
-der Adresse `https://<deine-domain>/mcp` hinzufügen, bei Damon anmelden und den Zugang erlauben.
+**Damon in der Claude-App:** auf [claude.ai/customize/connectors](https://claude.ai/customize/connectors)
+einen eigenen Konnektor mit der Adresse `https://<deine-domain>/mcp` hinzufügen, bei Damon anmelden und
+den Zugang erlauben.
 Danach kennt auch Claude deinen Tag, und ein Widget für den Startbildschirm kann ihn lesen. Unter
 „Mehr“ lässt sich der Zugang wieder entziehen.
 

@@ -87,8 +87,9 @@ export default async function MorePage() {
         <div className="verbindung">
           <h3><i className={clients.length > 0 ? "an" : "aus"} aria-hidden="true" />Claude-App und Widget<small>{clients.length > 0 ? "Verbunden" : "Noch offen"}</small></h3>
           <p>
-            Dann kennt auch die Claude-App deinen Tag und kann ein Widget für den Startbildschirm bauen. In Claude unter
-            Einstellungen, Konnektoren einen eigenen Konnektor mit dieser Adresse hinzufügen:
+            Dann kennt auch die Claude-App deinen Tag und kann ein Widget für den Startbildschirm bauen. Öffne{" "}
+            <a href="https://claude.ai/customize/connectors" target="_blank" rel="noopener noreferrer">deine Konnektoren in Claude</a>,
+            wähle „Hinzufügen“, dann „Eigener Konnektor“ und trag diese Adresse ein:
           </p>
           <CopyField label="Adresse" value={`${publicOrigin(await headers())}/mcp`} />
           {clients.map(({ id, name, since: time }) => (
