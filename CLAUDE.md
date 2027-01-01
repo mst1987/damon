@@ -45,21 +45,32 @@ verbindet sie mit der Figur.
 
 Alles Gezeichnete sieht aus wie ein Anime-Bild: **Tuschekontur (`INK`), eine Grundfarbe, ein harter
 Schatten, ein Glanzlicht, keine Verläufe.** Der Hintergrund (`szene.tsx`) ist gemalt und hat keine Tusche.
+Er steht in Ebenen (`--tiefe`), die sich beim Neigen und Scrollen gegeneinander verschieben.
 
-- `kopf.ts`: Umrisse und Farben von Damons Kopf für Figur, Logo und App-Symbol. Wer sie ändert, ruft
+Damon gibt es zweimal, und beide müssen zusammenpassen:
+
+- **Der Körper** (`src/figur3d/`, eigenes kleines WebGL2 ohne Bibliothek, erst bei Bedarf geladen):
+  `koerper.ts` baut die Teile, `haltung.ts` sagt zu Stimmung und Nummer jedes Gelenk, `zeichnen.ts` malt mit
+  harter Schattenkante und Tusche, `gesicht.ts` zeichnet den Schirm, `leben.ts` hält alles am Laufen: **eine**
+  Leinwand für die ganze App, sie wandert von Seite zu Seite. Maße sind die der Zeichnung, der Boden ist y = 0.
+  Alles ausser `zeichnen.ts` und `leben.ts` ist rein und getestet, auch dass keine Hand im Kopf steckt.
+- **Die Zeichnung** (`damon.tsx`, `figur.css`, `nummern.css`): das Bild bis zum Laden, ohne WebGL und bei
+  „weniger Bewegung“. Ausrufezeichen, Noten und Strahlen kommen immer von hier. Die Klasse aussen nennt die
+  Stimmung, `figur.css` stellt die Gelenke. **Haltung aussen, Bewegung innen (`.takt`)**: Chrome vergisst bei
+  SVG die Haltung, solange am selben Element eine `transform`-Bewegung läuft.
+- `kopf.ts`: Umrisse und Farben von Damons Kopf für beide, Logo und App-Symbol. Wer sie ändert, ruft
   danach `node scripts/symbole.mjs` auf. Die Hörner bleiben kurz und glatt.
-- `damon.tsx`: die Figur. Die Klasse aussen nennt die Stimmung, `figur.css` stellt die Gelenke. **Haltung
-  aussen, Bewegung innen (`.takt`)**: Chrome vergisst bei SVG die Haltung, solange am selben Element
-  eine `transform`-Bewegung läuft. Der Oberarm liegt hinter dem Pulli, der Unterarm davor.
-- `nummern.css` + `figur.tsx`: was er im Leerlauf und beim Antippen tut. Eine neue Nummer braucht ihren
-  Namen in `Trick`, ihre Dauer in `LENGTH` und einen Platz in `IDLE`.
+- Eine neue Nummer braucht ihren Namen und ihre Dauer in `nummern.ts`, ihre Haltung in `TRICKS`
+  (`haltung.ts`), etwas Ähnliches in `nummern.css` und einen Platz in `IDLE` (`figur.tsx`).
+- Wie das Licht der Tageszeit auf ihn fällt, steht an der Bühne: `--luft`, `--saum`, `--saumkraft`.
 - `waren.ts`: die Waren, `aufgabenbilder.ts`: die Bilder der Aufgaben, `bilder.ts`: die neben den Tipps;
   Kontur und Schatten setzt `ware.tsx`. Ein neues Aufgabenbild braucht seine Wörter und seine Farbe in
   `lib/symbol.ts`.
 - `icon.tsx`: der Zeichensatz der Oberfläche, feiner Strich, höchstens eine gefüllte Stelle.
 - Farben stehen als `light-dark()` in `grund.css`. Bewegung geht in die Tiefe: Karten klappen, Münzen
-  drehen sich, Blätter reissen nach vorn ab (`perspective`). Bewegt werden nur `transform` und `opacity`,
-  dazu die Höhe einer Zeile, die geht; Langsames im Hintergrund läuft in Stufen (`steps`), das schont den Akku.
+  und die Sprechblase drehen sich, Blätter reissen nach vorn ab (`perspective`). Bewegt werden nur
+  `transform` und `opacity`, dazu die Höhe einer Zeile, die geht; Langsames im Hintergrund läuft in
+  Stufen (`steps`), das schont den Akku.
 - Klassennamen gelten überall. `tag`, `heute`, `woche`, `tage`, `nacht` sind vergeben: Wie alt etwas ist,
   steht deshalb in `data-alter`.
 

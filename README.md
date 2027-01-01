@@ -27,7 +27,8 @@ Hintergrund läuft und seine Arbeit macht.
 
 Damons Gesicht zeigt den Stand: bereit, arbeitet, ruft, jubelt, schläft. Ist nichts los, sucht er
 sich etwas zu tun. Auf der Startseite steht er auf der Tageslinie, wo es gerade ist; der Himmel über
-Köln folgt der Uhrzeit.
+Köln folgt der Uhrzeit. Er hat einen Körper in 3D: Neigt man das Handy, sieht man ihn und die Stadt
+dahinter ein Stück von der Seite. Ohne WebGL oder mit „weniger Bewegung“ bleibt er gezeichnet.
 
 Das Wetter kommt von [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), voreingestellt für Köln. Ein anderer
 Ort steht in `WETTER_ORT`.

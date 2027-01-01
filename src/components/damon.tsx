@@ -200,14 +200,16 @@ function useBody(place: React.RefObject<HTMLElement | null>, { mood, trick, roun
       leave = loaded.enter(spot);
       setSolid(leave !== null);
     };
-    const lost = () => setSolid(false);
+    const lost = () => setSolid(false), found = () => setSolid(true);
     spot.addEventListener("damon-weg", lost);
+    spot.addEventListener("damon-da", found);
     if (life) enter(life);
     else void import("@/figur3d/leben").then(enter, () => undefined);
     return () => {
       gone = true;
       leave?.();
       spot.removeEventListener("damon-weg", lost);
+      spot.removeEventListener("damon-da", found);
     };
   }, [place]);
   return solid;

@@ -21,11 +21,13 @@ const CALM_MS = 31;
 /** Ein Doppelschritt in den Einheiten der Figur. */
 const STRIDE = 104;
 
-let painter: Painter | null = null, canvas: HTMLCanvasElement | null = null, broken = false;
+let painter: Painter | null = null, canvas: HTMLCanvasElement | null = null, broken = false, losses = 0;
 const springs = new Springs();
 let wish: Wish = { mood: "bereit", trick: null, round: 0, lasts: 1, facing: -1 };
 let host: HTMLElement | null = null, visible = true, size = { width: 0, height: 0 };
-let request = 0, drawn = 0, time = 0, began = 0, step = 0, place = 0, walking: Moment["walk"] = 0;
+let request = 0, drawn = 0, time = 0, began = 0;
+/** Nur solange er unterwegs sein kann (`roams`), wird nachgemessen; das kostet jedes Mal ein Layout. */
+let step = 0, place = 0, roams = 0, walking: Moment["walk"] = 0;
 /** Wohin gerade getippt oder gezeigt wurde, und wann. */
 let interest = { x: 0, y: 0, at: -1e9, mouse: false };
 /** Die Kulisse dahinter: Sie verschiebt sich in Ebenen, wenn man an Damon vorbeischaut. */
@@ -35,7 +37,7 @@ const shift = { x: 0, y: 0, sentX: 0, sentY: 0 };
 const tilt = { x: 0, y: 0, restX: 0, restY: 0, known: false };
 
 /** Ist er schon einmal aufgewacht? Dann steht er beim nächsten Seitenwechsel sofort da. */
-export const isAwake = () => painter !== null && !broken;
+export const isAwake = () => painter !== null;
 
 function wake(): boolean {
   if (painter || broken) return isAwake();
@@ -53,9 +55,25 @@ function wake(): boolean {
     console.warn("Damon bleibt Papier:", error);
   }
   broken = painter === null;
-  canvas.addEventListener("webglcontextlost", () => { broken = true; host?.dispatchEvent(new Event("damon-weg")); });
-  springs.jump(lookAt(momentAt(0)).pose);
+  canvas.addEventListener("webglcontextlost", lose, { once: true });
+  if (losses === 0) springs.jump(lookAt(momentAt(0)).pose);
   return !broken;
+}
+
+/** Android nimmt Seiten im Hintergrund den Grafikspeicher weg. Dann springt die Zeichnung ein, bis er einen neuen Körper hat. */
+function lose() {
+  canvas?.remove();
+  canvas = painter = null;
+  losses += 1;
+  // Passiert es ständig, kann das Gerät nicht mehr; dann bleibt es bei der Zeichnung.
+  broken = losses > 5;
+  host?.dispatchEvent(new Event("damon-weg"));
+  setTimeout(recover, 800);
+}
+function recover() {
+  if (painter || broken || !host || document.hidden || !wake()) return;
+  settle(host);
+  host.dispatchEvent(new Event("damon-da"));
 }
 
 function momentAt(now: number): Moment {
@@ -69,7 +87,8 @@ function momentAt(now: number): Moment {
 }
 
 /** Wandert er über den Schirm, geht er auch. Gemessen wird der Weg, damit die Schritte dazu passen. */
-function notice(seconds: number) {
+function notice(seconds: number, now: number) {
+  if (now > roams) { walking = 0; return; }
   const left = host!.getBoundingClientRect().left, way = left - place;
   place = left;
   const speed = way / Math.max(seconds, 0.001);
@@ -79,14 +98,14 @@ function notice(seconds: number) {
 
 function frame(now: number) {
   request = 0;
-  if (!host || !painter || broken || !visible || document.hidden) return;
+  if (!host || !painter || !visible || document.hidden) return;
   request = requestAnimationFrame(frame);
   const calm = !wish.trick && !walking && (wish.mood === "bereit" || wish.mood === "schlaeft") && now - interest.at > 900 && now - began > 900;
   if (calm && now - drawn < CALM_MS) return;
   const seconds = Math.min((now - drawn) / 1000, 0.1);
   drawn = now;
   time += seconds;
-  notice(seconds);
+  notice(seconds, now);
   pan(seconds, now);
   const moment = momentAt(now), look = lookAt(moment);
   // Liegt das Telefon schief, sieht man ihn ein wenig von der Seite, so als stünde er wirklich dahinter.
@@ -118,7 +137,7 @@ function pan(seconds: number, now: number) {
 const go = () => {
   if (request || !host) return;
   drawn = performance.now();
-  place = host.getBoundingClientRect().left;
+  if (drawn < roams) place = host.getBoundingClientRect().left;
   request = requestAnimationFrame(frame);
 };
 
@@ -127,9 +146,12 @@ function measure() {
   const { clientWidth: width, clientHeight: height } = host;
   if (width === 0) return;
   size = { width, height };
-  const sharp = Math.min(window.devicePixelRatio || 1, 3), [w, h] = [Math.round(((VIEW.right - VIEW.left) / BOX.width) * width * sharp), Math.round(((VIEW.top - VIEW.bottom) / BOX.height) * height * sharp)];
+  const sharp = clamp(window.devicePixelRatio || 1, 2, 3), [w, h] = [Math.round(((VIEW.right - VIEW.left) / BOX.width) * width * sharp), Math.round(((VIEW.top - VIEW.bottom) / BOX.height) * height * sharp)];
   if (canvas.width !== w || canvas.height !== h) painter.resize(w, h);
 }
+
+/** Auf die Bühne kommt er immer zu Fuss, und rückt die Uhr vor, geht er ein Stück weiter. */
+const roam = () => { roams = performance.now() + 2600; };
 
 function look(event: PointerEvent) {
   if (!host) return;
@@ -149,31 +171,39 @@ function lean({ beta, gamma }: DeviceOrientationEvent) {
   tilt.y = clamp((tilt.restY - beta) / 34, -0.6, 0.6);
 }
 
+/** Hängt die Leinwand ein und zeichnet sofort, sonst blitzt sie leer auf. */
+function settle(place: HTMLElement) {
+  place.prepend(canvas!);
+  measure();
+  see();
+  painter!.draw({ ...lookAt(momentAt(performance.now())), pose: springs.now, time, since: 0, lasts: 1 });
+  go();
+}
+
 /** Er stellt sich in `next` und lebt dort, bis die Rückgabe aufgerufen wird. Ohne WebGL kommt `null`. */
 export function enter(next: HTMLElement): (() => void) | null {
   if (!wake()) return null;
   host = next;
   visible = true;
   flats = [...(next.closest(".buehne")?.querySelectorAll<HTMLElement>(".szene, .himmel") ?? [])];
-  next.prepend(canvas!);
-  measure();
-  see();
-  place = next.getBoundingClientRect().left;
+  roam();
+  settle(next);
   const sizes = new ResizeObserver(() => { measure(); go(); });
   sizes.observe(next);
   const sight = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; if (visible) go(); }, { rootMargin: "80px" });
   sight.observe(next);
-  const back = () => { if (!document.hidden) { see(); go(); } };
+  // `transitionrun` steigt auf, der Knopf um ihn herum ist es, der wandert.
+  const mover = next.closest(".figur");
+  mover?.addEventListener("transitionrun", roam);
+  const back = () => { if (!document.hidden) { recover(); see(); go(); } };
   document.addEventListener("visibilitychange", back);
   window.addEventListener("pointerdown", look, { passive: true });
   window.addEventListener("pointermove", look, { passive: true });
   window.addEventListener("deviceorientation", lean);
-  // Das erste Bild sofort, sonst blitzt eine leere Leinwand auf.
-  painter!.draw({ ...lookAt(momentAt(performance.now())), pose: springs.now, time, since: 0, lasts: 1 });
-  go();
   return () => {
     sizes.disconnect();
     sight.disconnect();
+    mover?.removeEventListener("transitionrun", roam);
     document.removeEventListener("visibilitychange", back);
     window.removeEventListener("pointerdown", look);
     window.removeEventListener("pointermove", look);
@@ -183,7 +213,7 @@ export function enter(next: HTMLElement): (() => void) | null {
     request = 0;
     host = null;
     flats = [];
-    canvas!.remove();
+    canvas?.remove();
   };
 }
 

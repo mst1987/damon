@@ -118,7 +118,7 @@ let parts: Record<PartName, Mesh> | null = null;
 export type Scene = { pose: Pose; face: Face; left: Hand; right: Hand; time: number; since: number; lasts: number };
 /** Das Licht der Tageszeit: wie die Luft alles färbt, und der helle Saum am Rand. */
 export type Light = { air: Rgb; seam: Rgb; strength: number };
-export type Painter = { draw: (scene: Scene) => void; light: (now: Light) => void; resize: (width: number, height: number) => void; free: () => void };
+export type Painter = { draw: (scene: Scene) => void; light: (now: Light) => void; resize: (width: number, height: number) => void };
 
 export function createPainter(canvas: HTMLCanvasElement): Painter | null {
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "low-power" });
@@ -263,6 +263,5 @@ export function createPainter(canvas: HTMLCanvasElement): Painter | null {
       pixel = [2 / width, 2 / height];
       line = Math.max(1.2, (LINE * height) / HIGH);
     },
-    free() { gl.getExtension("WEBGL_lose_context")?.loseContext(); },
   };
 }

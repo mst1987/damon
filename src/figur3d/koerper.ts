@@ -30,6 +30,12 @@ export const TONES = { red, plum: tone(PLUM, PLUM_DARK), white };
 const around = (half: readonly [number, number], corner: number, y: number, z = 0, count = 32) =>
   ring(count, half, corner, (a, b): V3 => [a, y, z - b]);
 
+/** Radien entlang einer Linie, gleichmässig zwischen den Stützwerten verteilt. */
+const taper = (count: number, ...knots: number[]) => Array.from({ length: count }, (_, step) => {
+  const at = (step / (count - 1)) * (knots.length - 1), low = Math.min(Math.floor(at), knots.length - 2);
+  return knots[low] + (knots[low + 1] - knots[low]) * (at - low);
+});
+
 // --- Kopf ----------------------------------------------------------------------
 export const HEAD = { x: 0, y: 135, half: [60.5, 48.5] as const };
 /** Der Schirm: seine Mitte in der Zeichnung ist 105/86. */
@@ -57,8 +63,8 @@ function casing(): Mesh[] {
 /** Ein Horn: kurz und glatt, nach aussen geschwungen. */
 function horn(): Mesh {
   const [root, bow, tip]: V3[] = [[-35, 172, 0], [-62, 181, 0], [-60.5, 211, 5]];
-  const line = Array.from({ length: 9 }, (_, step) => between(between(root, bow, step / 8), between(bow, tip, step / 8), step / 8));
-  return paint(tube(line, [15.5, 14.8, 13.6, 12.2, 10.5, 8.7, 6.9, 5.2, 3.7], 16), { ...red, gloss: 0.02 });
+  const line = Array.from({ length: 17 }, (_, step) => between(between(root, bow, step / 16), between(bow, tip, step / 16), step / 16));
+  return paint(tube(line, taper(17, 15.5, 14.8, 13.6, 12.2, 10.5, 8.7, 6.9, 5.2, 3.7), 22), { ...red, gloss: 0.02 });
 }
 const mirrored = (mesh: Mesh): Mesh => {
   // Spiegeln kehrt auch den Umlauf der Dreiecke um.
@@ -227,6 +233,6 @@ export function buildParts() {
 }
 export type PartName = keyof ReturnType<typeof buildParts>;
 
-export const SLEEVE: { tone: Tone; radius: number[] } = { tone: red, radius: [10, 10.2, 10.2, 10, 9.8, 9.5, 9.1, 8.6, 8] };
-export const TROUSER: { tone: Tone; radius: number[] } = { tone: TONES.plum, radius: [12.4, 12, 11.4, 10.8, 10.2, 9.8] };
-export const TAIL: { tone: Tone; radius: number[] } = { tone: red, radius: [5, 4.9, 4.8, 4.7, 4.5, 4.4, 4.2, 4.1, 4, 3.9, 3.8, 3.7] };
+export const SLEEVE: { tone: Tone; radius: number[] } = { tone: red, radius: taper(13, 10, 10.2, 9.8, 9.1, 8) };
+export const TROUSER: { tone: Tone; radius: number[] } = { tone: TONES.plum, radius: taper(7, 12.4, 11.4, 9.8) };
+export const TAIL: { tone: Tone; radius: number[] } = { tone: red, radius: taper(22, 5, 4.4, 3.7) };
