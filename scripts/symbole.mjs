@@ -1,6 +1,7 @@
 // Zeichnet die App-Symbole neu:  node scripts/symbole.mjs
 // Umrisse und Farben kommen aus derselben Datei wie Figur und Logo.
-import { writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
 import sharp from "sharp";
 
 import {
@@ -51,6 +52,9 @@ const badge = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${box}
 const png = (svg, size, name) => sharp(Buffer.from(svg), { density: 600 }).resize(size, size).png().toFile(`public/icons/${name}.png`);
 
 writeFileSync("public/icon.svg", icon(0.78, 23));
+// Chrome tauscht das Symbol einer abgelegten App nur, wenn sich dessen Adresse ändert. Deshalb hängt das Bild als Fingerabdruck daran.
+const print = createHash("sha256").update(icon(0.78, 23)).digest("hex").slice(0, 8), MANIFEST = "public/manifest.webmanifest";
+writeFileSync(MANIFEST, readFileSync(MANIFEST, "utf8").replace(/(\/icons\/[\w-]+\.png)(\?v=\w+)?/g, `$1?v=${print}`));
 await Promise.all([
   png(icon(0.78, 23), 192, "icon-192"),
   png(icon(0.78, 23), 512, "icon-512"),

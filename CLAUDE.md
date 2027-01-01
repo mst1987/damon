@@ -64,7 +64,8 @@ Damon gibt es zweimal, und beide müssen zusammenpassen:
   Stimmung, `figur.css` stellt die Gelenke. **Haltung aussen, Bewegung innen (`.takt`)**: Chrome vergisst bei
   SVG die Haltung, solange am selben Element eine `transform`-Bewegung läuft.
 - `kopf.ts`: Umrisse und Farben von Damons Kopf für beide, Logo und App-Symbol. Wer sie ändert, ruft
-  danach `node scripts/symbole.mjs` auf. Die Hörner sind kurz und glatt, **aussen gehen sie gerade nach oben**,
+  danach `node scripts/symbole.mjs` auf (zeichnet die Symbole und gibt ihnen im Manifest eine neue Adresse,
+  sonst behält Chrome auf dem Startbildschirm das alte). Die Hörner sind kurz und glatt, **aussen gehen sie gerade nach oben**,
   nur innen laufen sie im Bogen aus (am Körper: `horn()` in `koerper.ts`).
 - Eine neue Nummer braucht ihren Namen und ihre Dauer in `nummern.ts`, ihre Haltung in `TRICKS`
   (`haltung.ts`), etwas Ähnliches in `nummern.css` und einen Platz in `IDLE` (`figur.tsx`).
