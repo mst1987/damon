@@ -181,23 +181,13 @@ button.eintrag:active { opacity: .6; }
 .stufen input { position: absolute; opacity: 0; }
 .stufen span { display: grid; place-items: center; min-height: 42px; border-radius: 12px; background: var(--mulde); font-size: 14.5px; font-weight: 560; cursor: pointer; transition: background-color .2s, color .2s; }
 .stufen input:checked + span { background: var(--akzent); color: var(--auf-akzent); }
-.stufen input:focus-visible + span { outline: 2.5px solid var(--fokus); outline-offset: 2px; }
-/* Die Wahl der Figur: beide stehen in ihrem eigenen kleinen Himmel. */
-.figuren { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.figuren label { display: grid; }
-.figuren input { position: absolute; opacity: 0; }
-.figuren label > span { position: relative; display: grid; justify-items: center; padding: 26px 8px 13px; border-radius: 20px; overflow: clip; background: linear-gradient(light-dark(#cdd6ff, #2b1650), light-dark(#fdeff0, #5c3a78)); text-align: center; line-height: 1.25; cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--linie); transition: box-shadow .2s; }
-.figuren .damon { width: min(128px, 88%); margin-bottom: 9px; }
-.figuren b { font-size: 16px; color: var(--tinte); }
-.figuren small { font-size: 13.5px; }
-.figuren input:checked + span { box-shadow: inset 0 0 0 3.5px var(--akzent); }
-.figuren input:focus-visible + span { outline: 2.5px solid var(--fokus); outline-offset: 2px; }
+.stufen input:focus-visible + span { outline: 2.5px solid var(--rot); outline-offset: 2px; }
 .verbindung { width: 100%; display: grid; gap: 6px; }
 .verbindung + .verbindung { padding-top: 16px; border-top: 1px solid var(--linie); }
 .verbindung h3 { display: flex; align-items: center; gap: 9px; font-size: 16px; color: var(--tinte); }
 .verbindung h3 small { margin-left: auto; font-size: 13.5px; }
 .verbindung h3 i { width: 9px; height: 9px; border-radius: 50%; background: var(--strang); }
-.verbindung h3 i.an { background: #45a566; } .verbindung h3 i.stoerung { background: var(--rot); }
+.verbindung h3 i.an { background: #45a566; } .verbindung h3 i.stoerung { background: var(--glut); }
 .verbindung p { color: var(--leise); }
 .kopierfeld { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; margin: 5px 0; padding: 0 14px; border: 0; border-radius: 13px; background: var(--mulde); cursor: pointer; text-align: left; }
 .kopierfeld code { font: 540 14px var(--mono); overflow-wrap: anywhere; }

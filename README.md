@@ -26,9 +26,7 @@ Hintergrund läuft und seine Arbeit macht.
 - **Claude-App:** Damon lässt sich dort als eigener Konnektor verbinden, siehe unten.
 
 Damons Gesicht zeigt den Stand: bereit, arbeitet, ruft, jubelt, schläft. Ist nichts los, sucht er
-sich etwas zu tun. Unter „Mehr“ lässt er sich gegen eine zweite Figur tauschen, eine Ameise mit
-Zauberstab. Mit ihr wechseln auch die Farben und das App-Symbol; `FIGUR=ameise` in der `.env` macht sie
-zur Voreinstellung. Auf der Startseite steht er auf der Tageslinie, wo es gerade ist; der Himmel über
+sich etwas zu tun. Auf der Startseite steht er auf der Tageslinie, wo es gerade ist; der Himmel über
 Köln folgt der Uhrzeit.
 
 Das Wetter kommt von [Open-Meteo](https://open-meteo.com/) (CC BY 4.0), voreingestellt für Köln. Ein anderer

@@ -29,7 +29,7 @@
 .von-damon > ol { counter-reset: schritt; }
 .von-damon > ol > li { padding-left: 32px !important; counter-increment: schritt; }
 .von-damon > ol > li::before { content: counter(schritt); position: absolute; left: 0; top: .14em; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 7px; background: var(--mulde); font-size: 13px; font-weight: 640; }
-.von-damon a { color: var(--fokus); font-weight: 540; }
+.von-damon a { color: var(--rot); font-weight: 540; }
 .entwurf { padding: 16px; border-radius: 20px; background: var(--flaeche); box-shadow: var(--schatten), 0 0 0 1px var(--linie); }
 .entwurf .reihe { margin-top: 14px; }
 .quittungen { border-radius: 16px; background: light-dark(#eef4ea, #1f2b20); padding: 2px 14px; }
@@ -46,7 +46,7 @@
 .ende { scroll-margin-bottom: 170px; }
 .schreiben { position: sticky; z-index: 5; bottom: 0; display: flex; align-items: flex-end; gap: 6px; margin: 0 calc(var(--rand) * -1); padding: 8px var(--rand) calc(var(--fuss) + 12px); background: linear-gradient(transparent, var(--grund) 14px); }
 .schreiben textarea { flex: 1; resize: none; min-height: 54px; max-height: 38dvh; padding: 15px 60px 14px 18px; margin-right: -56px; border: 0; border-radius: 20px; outline: 0; background: var(--flaeche); box-shadow: var(--schatten), 0 0 0 1px var(--linie); font-size: 16.5px; line-height: 1.45; field-sizing: content; }
-.schreiben textarea:focus { box-shadow: 0 0 0 2px var(--fokus); }
+.schreiben textarea:focus { box-shadow: 0 0 0 2px var(--rot); }
 .schreiben .rund { margin: 0 5px 5px 0; border-radius: 15px; }
 .chatseite aside { display: none; }
 /*

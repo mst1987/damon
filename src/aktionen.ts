@@ -9,7 +9,6 @@ import * as aufgaben from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
 import { hasClaude } from "@/lib/claude";
 import { checkRoutine, checkTask } from "@/lib/eingabe";
-import { chooseFigure, parseFigure } from "@/lib/figur";
 import { describeError } from "@/lib/gespraech";
 import * as handeln from "@/lib/handeln";
 import type { Outcome } from "@/lib/handeln";
@@ -222,13 +221,6 @@ export async function takeBackReceipt(messageId: number, index: number): Promise
 export async function setFrequency(value: string): Promise<Outcome> {
   return act(() => {
     aufgaben.saveSetting("vorschlaege", parseFrequency(value));
-    return { ok: true, text: "Gespeichert" };
-  });
-}
-
-export async function setFigure(figure: string): Promise<Outcome> {
-  return act(() => {
-    chooseFigure(parseFigure(figure));
     return { ok: true, text: "Gespeichert" };
   });
 }

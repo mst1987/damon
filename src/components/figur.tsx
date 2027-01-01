@@ -2,34 +2,24 @@
 
 import { useEffect, useRef, useState } from "react";
 
-import { Ant } from "@/components/ameise";
 import { Damon, type Trick } from "@/components/damon";
-import { useFigure } from "@/components/haut";
-import type { FigureName } from "@/components/kopf";
 import { turnPage, useRound, useTalkative } from "@/components/reden";
 import type { Mood } from "@/lib/plan";
 
 /** Wie lange eine Nummer dauert, in Millisekunden. Die Bewegungen dazu stehen in `nummern.css`. */
 const LENGTH: Record<Trick, number> = {
   umsehen: 3800, gaehnen: 3400, kaugummi: 4600, musik: 6200, jojo: 4800, schoner: 6800, niesen: 3000,
-  draengeln: 2000, salto: 1150, tanzen: 3360, platzt: 3600, hopst: 600, schwindlig: 2900, redet: 2600, zaubern: 5200, putzen: 4200, krabbeln: 4400,
+  draengeln: 2000, salto: 1150, tanzen: 3360, platzt: 3600, hopst: 600, schwindlig: 2900, redet: 2600,
 };
-const IDLE: Record<Exclude<Mood, "bereit">, readonly Trick[]> = {
+const IDLE: Record<Mood, readonly Trick[]> = {
+  bereit: ["umsehen", "gaehnen", "kaugummi", "musik", "jojo", "schoner", "niesen"],
   arbeitet: [],
   erinnert: ["draengeln", "umsehen"],
   fertig: ["salto", "tanzen"],
   schlaeft: ["platzt"],
 };
-/** Ist nichts los, hat jede Figur ihr eigenes Programm. */
-const READY: Record<FigureName, readonly Trick[]> = {
-  damon: ["umsehen", "gaehnen", "kaugummi", "musik", "jojo", "schoner", "niesen"],
-  ameise: ["umsehen", "gaehnen", "musik", "zaubern", "putzen", "krabbeln", "niesen"],
-};
-/** Manche Nummer hat einen Ton, und der kommt nach so vielen Millisekunden. */
-const SOUND: Partial<Record<Trick, [text: string, after: number]>> = {
-  niesen: ["Hatschi!", 1750], gaehnen: ["Uaaah …", 0], schwindlig: ["Mir dreht sich alles …", 0],
-  zaubern: ["Simsalabim!", 250],
-};
+/** Manche Nummer hat einen Ton. */
+const SOUND: Partial<Record<Trick, string>> = { niesen: "Hatschi!", gaehnen: "Uaaah …", schwindlig: "Mir dreht sich alles …" };
 
 const SAYS: Record<Mood, string[]> = {
   bereit: ["Bereit.", "Was liegt an?", "Ich hab den Tag im Blick.", "Sag Bescheid, ich trag’s ein."],
@@ -43,18 +33,12 @@ const pick = <T,>(list: readonly T[], not?: T): T => {
   const rest = list.filter((entry) => entry !== not);
   return rest[Math.floor(Math.random() * rest.length)] ?? list[0];
 };
-/** Die Zeichnung zur gewählten Figur. */
-export function Body({ figure, ...rest }: { figure: FigureName; mood: Mood; trick?: Trick | null }) {
-  return figure === "ameise" ? <Ant {...rest} /> : <Damon {...rest} />;
-}
-
 const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 type Turn = { trick: Trick; round: number };
 
 /** Sucht sich im Leerlauf alle paar Sekunden eine Nummer aus, nie zweimal dieselbe hintereinander. */
 function useTricks(mood: Mood, onSound?: (text: string) => void) {
-  const figure = useFigure();
   const [turn, setTurn] = useState<Turn | null>(null);
   const last = useRef<Trick>(undefined);
   const sound = useRef(onSound);
@@ -67,7 +51,7 @@ function useTricks(mood: Mood, onSound?: (text: string) => void) {
       const timer = setTimeout(() => setTurn(null), LENGTH[turn.trick]);
       return () => clearTimeout(timer);
     }
-    const choice = mood === "bereit" ? READY[figure] : IDLE[mood];
+    const choice = IDLE[mood];
     if (choice.length === 0 || calm()) return;
     const timer = setTimeout(() => {
       // Im Hintergrund lohnt sich keine Vorstellung.
@@ -75,11 +59,11 @@ function useTricks(mood: Mood, onSound?: (text: string) => void) {
       const trick = pick(choice, last.current);
       last.current = trick;
       setTurn({ trick, round: Date.now() });
-      const [text, after] = SOUND[trick] ?? [];
-      if (text) setTimeout(() => sound.current?.(text), after);
+      if (trick === "niesen") setTimeout(() => sound.current?.(SOUND.niesen!), 1750);
+      else if (SOUND[trick]) sound.current?.(SOUND[trick]);
     }, 5000 + Math.random() * 6000);
     return () => clearTimeout(timer);
-  }, [mood, turn, figure]);
+  }, [mood, turn]);
 
   const play = (trick: Trick) => {
     last.current = trick;
@@ -91,7 +75,7 @@ function useTricks(mood: Mood, onSound?: (text: string) => void) {
 /** Damon ohne Bühne, etwa zur Begrüßung im Gespräch. Auch dort wird ihm langweilig. */
 export function AliveDamon({ mood }: { mood: Mood }) {
   const { turn } = useTricks(mood);
-  return <Body figure={useFigure()} mood={mood} trick={turn?.trick} />;
+  return <Damon mood={mood} trick={turn?.trick} />;
 }
 
 /**
@@ -102,7 +86,6 @@ export function AliveDamon({ mood }: { mood: Mood }) {
 export function Figure({ mood, greeting, talks = false }: { mood: Mood; greeting?: string; talks?: boolean }) {
   const [says, setSays] = useState<{ text: string; ms: number } | null>(null);
   const { turn, play } = useTricks(mood, (text) => setSays({ text, ms: 1600 }));
-  const figure = useFigure();
   const taps = useRef<number[]>([]);
   const round = useRound();
   const more = useTalkative();
@@ -145,7 +128,7 @@ export function Figure({ mood, greeting, talks = false }: { mood: Mood; greeting
     if (taps.current.length >= 5) {
       taps.current = [];
       play("schwindlig");
-      setSays({ text: SOUND.schwindlig![0], ms: LENGTH.schwindlig });
+      setSays({ text: SOUND.schwindlig!, ms: LENGTH.schwindlig });
       return;
     }
     if (turn?.trick === "schwindlig") return;
@@ -158,7 +141,7 @@ export function Figure({ mood, greeting, talks = false }: { mood: Mood; greeting
     <>
       <button type="button" className="figur" aria-label={talks && more ? "Nächster Tipp von Damon" : "Damon antippen"} onClick={tap}>
         {/* Die neue Runde startet die Bewegung von vorn, auch wenn es dieselbe ist. */}
-        <Body key={turn ? turn.round : "steht"} figure={figure} mood={mood} trick={turn?.trick} />
+        <Damon key={turn ? turn.round : "steht"} mood={mood} trick={turn?.trick} />
       </button>
       <p className="sagt" role="status">{says && <span key={says.text}>{says.text}</span>}</p>
     </>

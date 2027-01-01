@@ -7,19 +7,16 @@ import {
   SKIN_DARK, SKIN_LIGHT, SKIN_SIDE,
 } from "@/components/kopf";
 import { useActivity } from "@/components/laeuft";
-import { Ink, Line, Rays, Spark, SPARK, SWIRL, Tube } from "@/components/tusche";
 import type { Mood } from "@/lib/plan";
 
 /** Was Damon zwischendurch tut. Wann, entscheidet `figur.tsx`; wie, steht in `nummern.css`. */
 export type Trick =
-  | "umsehen" | "gaehnen" | "musik" | "niesen" // im Leerlauf
-  | "kaugummi" | "jojo" | "schoner" // das macht nur Damon …
-  | "zaubern" | "putzen" | "krabbeln" // … und das nur die Ameise
+  | "umsehen" | "gaehnen" | "kaugummi" | "musik" | "jojo" | "schoner" | "niesen" // im Leerlauf
   | "draengeln" | "salto" | "tanzen" | "platzt" // wenn er ruft, jubelt, schläft
   | "hopst" | "schwindlig" // beim Antippen
   | "redet"; // zu jedem Satz in der Sprechblase
 
-export const LABELS: Record<Mood, string> = {
+const LABELS: Record<Mood, string> = {
   bereit: "Damon steht bereit",
   arbeitet: "Damon tippt",
   erinnert: "Damon ruft, etwas ist fällig",
@@ -32,6 +29,32 @@ const PLUM = "#5b3164", PLUM_DARK = "#3c1c45";
 const BODY = "M86 133H130C138.5 136.5 141.5 146 142 158L144 184C144.5 191.5 141 195 134 195H82C75 195 71.5 191.5 72 184L74 158C74.5 146 77.5 136.5 86 133Z";
 const POCKET = "M94 165.5H122L131.5 185H84.5Z";
 const CAP = "M72 44C78 10 112 -4 142 7C170 17 190 38 193 68C180 52 162 45 144 45Z";
+const SPARK = "M0 -12C1.6 -3.4 3.4 -1.6 12 0C3.4 1.6 1.6 3.4 0 12C-1.6 3.4 -3.4 1.6 -12 0C-3.4 -1.6 -1.6 -3.4 0 -12Z";
+
+/** Eine Fläche mit Kontur. */
+function Ink({ d, fill, w = 3.2, ...rest }: { d: string; fill: string; w?: number } & React.SVGProps<SVGPathElement>) {
+  return <path d={d} fill={fill} stroke={INK} strokeWidth={w} strokeLinejoin="round" strokeLinecap="round" {...rest} />;
+}
+
+/** Ein Strich, von Haus aus in Tusche. */
+function Line({ d, color = INK, w = 2.2, ...rest }: { d: string; color?: string; w?: number } & React.SVGProps<SVGPathElement>) {
+  return <path d={d} fill="none" stroke={color} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" {...rest} />;
+}
+
+/** Ein Schlauch mit Kontur: Ärmel, Schweif. */
+function Tube({ d, color, w }: { d: string; color: string; w: number }) {
+  return <><Line d={d} w={w + 6} /><Line d={d} w={w} color={color} /></>;
+}
+
+function Spark({ x, y, size = 1, color = "#fff", className }: { x: number; y: number; size?: number; color?: string; className?: string }) {
+  return <g transform={`translate(${x} ${y}) scale(${size})`}><Ink className={className} d={SPARK} fill={color} w={2.6} /></g>;
+}
+
+/** Eine Schnecke für schwindlige Augen. */
+const SWIRL = `M0 0${Array.from({ length: 34 }, (_, step) => {
+  const angle = step * 0.48;
+  return `L${(Math.cos(angle) * angle * 0.92).toFixed(1)} ${(Math.sin(angle) * angle * 0.92).toFixed(1)}`;
+}).join("")}`;
 
 /** Ein grosses Auge, wie es auf dem Schirm leuchtet. */
 function Eye({ x }: { x: number }) {
@@ -174,7 +197,12 @@ export function Damon({ mood, trick = null }: { mood: Mood; trick?: Trick | null
       <clipPath id={at("b")}><path d={BODY} /></clipPath>
       <clipPath id={at("m")}><path d={CAP} /></clipPath>
 
-      <Rays />
+      <g className="m fertig strahlen">
+        {Array.from({ length: 16 }, (_, index) => (
+          <path key={index} d={index % 2 ? "M-3.4 -152L3.4 -152L0 -112Z" : "M-5 -166L5 -166L0 -108Z"} fill={index % 2 ? "#fff" : GOLD} transform={`translate(108 108) rotate(${index * 22.5 + 8})`} />
+        ))}
+      </g>
+
       <ellipse className="schatten" cx="108" cy="223" rx="58" ry="6.5" fill="#1a0a1e" opacity=".34" />
       <g className="all">
         <g className="schweif"><g className="takt">

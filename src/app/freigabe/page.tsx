@@ -5,7 +5,6 @@ import { Paints } from "@/components/farben";
 import { Icon } from "@/components/icon";
 import { Logo } from "@/components/logo";
 import { requireLogin } from "@/lib/auth";
-import { currentFigure } from "@/lib/figur";
 import { checkRequest, issueCode } from "@/lib/zugang";
 
 export const metadata: Metadata = { title: "Zugang erlauben" };
@@ -34,7 +33,7 @@ export default async function ConsentPage({ searchParams }: { searchParams: Prom
   return (
     <main className="freigabe">
       <Paints />
-      <Logo size={84} figure={currentFigure()} />
+      <Logo size={84} />
       {request.ok ? (
         <>
           <h1>{request.value.client.name} möchte zu Damon</h1>

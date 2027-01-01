@@ -3,7 +3,6 @@ import "server-only";
 import webpush from "web-push";
 
 import { database } from "@/lib/db";
-import { currentFigure, pushIcon } from "@/lib/figur";
 
 export type Message = {
   title: string;
@@ -47,9 +46,6 @@ export function hasDevices(): boolean {
   return pushKey() !== null && database().prepare("SELECT 1 FROM push_subscription LIMIT 1").get() !== undefined;
 }
 
-/** So geht eine Nachricht aufs Gerät: mit dem Kopf der gewählten Figur. */
-export const withIcon = (message: Message) => ({ ...message, icon: pushIcon(currentFigure()) });
-
 /** Schickt an alle Geräte. Rückgabe: wie viele die Nachricht angenommen haben. */
 export async function sendPush(message: Message): Promise<number> {
   const publicKey = pushKey();
@@ -60,11 +56,10 @@ export async function sendPush(message: Message): Promise<number> {
     privateKey: process.env.VAPID_PRIVATE_KEY!,
   };
 
-  const body = JSON.stringify(withIcon(message));
   const results = await Promise.all(
     subscriptions().map(async (subscription) => {
       try {
-        await webpush.sendNotification(subscription, body, {
+        await webpush.sendNotification(subscription, JSON.stringify(message), {
           vapidDetails,
           // Eine Erinnerung von gestern nützt niemandem.
           TTL: 3600,

@@ -9,7 +9,6 @@ function show(data) {
   const quiet = Boolean(data.quiet);
   return self.registration.showNotification(data.title || "Damon", {
     ...LOOK,
-    icon: data.icon || LOOK.icon,
     body: data.text || "Es gibt etwas zu tun.",
     tag: data.tag,
     // Die Heute-Karte tauscht sich still aus und bleibt liegen.

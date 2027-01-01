@@ -29,7 +29,8 @@ je Minute, gestartet in `src/instrumentation.ts`), `wetter.ts` (Open-Meteo, zwis
 - `src/lib/gespraech.ts`: das Gespräch mit Claude samt Werkzeugen; `ideen.ts`: die Ideen am Morgen.
   Tests rufen Claude **nie** auf (`ask` wird hineingegeben).
 - `src/lib/mcp.ts` + `src/app/mcp`: Damon für die Claude-App. `zugang.ts`: OAuth dafür. Hereingelassen
-  werden nur Rückwege zu Claude. Die Feldnamen von `heute` benutzt auch das Widget, nicht umbenennen.
+  werden nur Rückwege zu Claude. Die Feldnamen von `heute` benutzt auch das Widget, nicht umbenennen;
+  seine Zeilen verweisen auf `/?aufgabe=<id>`.
 - `deploy.sh`: Einrichten und Aktualisieren auf dem Server.
 
 **Oberfläche** (`src/components/`): `tun.tsx` (`Act`, der Knopf für jede Handlung) und `laeuft.ts`
@@ -43,20 +44,13 @@ verbindet sie mit der Figur.
 Alles Gezeichnete sieht aus wie ein Anime-Bild: **Tuschekontur (`INK`), eine Grundfarbe, ein harter
 Schatten, ein Glanzlicht, keine Verläufe.** Der Hintergrund (`szene.tsx`) ist gemalt und hat keine Tusche.
 
-- **Zwei Figuren** zur Wahl unter „Mehr“: Damon (`damon.tsx`) und die Ameise (`ameise.tsx`). Beide nehmen `mood` und
-  `trick`, gewählt wird mit `Body` (`figur.tsx`); welche es ist, sagt `useFigure()` (`haut.tsx`), gespeichert wird
-  sie in `lib/figur.ts`. Gemeinsame Striche stehen in `tusche.tsx`.
-- `kopf.ts`: Umrisse und Farben beider Köpfe für Figur, Logo und App-Symbol. Wer sie ändert, ruft
-  danach `node scripts/symbole.mjs` auf. Damons Hörner bleiben kurz und glatt.
-- **Die Ameise ist ein Tier, keine Technik:** Kopf, Brust, Hinterleib, sechs Beine, geknickte Fühler, Knopfaugen. Keine
-  Kleidung, kein Schirm. Auf vier Beinen steht sie, links hält sie immer den Zauberstab – **neben** dem Kopf, nie davor.
-  Breite Streifen am Hinterleib machen sie zur Biene, deshalb feine Nähte. Ihre Gelenke stehen in `ameise.css`.
-- `damon.tsx`: Damon. Die Klasse aussen nennt die Stimmung, `figur.css` stellt die Gelenke. **Haltung
+- `kopf.ts`: Umrisse und Farben von Damons Kopf für Figur, Logo und App-Symbol. Wer sie ändert, ruft
+  danach `node scripts/symbole.mjs` auf. Die Hörner bleiben kurz und glatt.
+- `damon.tsx`: die Figur. Die Klasse aussen nennt die Stimmung, `figur.css` stellt die Gelenke. **Haltung
   aussen, Bewegung innen (`.takt`)**: Chrome vergisst bei SVG die Haltung, solange am selben Element
   eine `transform`-Bewegung läuft. Der Oberarm liegt hinter dem Pulli, der Unterarm davor.
 - `nummern.css` + `figur.tsx`: was er im Leerlauf und beim Antippen tut. Eine neue Nummer braucht ihren
-  Namen in `Trick`, ihre Dauer in `LENGTH` und einen Platz in `IDLE` oder, je Figur,
-  in `READY`. Was den ganzen Körper bewegt (`.all`), gilt für beide.
+  Namen in `Trick`, ihre Dauer in `LENGTH` und einen Platz in `IDLE`.
 - `waren.ts`: die Waren im Regal, `bilder.ts`: die Bilder neben den Tipps; Kontur und Schatten setzt `ware.tsx`.
 - `icon.tsx`: der Zeichensatz der Oberfläche, feiner Strich, höchstens eine gefüllte Stelle.
 - Farben stehen als `light-dark()` in `grund.css`. Bewegt werden nur `transform` und `opacity`; Langsames
