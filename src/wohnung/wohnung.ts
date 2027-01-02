@@ -30,6 +30,9 @@ import { SLOTS } from "@/wohnung/moebel-hobby";
 import { brush, loop } from "@/wohnung/pinsel";
 import { roomToTalk, seatOf } from "@/wohnung/post-kamera";
 import { paintShelfSigns } from "@/wohnung/post-schilder";
+import { paintDay } from "@/wohnung/arbeitstafel";
+import { createDayDesk, dayTitle, spotOf, timedOf } from "@/wohnung/arbeitstisch";
+import type { Mount } from "@/wohnung/heim";
 import { createPostDesk } from "@/wohnung/posttisch";
 import { createWorkScreens, paintNameplates } from "@/wohnung/projekt-schirme";
 import { createSpeech } from "@/wohnung/rede";
@@ -40,7 +43,7 @@ import { Games } from "@/wohnung/spielzimmer";
 import { LIST_ROWS, paintList, paintMonth, paintPaper, paintScreen, paintSign, paintWeek, titleOf, type Dragged, type Field } from "@/wohnung/tafeln";
 import { nextPlan, planOnEntry, startsNew, type Plan, type SpotName } from "@/wohnung/tagesablauf";
 import { dust, glow, Scraps } from "@/wohnung/teilchen";
-import type { Call, Headline, MealPlace, Mount, Said, Slip } from "@/wohnung/vertrag";
+import type { Call, Headline, MealPlace, Said, Slip, TrayView } from "@/wohnung/vertrag";
 import { ahead } from "@/wohnung/vorgriff";
 import { canSpeak, quiet, speak } from "@/wohnung/vorlesen";
 import { CITY_AT, createWorld, lensOf, paletteAt, type Camera, type Sheet, type Speck, type World } from "@/wohnung/welt";
@@ -101,8 +104,8 @@ export const mount: Mount = async (host, first, bridge) => {
   function refresh() {
     state = ahead(server, pending.map(({ call }) => call)); lain = listed().map(({ id }) => id); tray.tells({ state });
     // Was man gerade aufgeschrieben hat, soll zu sehen sein. Eine neue Routine kommt doppelt an: als Routine und als Aufgabe von heute.
-    if (hopes) { const fresh = everything().filter(({ id }) => !hopes!.has(id)), one = fresh.find(({ id }) => id.startsWith("routine:") === (room() === "gaming")) ?? fresh[0]; if (one) { tray.points(one.id, false); hopes = null; } }
-    paintBoards();
+    if (hopes) { const fresh = everything().filter(({ id }) => !hopes!.has(id)), one = fresh.find(({ id }) => id.startsWith("routine:") === (room() === "gaming")) ?? fresh[0]; if (one) { if (!(room() === "arbeit" && pult.plans && timedOf(slipsOn(state.now.day, true)).some(({ id }) => id === one.id))) finds(one.id, false); hopes = null; } }
+    pult.brings(timedOf(slipsOn(state.now.day, true))); paintBoards();
   }
 
   // --- Tafeln ---
@@ -114,6 +117,7 @@ export const mount: Mount = async (host, first, bridge) => {
   function paintBoard(name: BoardName) {
     if (name === "fach" || name === "schirm") return;
     if (name === "liste") { const list = listed(); if (listFrom >= list.length) listFrom = 0; fields.liste = paintList(sheetFor.liste, list, listFrom, state.shopping.status === "da" ? "Wir haben alles da." : state.shopping.reason, atlas); }
+    else if (name === "woche" && pult.plans) { paintDay(sheetFor.woche, pult.scene!); fields.woche = []; }
     else if (name === "woche") fields.woche = paintWeek(sheetFor.woche, state.now.day, mondayOf(state.now.day), (day) => slipsOn(day, true), atlas, dragged);
     else fields[name] = paintMonth(sheetFor[name], state, slipsOn, { band: "#f0803c", chosen: board === name ? chosen : null, atlas });
     versions[name] += 1;
@@ -189,6 +193,14 @@ export const mount: Mount = async (host, first, bridge) => {
   /** Was die App auf die Schirme bringt. `stand`: 1 im Zimmer hinter Damon. `into`: 1 dicht vor dem grossen Schirm. */
   const werk = createWorkDesk(root), stand: Spring = { at: 0, v: 0 }, into: Spring = { at: 0, v: 0 };
   const atWork = () => room() === "projekte" && !board && !near.goal && !above.goal && !borrows();
+  // --- Der Tagesplan im Arbeitszimmer ---
+  /** Was die App dort hinlegt. `routed`: wohin ihn der Plan geschickt hat. `told`: was er davon schon gesagt hat, und in welcher Rede. */
+  const pult = createDayDesk(form, size, { done(id) { cheers(id, null); void fromTray({ do: "complete", id }); }, show: (id) => finds(id, true), week: () => pult.tells({ week: true }), pass: tray.pass }); let routed: SpotName | null = null, told: string | null = null, toldIn = -1, onWall = "";
+  const atOffice = () => room() === "arbeit" && pult.plans, atPlan = () => atOffice() && pult.scene!.works;
+  /** Neben dem Karteikasten: zurück zum Tag, oder erst einmal die Zeiten. */
+  const TO_DAY: TrayView["extra"] = { label: "Zum Tag", sign: { sense: "back" }, press: () => pult.tells({ week: false }) }, TO_TIMES: TrayView["extra"] = { label: "Zeiten eintragen", sign: { sense: "clock" }, press: () => pult.opens("zeiten") };
+  /** Ein bestimmter Zettel soll zu sehen sein. Im Arbeitszimmer liegt er im Karteikasten. */
+  function finds(id: string, open: boolean) { if (room() === "arbeit") pult.tells({ week: true }); tray.points(id, open); }
 
   // --- Reden ---
   const speech = createSpeech(root, { onAnswer: (answer) => answered(answer), calm, topic: (answers) => topicOf(answers, state), motif: (slip) => paintMotif(slip, atlas) });
@@ -250,8 +262,8 @@ export const mount: Mount = async (host, first, bridge) => {
     switch (then.act) {
       case "back": return meals.isOpen ? meals.back() : board ? leave() : hushes();
       case "plan": return meals.moves();
-      case "board": return holds(then.board);
-      case "show": speech.hush(); return tray.points(then.id, true);
+      case "board": if (then.board === "woche") pult.tells({ week: true }); return holds(then.board);
+      case "show": speech.hush(); return finds(then.id, true);
       case "spot": speech.hush(); return sends(then.spot);
       case "say": return says(then.line);
       case "type": says(then.line); typing = { day: then.day, routine: room() === "gaming" }; if (then.text) field.value = then.text; field.focus(); return;
@@ -321,7 +333,7 @@ export const mount: Mount = async (host, first, bridge) => {
     const name = room(), slip = everything().find((one) => one.id === id), last = state.today.every((one) => one.id === id || one.done);
     if (at && !calm() && world) {
       // Die Zettel liegen über dem Bild. Was fliegt, kommt deshalb an ihrer Oberkante heraus.
-      const { from, way } = world.ray(at[0], Math.min(at[1], tray.top)), out = (far: number): V3 => [from[0] + way[0] * far, from[1] + way[1] * far, from[2] + way[2] * far];
+      const { from, way } = world.ray(at[0], Math.min(at[1], tray.top, pult.top)), out = (far: number): V3 => [from[0] + way[0] * far, from[1] + way[1] * far, from[2] + way[2] * far];
       scraps.burst(out(3), name === "gaming" ? 26 : 16);
       if (slip && name === "kueche") flights.push({ sheet: paintMotif(slip, atlas), from: out(2.6), to: furniturePoint("kueche", [BAG[0], BAG[1] + 46, BAG[2]]), t: 0 });
     }
@@ -332,6 +344,8 @@ export const mount: Mount = async (host, first, bridge) => {
   function holds(name: BoardName) {
     if (name === "fach") return plans({ view: "schrank" });
     if (meals.isOpen) meals.close();
+    // Hängt der Tag an der Wand, geht er auf dem Tisch auf.
+    if (name === "woche" && pult.plans) { speech.hush(); zoom.to(0); if (above.goal) { above.goal = 0; setAbove(false); } if (room() !== "arbeit") walk(ORDER.indexOf("arbeit")); return pult.opens("tag"); }
     board = lastBoard = name; chosen = null; listFrom = 0; near.goal = 0;
     const { spot, slides, wide, room: where } = BOARDS[name]; pan.at = pan.goal = slides ? ((new Date(`${state.now.day}T12:00:00Z`).getUTCDay() + 6) % 7 + 0.5 - 3.5) / 7 * (wide / 100) : 0;
     // Spielt er gerade, bleibt er sitzen, wo er ist.
@@ -350,6 +364,8 @@ export const mount: Mount = async (host, first, bridge) => {
     event.preventDefault(); const text = field.value.trim(), name = room(); if (!text) return;
     const page = board || typing ? null : paperWish(text, name); if (page) { field.value = ""; field.blur(); return big.open(page); }
     if (meals.isOpen) { field.value = ""; field.blur(); if (!meals.submit(text)) meals.take({ do: "write", room: "kueche", text }); return; }
+    // „Morgen habe ich Urlaub“ gehört zum Arbeitstag und bleibt im Haus.
+    if (name === "arbeit" && !board && !typing && pult.hears(text)) { field.value = ""; field.blur(); return; }
     // „Was gibt es heute?“, „Morgen Lasagne“, „Wir essen keine Pilze“: Das geht in jedem Zimmer.
     const wish = typing || (board && board !== "liste") ? null : mealWish(text, state.now);
     if (wish) { field.value = ""; field.blur(); return wish.kind === "plan" ? plans({ view: wish.view }) : void run({ do: "meal", step: { kind: "say", text } }); }
@@ -369,7 +385,7 @@ export const mount: Mount = async (host, first, bridge) => {
   function guarded(): Box[] {
     const him = himBox(), list: Box[] = [{ ...him, b: near.goal && !above.goal ? him.b : mix(him.t, him.b, 0.55) }];
     list.push(...tray.boxes());
-    list.push(...tisch.covered(performance.now()), ...werk.covered(performance.now())); if (speech.box) list.push({ ...speech.box, brief: true });
+    list.push(...tisch.covered(performance.now()), ...werk.covered(performance.now()), ...pult.covered(performance.now())); if (speech.box) list.push({ ...speech.box, brief: true });
     if (speech.height > 0) list.push({ l: 0, r: size.width, t: edges.low - 16 - speech.height, b: size.height, brief: true });
     return list;
   }
@@ -431,6 +447,8 @@ export const mount: Mount = async (host, first, bridge) => {
     if (tisch.view.here && tisch.scene) { speech.hush(); return tisch.tells({ taps: tisch.view.taps + 1 }); }
     // Vor dem Schirm der Projekte sagt er, was wartet, und nimmt uns mit heran.
     if (werk.view.here && werk.waits !== null) return says(aboutWork(werk.waits));
+    // Bei der Arbeit geht es um den Plan. Ausserhalb sagt er davon nichts.
+    if (atOffice()) { if (atPlan()) { told = null; return pult.tells({ taps: pult.view.taps + 1 }); } return says({ text: "Hier ist gerade Ruhe. Komm, wir gehen rüber.", answers: [{ label: "Nach Hause", room: "heute" }, { label: "Bleib noch", close: true }] }); }
     // Mitten im Spiel drückt er Pause und bleibt sitzen.
     const game = games.tells; if (game && damon.act === "spielt") { const line = greeting(state, room()); return says({ text: `${games.pauses} ${line.text}`, answers: [...line.answers, { label: "Was spielst du?", then: { act: "say", line: { text: game, answers: [{ label: "Spiel weiter", close: true }] } } }] }); }
     // Schaut er gerade sein Spiel, bleibt er sitzen und sagt, wie es steht.
@@ -452,7 +470,7 @@ export const mount: Mount = async (host, first, bridge) => {
     buttons.forEach((one, n) => one.setAttribute("aria-current", n === goal ? "true" : "false")); placeholder();
     if (name === was) return;
     if (meals.isOpen) meals.close();
-    quiet(); speech.hush(); typing = null; before = []; askedHobby = false; match.went = false; tray.tells({ room: name }); plan = { spot: "platz", seconds: PLAY.platz?.room === name ? 1200 : name === "arbeit" ? 40 : 7 }; if (to && !calm()) strolls(to); else if (calm()) damon.put(name); else damon.beamTo(name); marks.enter(name); placeholder();
+    quiet(); speech.hush(); typing = null; before = []; askedHobby = false; match.went = false; routed = told = null; pult.tells({ week: false }); tray.tells({ room: name }); plan = { spot: "platz", seconds: PLAY.platz?.room === name ? 1200 : name === "arbeit" ? 40 : 7 }; if (to && !calm()) strolls(to); else if (calm()) damon.put(name); else damon.beamTo(name); marks.enter(name); placeholder();
   }
   const tool = (label: string, act: () => void) => { const one = element("button", "", tools); one.type = "button"; one.setAttribute("aria-label", label); one.addEventListener("click", act); return one; };
   const nearer = tool("Näher zu Damon", () => { if (board) leave(); zoom.to(near.goal ? 0 : 1); }), lid = tool("Von oben", () => { if (board) leave(); above.goal = above.goal ? 0 : 1; whole.goal = 0; level = null; setAbove(above.goal === 1); });
@@ -524,7 +542,9 @@ export const mount: Mount = async (host, first, bridge) => {
     pull(telly, showsMatch() ? shiftTo((TV.at[0] + 0.5 * TV.wide * Math.cos(TV.yaw) + 12) / 100, TV.at[2] / 100, frame()) : 0, dt, fast ? 900 : 20);
     pan.at += (pan.goal - pan.at) * (1 - Math.exp(-dt * 12)); const { edge } = grip; if (edge && slack > 0) { pan.goal = clamp(pan.goal + edge * dt * 1.1, -slack, slack); grip.redrag(); }
     // Die Zettel gehen mit ihrem Zimmer, und sie machen Platz, sobald etwas anderes gemeint ist.
-    tray.moves((view.goal - view.place) * (size.wide ? 0.9 : 1.15)); tray.shows(!board && !near.goal && !above.goal && !speech.waits && !elsewhere() && !big.isOpen && !borrows() && !meals.isOpen && table.at < 0.3);
+    tray.moves((view.goal - view.place) * (size.wide ? 0.9 : 1.15)); tray.shows(!board && !near.goal && !above.goal && !speech.waits && !elsewhere() && !big.isOpen && !borrows() && !meals.isOpen && table.at < 0.3 && !(room() === "arbeit" && pult.lies));
+    pult.tells({ here: atOffice() && !board && !near.goal && !above.goal && !speech.waits && !elsewhere() && !big.isOpen && !borrows() && !meals.isOpen && table.at < 0.3 }); pult.moves((view.goal - view.place) * size.width * (size.wide ? 0.9 : 1.15), size.width);
+    tray.tells({ extra: room() !== "arbeit" || !pult.scene || pult.plans ? null : pult.scene.set ? TO_DAY : TO_TIMES }); if (pult.wall !== onWall) { onWall = pult.wall; paintBoard("woche"); }
     const looking = now - lean.seen < 4000 ? 1 : 0; // Der Blick bleibt, wo die Maus ihn hingestellt hat. Steht sie, steht auch das Bild ganz still.
     for (const [axis, goal] of [["x", lean.tx * lean.share], ["y", lean.ty * lean.share]] as const) lean[axis] = Math.abs(goal - lean[axis]) < 0.003 ? goal : lean[axis] + (goal - lean[axis]) * (1 - Math.exp(-dt * 4));
     // Das Licht: so spät, wie es ist.
@@ -602,13 +622,16 @@ export const mount: Mount = async (host, first, bridge) => {
     { const { u, v, on, dips } = progressAt(easel.picture, easel.seconds); damon.stroke = { u, v, on, dips }; }
     // Solange Post daliegt, bleibt er an den Fächern. Ist alles weg, bekommen erst einmal die Blumen Wasser.
     const sorts = tisch.view.here && tisch.scene ? !tisch.scene.empty : null; if (sorts !== duty) { if (sorts === false) sets({ spot: "pflanze", seconds: 60 }); else if (sorts && plan.spot !== "platz") sets({ spot: "platz", seconds: 300 }); duty = sorts; }
-    if (idle && plan.seconds <= 0) sets(sorts ? { spot: "platz", seconds: 300 } : nextPlan(situation()));
+    // Bei der Arbeit tut er, was gerade dran ist, und sagt dazu einen Satz. Eine Frage bleibt stehen, bis sie beantwortet ist.
+    const calls = atPlan() ? spotOf(pult.scene!.doing) : null; if (calls !== routed && (idle || !calls)) { routed = calls; if (calls && plan.spot !== calls) sets({ spot: calls, seconds: 1800 }); else if (!calls) plan.seconds = Math.min(plan.seconds, 20); }
+    if (pult.view.here && Math.abs(view.place - view.goal) < 0.05 && pult.scene!.say !== told) { const { say, asks } = pult.scene!; if (say) { mentions(say, { seconds: asks ? 3600 : 0 }); toldIn = speech.count; } else if (speech.count === toldIn) speech.hush(); told = say; }
+    if (idle && plan.seconds <= 0) sets(sorts ? { spot: "platz", seconds: 300 } : calls ? { spot: calls, seconds: 1800 } : nextPlan(situation()));
     // Wird durchgestrichen, schaut er her.
     if (damon.act === "zeitung" && damon.since > 1.5) { void fetchNews(); big.warm(); if (news.n < 0 && paper.version === 0) showPaper(); if (!speech.open && !board && !lent && now > news.next && news.list.length > 0) readNext(); }
     // Was es heute gibt, fragt er, sobald gerade Ruhe ist.
     if (quietFor > 25 && idle && now - touched > 8000 && !asksMeal()) asksHobby();
     // Ab und zu fällt ihm von selbst etwas ein.
-    if (quietFor > 150 && idle && !tisch.view.here && damon.act !== "schlaeft" && damon.act !== "zeitung" && damon.act !== "spielt" && damon.act !== "fiebert" && remarked < state.remarks.length) remarks();
+    if (quietFor > 150 && idle && !tisch.view.here && !atOffice() && damon.act !== "schlaeft" && damon.act !== "zeitung" && damon.act !== "spielt" && damon.act !== "fiebert" && remarked < state.remarks.length) remarks();
     const count = Math.max(1, Math.round(dt * 60)); for (let n = 0; n < count; n += 1) damon.step(dt / count, { hidden: away && damon.act === "geht", hurry: !damon.strays && Math.abs(view.place - view.goal) > 0.1 });
   }
   /** Seine nächste Bemerkung, nebenbei. Tippt man sie an, kommen die Antworten. */
@@ -635,8 +658,8 @@ export const mount: Mount = async (host, first, bridge) => {
   /** Oben die Zahl und was sie sagt. Zu sehen sind die Stücke, vorgelesen wird der ganze Satz. */
   const words = { big: element("b", "wo-zahl", caption), top: element("span", "wo-zahl-was", caption), low: element("span", "wo-zahl-dazu", caption), spoken: element("span", "nur-vorlesen", caption) };
   for (const part of [words.big, words.top, words.low]) part.setAttribute("aria-hidden", "true");
-  let styled = "", titled: { state: typeof state; name: RoomName; post: typeof tisch.scene; work: number | null } | null = null;
-  function titles(name: RoomName) { const post = name === "post" ? tisch.scene : null, work = name === "projekte" ? werk.waits : null; if (titled?.state === state && titled.name === name && titled.post === post && titled.work === work) return; titled = { state, name, post, work }; const title = work !== null ? waitingTitle(work) : post && post.count !== null ? { big: String(post.count), top: "Post", low: post.note, spoken: `${post.count} ${post.count === 1 ? "Brief" : "Briefe"}, ${post.note}` } : titleOf(name, state); for (const key of ["big", "top", "low", "spoken"] as const) words[key].textContent = title[key]; caption.classList.toggle("wo-ohne", title.big === ""); }
+  let styled = "", titled: { state: typeof state; name: RoomName; post: typeof tisch.scene; work: number | null; day: string | null } | null = null;
+  function titles(name: RoomName) { const post = name === "post" ? tisch.scene : null, work = name === "projekte" ? werk.waits : null, day = name === "arbeit" && pult.plans ? dayTitle(pult.scene!).spoken : null; if (titled?.state === state && titled.name === name && titled.post === post && titled.work === work && titled.day === day) return; titled = { state, name, post, work, day }; const title = day !== null ? dayTitle(pult.scene!) : work !== null ? waitingTitle(work) : post && post.count !== null ? { big: String(post.count), top: "Post", low: post.note, spoken: `${post.count} ${post.count === 1 ? "Brief" : "Briefe"}, ${post.note}` } : titleOf(name, state); for (const key of ["big", "top", "low", "spoken"] as const) words[key].textContent = title[key]; caption.classList.toggle("wo-ohne", title.big === ""); }
   function letters(colors: ReturnType<typeof paletteAt>, name: RoomName) {
     root.classList.toggle("wo-dran", near.goal > 0.5 && !board);
     const i = clamp(Math.floor(view.place), 0, ORDER.length - 2), t = clamp(view.place - i, 0, 1);
@@ -655,13 +678,16 @@ export const mount: Mount = async (host, first, bridge) => {
     const mouth = world!.project(damon.mouth), top = world!.project([damon.here[0], damon.at[1] + damon.high, damon.here[2]]), behind = mouth.depth < 0.1 || (board !== null && close.at > 0.5);
     if (meals.isOpen && !size.wide) return speech.place(null, { width: size.width, height: size.height, top: 22, fixed: true }, dt);
     const planned = meals.isOpen ? (meals.place.view === "schrank" ? { width: size.width * 0.272, height: size.height * 0.5, top: 14, fixed: false } : { width: size.width, height: size.height * 0.33, top: 84, fixed: false }) : null;
-    speech.place(behind ? null : { x: mouth.x, y: mouth.y, top: damon.act === "schlaeft" ? mouth.y - 51 * SIZE * mouth.scale : top.y + 16 * SIZE * top.scale, half: 51 * SIZE * mouth.scale }, planned ?? { width: size.width, height: speech.height ? size.height - speech.height - 90 : tray.top, top: board ? (size.wide ? 14 : 26) : size.wide ? 84 : 138, fixed: board !== null, free: showsMatch() && !board ? tellyBox() : null }, dt);
+    speech.place(behind ? null : { x: mouth.x, y: mouth.y, top: damon.act === "schlaeft" ? mouth.y - 51 * SIZE * mouth.scale : top.y + 16 * SIZE * top.scale, half: 51 * SIZE * mouth.scale, feet: world!.project([damon.here[0], damon.at[1], damon.here[2]]).y }, planned ?? { width: size.width, height: speech.height ? size.height - speech.height - 90 : Math.min(tray.top, pult.top), top: board ? (size.wide ? 14 : 26) : size.wide ? 84 : 138, fixed: board !== null, free: board ? null : showsMatch() ? tellyBox() : atPlan() ? dayBox() : null }, dt);
   }
   /** Wo der Fernseher im Hobbyraum gerade im Bild ist. */
   function tellyBox() {
     const half = TV.wide / 2, [c, s] = [Math.cos(TV.yaw), Math.sin(TV.yaw)], dots = [-half, half].flatMap((u) => [0, TV.high].map((up) => project("gaming", TV_PICTURE[0] + u * c, TV_PICTURE[1] + up, TV_PICTURE[2] - u * s))), xs = dots.map(({ x }) => x), ys = dots.map(({ y }) => y);
     return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
   }
+
+  /** Wo der Tagesplan an der Wand gerade im Bild ist. */
+  function dayBox() { const { at: [x, y, z], wide, high } = BOARDS.woche, a = project("arbeit", x - wide / 2, y + high, z), b = project("arbeit", x + wide / 2, y, z); return { l: Math.min(a.x, b.x), r: Math.max(a.x, b.x), t: a.y, b: b.y }; }
 
   // --- Der Takt ---
   let last = 0, raf = 0, odd = false, paused = false, touched = performance.now(), saving = matchMedia("(pointer: coarse)").matches;
@@ -678,13 +704,13 @@ export const mount: Mount = async (host, first, bridge) => {
     if (!idle && entered >= 1 && big.out === 0 && pace.note(now - last, moving)) resize();
     const dt = clamp((now - last) / 1000, 0.001, 0.05); last = now; step(dt);
   }
-  function resize() { const width = host.clientWidth || innerWidth, height = host.clientHeight || innerHeight; if (size.width !== width || size.height !== height) { size = { width, height, wide: width / height > 1 }; root.classList.toggle("wo-quer", size.wide); tray.tells({ size }); } edges = { top: head.offsetHeight, low: size.wide ? height - 18 : form.offsetTop || height - 60 }; world?.resize(width, height, Math.min(devicePixelRatio || 1, size.wide ? 1.5 : 2.25) * pace.sharp); }
+  function resize() { const width = host.clientWidth || innerWidth, height = host.clientHeight || innerHeight; if (size.width !== width || size.height !== height) { size = { width, height, wide: width / height > 1 }; root.classList.toggle("wo-quer", size.wide); tray.tells({ size }); pult.tells({ size }); } edges = { top: head.offsetHeight, low: size.wide ? height - 18 : form.offsetTop || height - 60 }; world?.resize(width, height, Math.min(devicePixelRatio || 1, size.wide ? 1.5 : 2.25) * pace.sharp); }
   addEventListener("resize", resize, { signal });
   addEventListener("pagehide", () => keep(easel), { signal }); document.addEventListener("visibilitychange", () => { if (document.hidden) { keep(easel); quiet(); } }, { signal });
   const build = () => createWorld(stage, city, buildRooms(), undefined, { ...Object.fromEntries(Object.entries(HELD).map(([name, make]) => [name, make()])), ...buildParts() });
   stage.addEventListener("webglcontextlost", (event) => { event.preventDefault(); world = null; }, { signal }); stage.addEventListener("webglcontextrestored", () => { world = build(); resize(); }, { signal });
 
-  const stop = () => { life.abort(); cancelAnimationFrame(raf); keep(easel); quiet(); speech.hush(); marks.stop(); big.stop(); tisch.stop(); werk.stop(); meals.stop(); stage.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext(); root.remove(); };
+  const stop = () => { life.abort(); cancelAnimationFrame(raf); keep(easel); quiet(); speech.hush(); marks.stop(); big.stop(); tisch.stop(); werk.stop(); pult.stop(); meals.stop(); stage.getContext("webgl2")?.getExtension("WEBGL_lose_context")?.loseContext(); root.remove(); };
   await new Promise(requestAnimationFrame);
   world = build();
   if (!world) { stop(); throw new Error("WebGL fehlt"); }
@@ -693,8 +719,7 @@ export const mount: Mount = async (host, first, bridge) => {
 
   // --- Anfang: Er ist schon mitten in etwas ---
   plan = planOnEntry(situation()); damon.put(room(), hasSpot(room(), plan.spot) ? plan.spot : "platz"); [follow.x, follow.y, follow.z] = damon.at; follow.head = damon.high;
-  if (state.focus) tray.points(state.focus, true);
-  walk(began); wait.remove(); root.classList.add("wo-da");
+  walk(began); if (state.focus) finds(state.focus, true); wait.remove(); root.classList.add("wo-da");
   last = performance.now(); raf = requestAnimationFrame(beat); marks.enter(room()); if (big.wanted) big.open(); else if (meals.wanted) meals.open();
   later(1700, () => {
     // Liegt ein gesuchter Zettel offen da, redet er nicht dazwischen.
@@ -702,14 +727,14 @@ export const mount: Mount = async (host, first, bridge) => {
     if (room() === "heute") { remarked = 0; if (state.remarks.length > 0) remarks(); else damon.play("winken"); } else if (room() === "kueche") asksMeal(); else if (room() === "gaming") asksHobby();
   });
 
-  if (process.env.NODE_ENV !== "production") Object.assign(window, { probe: { tisch, werk, stand, into, seat, big, meals, plans, onPaper, smallPaper, games, above, whole, zoom, touch, groundAt, strolls, BEYOND, get world() { return world; }, get seen() { return stood; }, sets0: (to: number | null) => { level = to; }, pace, lean, get light() { return { hour, bright }; }, damon, view, near, follow, tray, speech, easel, news, flat, step, walk, sends, sets, holds, leave, says, mentions, lamps, answered, fields, get plan() { return plan; }, get state() { return state; }, get board() { return board; }, get size() { return size; }, thing: (word: string) => { const one = THINGS[room()].find((each) => each.word === word)!, p = project(room(), (one.l + one.r) / 2, (one.b + one.t) / 2, one.z); return [p.x, p.y]; }, fieldAt: (n: number) => { const f = fields[board!][n], { at, wide, high, room: where } = BOARDS[board!], p = project(where, at[0] + ((f.l + f.r) / 2 - 0.5) * wide, at[1] + (1 - (f.t + f.b) / 2) * high, at[2]); return [p.x, p.y]; }, setHour: (to: number | null) => { const h = to; if (h !== null) { server = { ...server, now: { ...server.now, time: `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}` } }; arrived = performance.now(); hour = h; } } } });
+  if (process.env.NODE_ENV !== "production") Object.assign(window, { probe: { tisch, werk, pult, stand, into, seat, big, meals, plans, onPaper, smallPaper, games, above, whole, zoom, touch, groundAt, strolls, BEYOND, get world() { return world; }, get seen() { return stood; }, sets0: (to: number | null) => { level = to; }, pace, lean, get light() { return { hour, bright }; }, damon, view, near, follow, tray, speech, easel, news, flat, step, walk, sends, sets, holds, leave, says, mentions, lamps, answered, fields, get plan() { return plan; }, get state() { return state; }, get board() { return board; }, get size() { return size; }, thing: (word: string) => { const one = THINGS[room()].find((each) => each.word === word)!, p = project(room(), (one.l + one.r) / 2, (one.b + one.t) / 2, one.z); return [p.x, p.y]; }, fieldAt: (n: number) => { const f = fields[board!][n], { at, wide, high, room: where } = BOARDS[board!], p = project(where, at[0] + ((f.l + f.r) / 2 - 0.5) * wide, at[1] + (1 - (f.t + f.b) / 2) * high, at[2]); return [p.x, p.y]; }, setHour: (to: number | null) => { const h = to; if (h !== null) { server = { ...server, now: { ...server.now, time: `${String(Math.floor(h)).padStart(2, "0")}:${String(Math.round((h % 1) * 60)).padStart(2, "0")}` } }; arrived = performance.now(); hour = h; } } } });
 
   return {
     tray,
-    update(next) { const wished = next.focus !== server.focus && next.focus; server = next; arrived = performance.now(); for (let n = pending.length - 1; n >= 0; n -= 1) if (pending[n].done) pending.splice(n, 1); if (remarked > next.remarks.length) remarked = next.remarks.length; refresh(); placeholder(); if (wished) tray.points(wished, true); },
+    update(next) { const wished = next.focus !== server.focus && next.focus; server = next; arrived = performance.now(); for (let n = pending.length - 1; n >= 0; n -= 1) if (pending[n].done) pending.splice(n, 1); if (remarked > next.remarks.length) remarked = next.remarks.length; refresh(); placeholder(); if (wished) finds(wished, true); },
     show(name) { walk(ORDER.indexOf(name)); },
     pause(on) { paused = on; if (on) { tray.shows(false); speech.hush(); quiet(); keep(easel); } },
-    stop, post: tisch.desk, work: werk.desk,
+    stop, post: tisch.desk, work: werk.desk, day: pult.desk,
   };
 };
 

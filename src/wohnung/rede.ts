@@ -26,8 +26,8 @@ function lookOf(): Look {
   const wish = new URLSearchParams(location.search).get("blase"); if (wish) localStorage.setItem("damon.blase", wish);
   const kept = localStorage.getItem("damon.blase"); return kept === "a" || kept === "b" || kept === "c" ? kept : LOOK;
 }
-export type Mouth = { x: number; y: number; /** Oberkante des Kopfs und halbe Kopfbreite, in Pixeln. */ top: number; half: number };
-export type Room = { width: number; height: number; /** Hier fängt frei an, was oben steht. */ top: number; /** Fest oben in der Mitte, etwa vor einer Tafel. */ fixed: boolean; /** Davor soll sie nicht stehen, etwa vor dem Fernseher mit dem Spiel. */ free?: { l: number; r: number; t: number; b: number } | null };
+export type Mouth = { x: number; y: number; /** Oberkante des Kopfs und halbe Kopfbreite, in Pixeln. */ top: number; half: number; /** Wo er steht: Darunter ist auch Platz. */ feet?: number };
+export type Room = { width: number; height: number; /** Hier fängt frei an, was oben steht. */ top: number; /** Fest oben in der Mitte, etwa vor einer Tafel. */ fixed: boolean; /** Davor soll sie nicht stehen, etwa vor dem Fernseher mit dem Spiel oder dem Tagesplan an der Wand. */ free?: { l: number; r: number; t: number; b: number } | null };
 /** Auf welcher Seite des Kopfs Platz ist, und wo sie dort steht. Er wechselt die Seite nicht ohne Not; `null` heisst, nur darüber ist Platz. */
 export function besideOf(mouth: Mouth, [w, h]: P2, { width, free }: Pick<Room, "width" | "free">, side: number): { side: number; x: number; y: number } | null {
   const y = mouth.y - h * 0.72, left = mouth.x - mouth.half - GAP * 2 - w, right = mouth.x + mouth.half + GAP * 2, hides = (x: number) => !!free && x < free.r && x + w > free.l && y < free.b && y + h > free.t;
@@ -35,6 +35,11 @@ export function besideOf(mouth: Mouth, [w, h]: P2, { width, free }: Pick<Room, "
   return to === undefined ? null : { side: to, x: to > 0 ? right : left, y };
 }
 const GAP = 16;
+/** Steht sie über seinem Kopf vor etwas, das frei bleiben soll, rückt sie unter seine Füsse, sonst ganz darüber. Ist nirgends Platz, bleibt sie, wo sie ist (`null`). */
+export function awayOf(mouth: Mouth, [w, h]: P2, [x, y]: P2, { height, top, free }: Pick<Room, "height" | "top" | "free">): number | null {
+  if (!free || mouth.feet === undefined || !(x < free.r && x + w > free.l && y < free.b && y + h > free.t)) return null;
+  const under = mouth.feet + GAP * 1.6, over = free.t - h - GAP * 0.5; return under + h <= height - GAP * 0.5 && under > free.b ? under : over >= top ? over : null;
+}
 type Wish = { answers?: readonly Answer[]; /** So lange bleibt es stehen, in Sekunden; 0 heisst: bis jemand antwortet. */ seconds?: number; /** Antworten gleich in der Blase. */ inside?: boolean; /** Eine Meldung: Dann ist der Text nur der Satz unter ihrer Überschrift. */ story?: Story; /** Tippt man auf die Blase, geht es hier weiter. */ onTap?: () => void };
 export type Speech = {
   say: (text: string, wish?: Wish) => void;
@@ -164,12 +169,12 @@ export function createSpeech(host: HTMLElement, { onAnswer, calm, topic, motif }
     place(mouth, room, dt) {
       if (!open) return;
       if (size.w === 0) measure();
-      const { w, h } = size, gap = GAP; let x: number, y: number, tip: P2 | null = null;
+      const { w, h } = size, gap = GAP; let x: number, y: number, low = 20, tip: P2 | null = null;
       const covers = spot && mouth && mouth.x + mouth.half > spot.x && mouth.x - mouth.half < spot.x + w && mouth.y + mouth.half > spot.y && mouth.top < spot.y + h;
       if (spot && mouth && !room.fixed && !covers && inner.childElementCount) {
-        ({ x, y } = spot); const above = mouth.top > y + h, beside = mouth.x > x + w / 2 ? -1 : 1, [tx, ty]: P2 = above ? [mouth.x, mouth.top - 5] : [mouth.x + beside * (mouth.half + 5), mouth.y];
+        ({ x, y } = spot); low = GAP * 0.5; const above = mouth.top > y + h, under = mouth.feet !== undefined && y > mouth.feet, beside = mouth.x > x + w / 2 ? -1 : 1, [tx, ty]: P2 = above ? [mouth.x, mouth.top - 5] : under ? [mouth.x, mouth.feet! + 5] : [mouth.x + beside * (mouth.half + 5), mouth.y];
         // Ist er schon weit weg, zeigt der Zipfel nur noch in seine Richtung.
-        const near: P2 = [Math.min(Math.max(tx, x + 30), x + w - 30), Math.min(Math.max(ty, y + 24), y + h)], far = Math.hypot(tx - near[0], ty - near[1]), share = Math.min(1, 64 / (far || 1));
+        const near: P2 = [Math.min(Math.max(tx, x + 30), x + w - 30), Math.min(Math.max(ty, y + 24), y + h)], far = Math.hypot(tx - near[0], ty - near[1]), share = Math.min(1, (room.free && above && y + h <= room.free.t ? GAP * 0.9 : 64) / (far || 1));
         tip = [near[0] + (tx - near[0]) * share, near[1] + (ty - near[1]) * share];
       } else if (room.fixed || !mouth) {
         x = (room.width - w) / 2; y = room.top;
@@ -182,15 +187,16 @@ export function createSpeech(host: HTMLElement, { onAnswer, calm, topic, motif }
           x = mouth.x - w * 0.44; y = mouth.top - h - gap * 1.9;
           // Reicht es bis vor sein Gesicht, bleibt bei einer Meldung die Überschrift allein.
           if (y < room.top && rest.textContent && !rest.hidden) { rest.hidden = true; measure(); return; }
-          tip = [mouth.x + Math.min(10, mouth.half * 0.3), mouth.top - 5]; }
+          tip = [mouth.x + Math.min(10, mouth.half * 0.3), mouth.top - 5];
+          const away = awayOf(mouth, [w, h], [Math.min(Math.max(x, 14), Math.max(14, room.width - w - 14)), Math.max(y, room.top)], room); if (away !== null) { y = away; low = GAP * 0.5; tip = y > mouth.y ? [mouth.x, mouth.feet! + 5] : [mouth.x, y + h + GAP * 0.9]; } }
       }
-      x = Math.min(Math.max(x, 14), Math.max(14, room.width - w - 14)); y = Math.min(Math.max(y, room.top), Math.max(room.top, room.height - h - 20));
+      x = Math.min(Math.max(x, 14), Math.max(14, room.width - w - 14)); y = Math.min(Math.max(y, room.top), Math.max(room.top, room.height - h - low));
       const soft = spot && !calm() ? 1 - Math.exp(-dt * 16) : 1; spot = spot ? { x: spot.x + (x - spot.x) * soft, y: spot.y + (y - spot.y) * soft } : { x, y };
       bubble.style.transform = `translate(${spot.x.toFixed(1)}px,${spot.y.toFixed(1)}px)`;
       // Der Zipfel setzt am Rand an, der dem Mund am nächsten ist.
       const to: P2 | null = tip && [Math.round((tip[0] - spot.x) / 2) * 2, Math.round((tip[1] - spot.y) / 2) * 2], key = `${w} ${h} ${to}`;
       if (key === drawn) return; drawn = key;
-      const outside = to && (to[0] < -6 || to[0] > w + 6 || to[1] < -6 || to[1] > h + 6), root: P2 | null = outside ? (to[1] > h ? [Math.min(Math.max(to[0], 30), w - 30), h - 1] : to[0] > w ? [w - 1, Math.min(Math.max(to[1], 24), h - 20)] : [1, Math.min(Math.max(to[1], 24), h - 20)]) : null;
+      const outside = to && (to[0] < -6 || to[0] > w + 6 || to[1] < -6 || to[1] > h + 6), root: P2 | null = outside ? (to[1] > h ? [Math.min(Math.max(to[0], 30), w - 30), h - 1] : to[1] < -6 && to[0] > 0 && to[0] < w ? [Math.min(Math.max(to[0], 30), w - 30), 1] : to[0] > w ? [w - 1, Math.min(Math.max(to[1], 24), h - 20)] : [1, Math.min(Math.max(to[1], 24), h - 20)]) : null;
       picture.setAttribute("width", String(w)); picture.setAttribute("height", String(h));
       const edgy = host.dataset.blase === "b" ? 9 : 4.6;
       band.setAttribute("d", edgy > 5 && matter.childElementCount ? line(body(w, h, -0.4, 7, 0, edgy).map(([x, y]): P2 => [Math.min(x, 50 + y * 0.03), y])) : "");

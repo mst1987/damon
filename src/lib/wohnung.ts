@@ -8,6 +8,8 @@ import {
   type DatedTask,
   type Routine,
 } from "@/lib/aufgaben";
+import { loadWork } from "@/lib/arbeit";
+import { workSpan } from "@/lib/arbeit-blick";
 import { areaOf, isWork, withoutWork } from "@/lib/bereich";
 import { hasClaude } from "@/lib/claude";
 import { mealOn, mealWeek } from "@/lib/essen-antworten";
@@ -325,7 +327,7 @@ export async function loadHome(wish: { task?: unknown; room?: unknown } = {}, at
     ...tray,
     closed,
     due: due && slipId(due),
-    blocks: [],
+    blocks: workSpan(loadWork(now)),
     streak,
     hobby,
     remarks,

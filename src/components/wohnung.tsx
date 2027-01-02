@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ComponentType } from "react";
 
 import { choosePaper, runCall } from "@/aktionen";
+import { DayPlace } from "@/components/arbeit/platz";
 import { Holds } from "@/components/haelt";
 import { enterShop, ShopPlace, useCart, type Cart } from "@/components/laden";
 import { changeRunning, OFFLINE, perform } from "@/components/laeuft";
@@ -12,6 +13,7 @@ import { PostPlace } from "@/components/post-platz";
 import { ProjectsPlace } from "@/components/projekte/platz";
 import { LOST, talk } from "@/components/strom";
 import { needsPage, plainAnswer } from "@/lib/antwort";
+import type { WorkBook } from "@/lib/arbeit-daten";
 import type { MealBook } from "@/lib/essen";
 import type { Football } from "@/lib/fussball-regeln";
 import { ROOMS } from "@/lib/raeume";
@@ -19,8 +21,10 @@ import { formatDay } from "@/lib/zeit";
 import { atHome } from "@/lib/zettel";
 import type { Paper } from "@/lib/zeitung-regeln";
 import type { Receipt } from "@/lib/zurueck";
+import type { DayDesk } from "@/wohnung/arbeitstisch";
+import type { Home as Drawn } from "@/wohnung/heim";
 import type { PostDesk } from "@/wohnung/posttisch";
-import type { Bridge, Call, Headline, Home as Drawn, HomeState, RoomName, Said, Slip, Tray } from "@/wohnung/vertrag";
+import type { Bridge, Call, Headline, HomeState, RoomName, Said, Slip, Tray } from "@/wohnung/vertrag";
 import type { WorkDesk } from "@/wohnung/werktisch";
 
 /**
@@ -29,7 +33,7 @@ import type { WorkDesk } from "@/wohnung/werktisch";
  * die App. Was geschehen ist, sagt Damon dort selbst, deshalb meldet `perform`
  * hier nichts. Kann das Gerät sie nicht zeichnen, bleibt die Liste.
  */
-export function Home({ state }: { state: HomeState }) {
+export function Home({ state, work: book }: { state: HomeState; /** Der Arbeitstag. Er bleibt im Arbeitszimmer. */ work: WorkBook }) {
   const router = useRouter();
   const place = useRef<HTMLDivElement>(null);
   const drawn = useRef<Drawn | null>(null);
@@ -38,6 +42,7 @@ export function Home({ state }: { state: HomeState }) {
   const [failed, setFailed] = useState(false);
   const [post, setPost] = useState<PostDesk | null>(null);
   const [work, setWork] = useState<WorkDesk | null>(null);
+  const [day, setDay] = useState<DayDesk | null>(null);
   const cart = useCart(state);
   const bridge = useMemo(() => bridgeFor(router, cart), [router, cart]);
 
@@ -82,6 +87,7 @@ export function Home({ state }: { state: HomeState }) {
         drawn.current = home;
         setPost(home.post);
         setWork(home.work);
+        setDay(home.day);
         setDesk({ tray: home.tray, Place: TrayPlace });
         const now = cart.now();
         if (now !== first) home.update(now);
@@ -100,6 +106,7 @@ export function Home({ state }: { state: HomeState }) {
       setDesk(null);
       setPost(null);
       setWork(null);
+      setDay(null);
       drawn.current?.stop();
       drawn.current = null;
       host.remove();
@@ -118,6 +125,7 @@ export function Home({ state }: { state: HomeState }) {
       <div ref={place} className="wohnung-rahmen" tabIndex={-1} hidden={failed} />
       {post && <Holds what="Die Post"><PostPlace desk={post} /></Holds>}
       {work && <Holds what="Die Projekte"><ProjectsPlace desk={work} /></Holds>}
+      {day && <Holds what="Der Arbeitstag"><DayPlace desk={day} given={book} /></Holds>}
       {desk && <Holds what="Die Liste"><desk.Place tray={desk.tray} /></Holds>}
       {failed && (
         <div className="wohnung-ersatz">

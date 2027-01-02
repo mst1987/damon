@@ -8,7 +8,7 @@ const MOVES = 8, /** So weit muss der Strich gehen, als Anteil am Zettel. */ FAR
  * runter schiebt die Liste. Alles andere gehört dem Zimmer: Wer neben einem
  * Zettel oder über einen erledigten wischt, geht ins nächste.
  */
-export function listenSwipes(root: HTMLElement, tray: Tray, strike: (id: string, entry: Element) => void): () => void {
+export function listenSwipes(root: HTMLElement, tray: Pick<Tray, "pass">, strike: (id: string, entry: Element) => void): () => void {
   const off = new AbortController(), { signal } = off;
   let grip: { down: PointerEvent; entry: HTMLElement | null; line: HTMLElement | null; wide: number; on: boolean; far: number } | null = null, moved = 0;
   const loosen = () => { grip?.entry?.classList.remove("zt-zieht"); grip?.line?.style.removeProperty("--zug"); };

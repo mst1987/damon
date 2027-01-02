@@ -82,6 +82,7 @@
 .az-hoch .az-zweispaltig .az-knopf { min-height: 46px; gap: 8px; padding-right: 7px; font-size: 15px; letter-spacing: -.01em; }
 .az-hoch .az-zweispaltig .az-reiter { width: 36px; }
 /* Elf Uhrzeiten passen nicht untereinander: Sie lassen sich schieben. */
+.az-hoch .az-ruhe { grid-template-columns: repeat(3, auto); gap: 6px; } .az-hoch .az-ruhe .az-knopf { gap: 7px; padding-right: 8px; font-size: 15px; } @media (max-width: 379px) { .az-hoch .az-ruhe { gap: 5px; } .az-hoch .az-ruhe .az-knopf { gap: 5px; padding-right: 5px; font-size: 14px; letter-spacing: -.01em; } .az-hoch .az-ruhe .az-reiter { width: 32px; } }
 .az-hoch .az-antworten { max-height: 168px; padding-bottom: 2px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; pointer-events: auto; }
 .az-tasten { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .az .az-taste { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 86px; padding: 3px 4px 8px; font-size: 15.5px; font-weight: 760; line-height: 1.08; text-align: center; }

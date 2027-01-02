@@ -3,11 +3,12 @@
 import { useEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 import { PAPER, Rim } from "@/components/zettel/papier";
+import { BLUE, COAL, CREAM, GREEN, LIGHT, PALE, SAND, YELLOW } from "@/lib/arbeit-farben";
 import { signOf } from "@/wohnung/antwortzeichen";
 import { shadeOf, type Meaning, type Shade } from "@/wohnung/sinn";
 
 /** Womit im Arbeitszimmer alles gemacht ist: Papier mit Tuschekante, die Zeichen, die Knöpfe und das grosse Blatt. */
-export const YELLOW = "#ffd04d", GREEN = "#a9d3a0", BLUE = "#c3cbd9", COAL = "#3a435c", SAND = "#f1e2b4", PALE = "#dcd8cc", LIGHT = "#dcead5", CREAM = "#f7f2e4";
+export { BLUE, COAL, CREAM, GREEN, LIGHT, PALE, SAND, YELLOW };
 const TONES: Record<Shade, string> = { gut: GREEN, zeit: YELLOW, kueche: SAND, reden: BLUE, weg: "#f0a891", still: "#e6e1d5" };
 export const toneOf = (sign: Meaning) => TONES[shadeOf(sign)];
 export const classes = (...names: (string | false | undefined)[]) => names.filter(Boolean).join(" ");

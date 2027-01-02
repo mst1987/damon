@@ -7,6 +7,10 @@
 /* Der Platz selbst (`wohnung/ablage.ts`). Verdeckt ihn etwas anderes, blendet er aus und kostet nichts mehr. */
 .wo-ablage { position: absolute; left: 0; right: 0; bottom: calc(74px + var(--unten)); pointer-events: none; transition: opacity .16s; }
 .wo-quer .wo-ablage { bottom: 8px; }
+.wo-tagestisch { position: absolute; left: 0; right: 0; bottom: calc(74px + var(--unten)); display: grid; justify-content: center; pointer-events: none; transition: opacity .16s; }
+.wo-quer .wo-tagestisch { bottom: 10px; }
+/* Ein offenes Blatt bleibt stehen, auch wenn der Tisch gerade Platz macht. */
+.wo-tagestisch.wo-weg { opacity: 1; } .wo-tagestisch.wo-weg dialog { visibility: visible; } .wo-tagestisch.wo-weg dialog * { pointer-events: auto !important; }
 .wo-weg { opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
 .wo-weg * { pointer-events: none !important; }
 

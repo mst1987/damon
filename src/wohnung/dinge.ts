@@ -52,7 +52,7 @@ export const THINGS: Record<RoomName, readonly Thing[]> = {
     { word: "Fenster", l: VIEW[0], r: VIEW[1], b: 110, t: VIEW[3], z: -500, deed: { spot: "fenster" } },
   ],
   arbeit: [
-    board("woche", "Deine Woche"), { word: "Kaffeemaschine", l: 160, r: 236, b: 62, t: 122, z: -460, deed: { spot: "kaffee" } }, { word: "Lampe", l: -252, r: -186, b: 130, t: 170, z: -204, deed: { lamp: true } },
+    board("woche", "Deine Arbeit"), { word: "Kaffeemaschine", l: 160, r: 236, b: 62, t: 122, z: -460, deed: { spot: "kaffee" } }, { word: "Lampe", l: -252, r: -186, b: 130, t: 170, z: -204, deed: { lamp: true } },
     around("Schreibtisch", [OFFICE_SEAT[0], 0, -170], 300, 150, { talk: true }),
   ],
   post: POST.things, projekte: PROJEKTE.things,

@@ -23,6 +23,7 @@ export type TableProps = {
   /** Die Antworten stehen in Damons Blase und nicht hier. */ inBubble?: boolean;
   /** Man sieht das Zimmer gerade wirklich. */ here?: boolean;
   onTask?: (id: string) => void; onDone?: (id: string) => void; /** Der Karteikasten mit der Woche. */ onWeek?: () => void;
+  /** Dieses Blatt soll aufgehen. `n` zählt jeden Wunsch. */ asked?: { n: number; page: "tag" | "zeiten" };
 };
 
 /**
@@ -30,8 +31,11 @@ export type TableProps = {
  * Restzeit und darunter entweder Damons Frage oder die drei Tasten. Ausserhalb
  * der Arbeitszeit bleibt ein kleines Schild.
  */
-export function WorkTable({ work: { book, run, lost }, talk, tasks, wide, width, inBubble, here = true, onTask, onDone, onWeek }: TableProps) {
+export function WorkTable({ work: { book, run, lost }, talk, tasks, wide, width, inBubble, here = true, onTask, onDone, onWeek, asked }: TableProps) {
   const [page, setPage] = useState<Page | null>(null), { scene, turn } = talk, day = dayOf(book), { now } = book, working = atWork(day), awake = useAwake(here && working);
+  const [seen, setSeen] = useState(0);
+  // Ohne Arbeit heute gibt es keinen Tag aufzuschlagen, dann das Jahr.
+  if (asked && asked.n !== seen) { setSeen(asked.n); setPage(asked.page === "tag" && !(day?.kind.works && day.blocks.length > 0) ? "jahr" : asked.page); }
   const sheets = (
     <>
       {page === "tag" && day && <DaySheet book={book} day={day} tasks={tasks} awake={awake} onRun={run} onTurn={(next) => { setPage(null); talk.ask(next); }} onPage={setPage} onTask={onTask} onWeek={onWeek} onClose={() => setPage(null)} />}
@@ -53,7 +57,7 @@ export function WorkTable({ work: { book, run, lost }, talk, tasks, wide, width,
         {card && <CardView card={card} due={due} undo={talk.undo} onOpen={() => talk.ask(turn?.at === "more" ? null : { at: "more" })} onDone={onDone} />}
         {asks && (field ? <Writing key={field.what} field={field} start={field.what === "word" ? "" : (book.notes[field.what]?.text ?? "")} replies={replies} onWrite={(text) => talk.write(field.what, text)} onChoose={talk.choose} /> : <Replies replies={replies} onChoose={talk.choose} small={wide} />)}
         {tools && <Tools talk={talk} usual={book.usual} />}
-        {!working && <div className="az-antworten"><Press small sign={{ sense: "day" }} seed={8} onClick={() => setPage("jahr")}>Urlaub</Press><Press small sign={{ sense: "clock" }} seed={15} onClick={() => setPage("zeiten")}>Zeiten</Press></div>}
+        {!working && <div className="az-antworten az-ruhe"><Press small sign={{ sense: "day" }} seed={8} onClick={() => setPage("jahr")}>Urlaub</Press><Press small sign={{ sense: "clock" }} seed={15} onClick={() => setPage("zeiten")}>Zeiten</Press>{onWeek && <Press small sign={{ sense: "week" }} seed={22} onClick={onWeek}>Aufgaben</Press>}</div>}
       </div>
       {lost && <p className="az-verloren" role="status">Kein Netz. Der Plan läuft hier weiter.</p>}
       {sheets}

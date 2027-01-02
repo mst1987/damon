@@ -34,7 +34,7 @@ export function TrayPlace({ tray }: { tray: Tray }) {
 
 type Open = { slip: Slip; ask: Ask | null; busy: boolean };
 function Room({ tray, form, kept }: { tray: Tray; form: Form; kept: Kept }) {
-  const { state, room, size, focus } = useSyncExternalStore(tray.watch, tray.view, tray.view), { Show, color } = form, { wide } = size, { width, high } = (form.space ?? spaceFor)(size), { now } = state;
+  const { state, room, size, focus, extra } = useSyncExternalStore(tray.watch, tray.view, tray.view), { Show, color } = form, { wide } = size, { width, high } = (form.space ?? spaceFor)(size), { now } = state;
   const root = useRef<HTMLDivElement>(null), slips = useMemo(() => slipsIn(room, state), [room, state]);
   const [open, setOpen] = useState<Open | null>(null), [back, setBack] = useState<{ id: string; call: Call } | null>(null), [rest, setRest] = useState(0);
   const small = form.beside?.slips(state, kept) ?? [], [wider, setWider] = useState(false), later = form.later?.slips(state, kept) ?? [], [behind, setBehind] = useState(false), ahead = behind && later.length > 0;
@@ -112,8 +112,9 @@ function Room({ tray, form, kept }: { tray: Tray; form: Form; kept: Kept }) {
           {ahead ? <LaterList slips={later} wide={wide} width={width} high={high} /> : none ? <Empty color={color} room={room} {...none} onWrite={(text) => void tray.run({ do: "write", room, text })} /> : <Show state={state} kept={kept} wide={wide} width={width} high={left} find={focus} />}
           {small.length > 0 && !ahead && <SideStrip name={form.beside!.name} slips={small} open={wider} onOpen={setWider} wide={wide} width={width} />}
         </div>
-        {!shown && (back || rest > 0 || later.length > 0) && (
+        {!shown && (back || rest > 0 || later.length > 0 || extra) && (
           <div className="zt-schildchen">
+            {extra && <Label seed={17} sign={extra.sign} onClick={extra.press}>{extra.label}</Label>}
             {later.length > 0 && <Label seed={12} sign={{ sense: ahead ? "back" : "day" }} className="zt-spaeter" aria-expanded={ahead} onClick={() => setBehind(!ahead)}>{ahead ? form.later!.back : <>Später <b>{later.length}</b></>}</Label>}
             {back && <Label seed={8} sign={{ sense: "undo" }} onClick={() => { setBack(null); void tray.run(back.call); }}>Zurücknehmen</Label>}
             {rest > 0 && <Label seed={5} aria-label={`Weiter, noch ${rest}`} onClick={() => further()}>noch {rest}</Label>}

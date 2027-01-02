@@ -1,11 +1,11 @@
-import { BLUE, classes, COAL, GREEN, LIGHT, PALE, SAND, YELLOW } from "@/components/arbeit/blatt";
-import { PAPER, Rim } from "@/components/zettel/papier";
+import { classes, PALE, YELLOW } from "@/components/arbeit/blatt";
+import { Rim } from "@/components/zettel/papier";
 import type { Timed } from "@/lib/arbeit-blick";
-import { BLOCK_NAMES, minutesOf, spoken, type Block, type BlockKind } from "@/lib/arbeitstag";
+import { BLOCK_COLORS, isDark } from "@/lib/arbeit-farben";
+import { BLOCK_NAMES, minutesOf, spoken, type Block } from "@/lib/arbeitstag";
 import { toMinutes } from "@/lib/zeit";
 
-export const BLOCK_COLORS: Record<BlockKind, string> = { start: PAPER, focus: GREEN, pause: "none", reviews: BLUE, lunch: SAND, buffer: PAPER, meeting: COAL, appointment: COAL, small: LIGHT, close: PAPER };
-export const isDark = (kind: BlockKind) => kind === "meeting" || kind === "appointment";
+export { BLOCK_COLORS, isDark };
 /** So breit ist ein Buchstabe etwa, und so weit müssen zwei Uhrzeiten auseinander stehen. */
 const LETTER = { tall: 7.1, wide: 8.9 }, APART = { tall: 38, wide: 52 };
 

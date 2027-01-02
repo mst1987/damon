@@ -11,8 +11,7 @@ import type { TaskSymbol } from "@/lib/symbol";
 import type { Now } from "@/lib/zeit";
 import type { Choice, Paper } from "@/lib/zeitung-regeln";
 import type { Undo } from "@/lib/zurueck";
-import type { PostDesk } from "@/wohnung/posttisch";
-import type { WorkDesk } from "@/wohnung/werktisch";
+import type { Meaning } from "@/wohnung/sinn";
 
 /**
  * Was zwischen der App und der gezeichneten Wohnung hin- und hergeht. Die App
@@ -148,10 +147,6 @@ export type Bridge = {
   /** In den Laden. Die App öffnet ihn über der Wohnung. */ shop: () => void;
 };
 
-export type Home = { /** Der Platz unten, auf dem die App die Zettel zeigt. */ tray: Tray; update: (state: HomeState) => void; show: (room: RoomName) => void; /** Hält still, solange der Laden darüber liegt. */ pause: (on: boolean) => void; stop: () => void; /** Der Tisch im Postzimmer: Darauf legt die App die Post. */ post: PostDesk; /** Die Schirme im Projektzimmer, und der Platz davor. */ work: WorkDesk };
-/** Baut die Wohnung in `host`. Wirft, wenn WebGL fehlt; dann zeigt die App die Liste. */
-export type Mount = (host: HTMLElement, state: HomeState, bridge: Bridge) => Promise<Home>;
-
 /** Was der Laden auslösen kann. Haken gehen über `mark`: Die überstehen auch ein Funkloch (`wagen.ts`). */
 export type ShopBridge = {
   run: Bridge["run"]; mark: (id: string, cart: boolean) => Promise<Said>; clear: () => Promise<Said>; leave: () => void;
@@ -167,6 +162,7 @@ export type TrayView = {
   state: HomeState; room: RoomName;
   /** Der ganze Bildschirm. */ size: { width: number; height: number; wide: boolean };
   /** Dieser Zettel soll zu sehen sein, mit `open` gleich samt Einzelheiten. `n` zählt jeden Wunsch. */ focus: { id: string; open: boolean; n: number } | null;
+  /** Ein Schildchen daneben, das woandershin führt. */ extra?: { label: string; sign: Meaning; press: () => void } | null;
 };
 /** Die Ablage: Die Wohnung gibt den Platz und die Wege, wie es dort aussieht, weiss die App (`components/zettel/`). */
 export type Tray = {

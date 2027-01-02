@@ -9,7 +9,7 @@ import type { Tray, TrayView } from "@/wohnung/vertrag";
  * muss: Steht das Zimmer, steht auch er, und gemessen wird selten.
  */
 export type TrayPlace = Tray & {
-  /** Ein neuer Stand, ein anderes Zimmer oder ein anderer Bildschirm. */ tells: (to: Partial<Pick<TrayView, "state" | "room" | "size">>) => void;
+  /** Ein neuer Stand, ein anderes Zimmer oder ein anderer Bildschirm. */ tells: (to: Partial<Pick<TrayView, "state" | "room" | "size" | "extra">>) => void;
   /** Dieser Zettel soll zu sehen sein, mit `open` gleich samt Einzelheiten. */ points: (id: string, open: boolean) => void;
   /** Um so viel liegt das Zimmer gerade neben uns, in Bildbreiten. */ moves: (aside: number) => void;
   /** Liegt er da, oder ist gerade etwas anderes wichtiger? */ shows: (on: boolean) => void;
