@@ -237,6 +237,12 @@ export class Resident {
       return { wide: 2.3, aside: 0.4 * (screen[0] / 100 - x), deep: 0.4 * (screen[2] / 100 - z), low: 0.7 * Math.max(0, 1.1 - screen[1] / 100), round: yaw + (Math.sin(-yaw) < 0 ? -1 : 1) * 1.35 };
     }
     if (screen && this.before) { const beside = this.before.screen[0] / 100 - inRoom(this.room, this.at)[0], far = Math.abs(beside) > 1.7; return { wide: far ? 2.9 : 1.9 + 0.5 * Math.min(1, Math.abs(beside)), aside: far ? 0.85 * Math.sign(beside) : 0.5 * beside }; } return this.act === "schlaeft" ? { wide: 2.15, aside: -0.1 } : { wide: this.act === "zeitung" ? 1.6 : 1.5, aside: 0 }; }
+  /** Dasselbe hochkant, wenn er ein Spiel schaut: Nebeneinander passen er und der Fernseher da nicht hin, also sehen wir ihm über die Schulter. */
+  get spanTall(): Resident["span"] {
+    if (this.act !== "fiebert" || !this.before) return this.span;
+    const [x, , z] = inRoom(this.room, this.at), { screen } = this.before, dx = screen[0] / 100 - x, dz = screen[2] / 100 - z;
+    return { wide: 2.75, aside: 0.5 * dx, deep: 0.5 * dz, low: 0, round: 0.68 - Math.atan2(dx, -dz) };
+  }
   get high() { return this.act === "schlaeft" ? 0.9 : this.sits ? TALL.sits : TALL.stands; }
 
   private moment() {

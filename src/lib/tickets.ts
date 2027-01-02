@@ -144,7 +144,7 @@ export function change(id: string, fields: Parameters<typeof checkTicket>[0], { 
 }
 
 export const discard = (id: string, { db = database() }: Tools = {}): Outcome =>
-  shift(id, ["entwurf", "gescheitert"], { dropped: 1 }, db) ? done("Weggeworfen") : failed(GONE);
+  shift(id, ["entwurf", "gescheitert"], { dropped: 1 }, db) ? done("Gelöscht") : failed(GONE);
 
 export function restore(id: string, { db = database() }: Tools = {}): Outcome {
   const { changes } = db.prepare("UPDATE ticket SET dropped = 0 WHERE id = ? AND dropped = 1").run(id);

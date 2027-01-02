@@ -67,9 +67,9 @@ export function typingFor(ticket: Ticket | null): Typing {
   switch (ticket?.state) {
     case "frage": return { does: "antwort", hint: "Deine Antwort an Claude", hinaus: true };
     case "testen": return { does: "nacharbeit", hint: "Was fehlt noch?", hinaus: true };
-    case "haengt": return { does: "nacharbeit", hint: "Was soll Claude anders machen?", hinaus: true };
+    case "haengt": return { does: "nacharbeit", hint: "Was soll anders laufen?", hinaus: true };
     case "entwurf": return { does: "dazu", hint: "Noch etwas dazu?", hinaus: false };
-    case "gescheitert": return { does: "dazu", hint: "Was soll Claude anders machen?", hinaus: false };
+    case "gescheitert": return { does: "dazu", hint: "Was soll anders laufen?", hinaus: false };
     default: return { does: "neu", hint: "Was soll anders werden?", hinaus: false };
   }
 }

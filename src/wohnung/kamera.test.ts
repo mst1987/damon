@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { V3 } from "@/figur3d/mathe";
 import { Resident, SPOTS } from "@/wohnung/bewohner";
-import { cameraOf } from "@/wohnung/kamera";
+import { cameraOf, shiftTo } from "@/wohnung/kamera";
 import { barOf, DEEP, middleOf, ORDER, roomOf } from "@/wohnung/lageplan";
-import { PLAY } from "@/wohnung/moebel";
+import { PLAY, TV, TV_PICTURE } from "@/wohnung/moebel";
 import { aboveCamera, GAZES } from "@/wohnung/oben";
 import { chunksOf, facing, gazesAt, PACK, packed, PACKED } from "@/wohnung/sicht";
 import { lensOf, type Camera } from "@/wohnung/welt";
@@ -28,6 +28,28 @@ describe("Bei Damon, wenn er spielt", () => {
     }
   });
   it("und steht er auf, stehen wir wieder vor ihm", () => { damon.put("gaming", "matte"); expect(damon.span.round ?? 0).toBe(0); });
+});
+
+describe("Am Spieltag", () => {
+  const damon = new Resident(), place = ORDER.indexOf("gaming"), room = roomOf("gaming"), corners = [-1, 1].flatMap((u) => [0, TV.high].map((up): V3 => [middleOf(room) + (TV_PICTURE[0] + (u * TV.wide * Math.cos(TV.yaw)) / 2) / 100, (TV_PICTURE[1] + up) / 100, room.rect[2] + DEEP + (TV_PICTURE[2] - (u * TV.wide * Math.sin(TV.yaw)) / 2) / 100]));
+  const head = (): V3 => [damon.at[0], damon.at[1] + 1, damon.at[2]], frames = [PHONE, { wide: false, aspect: 360 / 640 }, { wide: false, aspect: 412 / 915 }];
+  it("ist der Fernseher am Telefon ganz im Bild, und Damon auch", () => {
+    damon.put("gaming", "anpfiff");
+    for (const frame of frames) {
+      const shift = shiftTo((TV.at[0] + 0.5 * TV.wide * Math.cos(TV.yaw) + 12) / 100, TV.at[2] / 100, frame), camera = cameraOf({ place, speed: 0, near: 0, him: [0, 0, 0], head: 2, x: 0, y: 0, entered: 1, shift }, frame);
+      for (const dot of [...corners, head()]) expect(Math.abs(seen(camera, frame.aspect, dot).x), String(frame.aspect)).toBeLessThan(0.97);
+    }
+  });
+  it("und bei ihm sehen wir hochkant über seine Schulter auf das Bild", () => {
+    damon.put("gaming", "anpfiff"); const { wide, aside, deep = 0, low = 0, round = 0 } = damon.spanTall;
+    for (const frame of frames) {
+      const camera = cameraOf({ place, speed: 0, near: 1, him: [damon.at[0] + aside, damon.at[1] - low, damon.at[2] + deep], head: damon.high, span: wide, round, x: 0, y: 0, entered: 1 }, frame);
+      for (const dot of corners) { const { x, y, w } = seen(camera, frame.aspect, dot); expect(w).toBeGreaterThan(1); expect(Math.abs(x), String(frame.aspect)).toBeLessThan(0.97); expect(Math.abs(y)).toBeLessThan(0.7); }
+      // Sein Kopf steht links daneben, nicht davor.
+      const him = seen(camera, frame.aspect, head()), half = 0.5 / (him.w * Math.tan(camera.fov / 2) * frame.aspect); expect(him.x - half).toBeGreaterThan(-1); expect(him.x + half, String(frame.aspect)).toBeLessThan(Math.min(...corners.map((dot) => seen(camera, frame.aspect, dot).x)));
+    }
+  });
+  it("am PC bleibt alles, wie es ist", () => { expect(shiftTo(4.1, -1.5, PC)).toBe(0); damon.put("gaming", "sack"); expect(damon.spanTall).toEqual(damon.span); });
 });
 
 describe("Die Hälfte, auf die es von oben ankommt", () => {

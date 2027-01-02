@@ -21,7 +21,7 @@ import { broadcastKey, paintBroadcast } from "@/wohnung/fernsehbild";
 import { paintCovers } from "@/wohnung/hobby-bilder";
 import { createBigPaper } from "@/wohnung/grosse-zeitung";
 import { Pace } from "@/wohnung/guete";
-import { anchorAt, beforeBoard, between, cameraOf, loose, trail, type Zoom } from "@/wohnung/kamera";
+import { anchorAt, beforeBoard, between, cameraOf, loose, shiftTo, trail, type Zoom } from "@/wohnung/kamera";
 import { GROUPS, HOUSE, inGroup, furniturePoint, ORDER, rayInRoom, roomAt, roomOf, sameRow, standing, STANDS, storeysOf, wallsOf } from "@/wohnung/lageplan";
 import { createMarks, type Box } from "@/wohnung/marken";
 import { askedLately, isPainted, keep, noteAsked, recall, setAbove, setAloud, wantsAbove, wantsAloud } from "@/wohnung/merken";
@@ -134,6 +134,7 @@ export const mount: Mount = async (host, first, bridge) => {
   };
   let board: BoardName | null = null, lastBoard: BoardName = "liste", entered = 0, time = 0, slack = 0, boardFor = 0;
   const close: Spring = { at: 0, v: 0 }, door: Spring = { at: 0, v: 0 }, pan = { at: 0, goal: 0 }, follow = { x: 0, y: 0, z: 0, head: TALL.stands, span: 1.5, round: 0 };
+  /** Läuft ein Spiel, rücken wir hochkant zur Seite, bis der Fernseher ganz im Bild ist. */ const telly: Spring = { at: 0, v: 0 }, showsMatch = () => room() === "gaming" && !!match.show && plan.spot === "anpfiff";
   const room = (): RoomName => ORDER[clamp(Math.round(view.goal), 0, ORDER.length - 1)], /** Die Etage, die man sieht. */ storey = () => level ?? anchorAt(view.place).room.storey, frame = () => ({ wide: size.wide, aspect: size.width / size.height });
   const lamps: Partial<Record<RoomName, boolean>> = {}, bright = each(() => 1);
   let hour = hourNow();
@@ -494,7 +495,7 @@ export const mount: Mount = async (host, first, bridge) => {
 
   // --- Bild für Bild ---
   function cameraNow(): Camera {
-    const still = calm() ? 0 : 1, up = ease(above.at), at0 = { place: view.place, speed: view.v, near: near.at * (1 - up), him: [follow.x, follow.y, follow.z] as V3, head: follow.head, span: follow.span, round: follow.round, x: lean.x * still, y: lean.y * still, entered }; let camera = cameraOf(at0, frame());
+    const still = calm() ? 0 : 1, up = ease(above.at), at0 = { place: view.place, speed: view.v, near: near.at * (1 - up), him: [follow.x, follow.y, follow.z] as V3, head: follow.head, span: follow.span, round: follow.round, x: lean.x * still, y: lean.y * still, entered, shift: telly.at }; let camera = cameraOf(at0, frame());
     if (above.at > 0) camera = between(camera, aboveCamera({ place: view.place, near: near.at, him: at0.him, whole: whole.at, storey: level ?? undefined, x: at0.x, y: at0.y }, frame()), up);
     if (table.at > 0.0005) { const at = { him: at0.him, head: at0.head, x: at0.x, y: at0.y }, front = planCamera(at, frame(), false); camera = between(camera, beside.at > 0.0005 ? between(front, planCamera(at, frame(), true), ease(beside.at)) : front, ease(table.at)); }
     if (seat.at > 0.0005) camera = between(camera, seatOf(frame(), { plant: aside.at, open: bent.at }, lean.x * still), seat.at);
@@ -520,6 +521,7 @@ export const mount: Mount = async (host, first, bridge) => {
     // Die Tür geht erst auf, wenn er am Griff steht. Kommt er von weit her, warten wir nicht ewig.
     boardFor = board ? boardFor + dt : 0;
     pull(door, board === "fach" && (damon.act === "oeffnet" ? damon.opens : boardFor > 4) ? 1 : 0, dt, fast ? 900 : 13, 0.85); door.at = Math.max(0, door.at); if (board !== "fach" && door.at < 0.002) door.at = door.v = 0; damon.door = door.at;
+    pull(telly, showsMatch() ? shiftTo((TV.at[0] + 0.5 * TV.wide * Math.cos(TV.yaw) + 12) / 100, TV.at[2] / 100, frame()) : 0, dt, fast ? 900 : 20);
     pan.at += (pan.goal - pan.at) * (1 - Math.exp(-dt * 12)); const { edge } = grip; if (edge && slack > 0) { pan.goal = clamp(pan.goal + edge * dt * 1.1, -slack, slack); grip.redrag(); }
     // Die Zettel gehen mit ihrem Zimmer, und sie machen Platz, sobald etwas anderes gemeint ist.
     tray.moves((view.goal - view.place) * (size.wide ? 0.9 : 1.15)); tray.shows(!board && !near.goal && !above.goal && !speech.waits && !elsewhere() && !big.isOpen && !borrows() && !meals.isOpen && table.at < 0.3);
@@ -533,7 +535,7 @@ export const mount: Mount = async (host, first, bridge) => {
     const seen = glimpses(lensOf(camera, size.width / size.height).view, HOUSE.rooms, WALLS, anchor.room), parted = new Map([...seen].map(([one, part]) => [one.name, part])), heights = heightsFrom({ place: view.place, whole: whole.at, open: above.at }, WALLS);
 
     lives(dt, now, name, looking);
-    const frames = damon.span; trail(follow, { x: damon.at[0] + loose(damon.here[0] - damon.at[0]) + frames.aside, y: damon.at[1] - (frames.low ?? 0), z: damon.at[2] + loose(damon.here[2] - damon.at[2]) + (frames.deep ?? 0), head: damon.high, span: frames.wide, round: frames.round ?? 0 }, near.at > 0.01 || above.at > 0 || table.at > 0.01 ? 1 - Math.exp(-dt * (damon.act === "geht" ? 7 : 3.2)) : 1);
+    const frames = size.wide ? damon.span : damon.spanTall; trail(follow, { x: damon.at[0] + loose(damon.here[0] - damon.at[0]) + frames.aside, y: damon.at[1] - (frames.low ?? 0), z: damon.at[2] + loose(damon.here[2] - damon.at[2]) + (frames.deep ?? 0), head: damon.high, span: frames.wide, round: frames.round ?? 0 }, near.at > 0.01 || above.at > 0 || table.at > 0.01 ? 1 - Math.exp(-dt * (damon.act === "geht" ? 7 : 3.2)) : 1);
 
     // Was hängt und schwebt. Gezeigt wird, was nah genug ist, auch im Zimmer nebenan.
     const sheets: Sheet[] = [], visible = (each: RoomName) => (above.at > 0 ? roomOf(each).storey === on : parted.has(each));
@@ -653,7 +655,12 @@ export const mount: Mount = async (host, first, bridge) => {
     const mouth = world!.project(damon.mouth), top = world!.project([damon.here[0], damon.at[1] + damon.high, damon.here[2]]), behind = mouth.depth < 0.1 || (board !== null && close.at > 0.5);
     if (meals.isOpen && !size.wide) return speech.place(null, { width: size.width, height: size.height, top: 22, fixed: true }, dt);
     const planned = meals.isOpen ? (meals.place.view === "schrank" ? { width: size.width * 0.272, height: size.height * 0.5, top: 14, fixed: false } : { width: size.width, height: size.height * 0.33, top: 84, fixed: false }) : null;
-    speech.place(behind ? null : { x: mouth.x, y: mouth.y, top: damon.act === "schlaeft" ? mouth.y - 51 * SIZE * mouth.scale : top.y + 16 * SIZE * top.scale, half: 51 * SIZE * mouth.scale }, planned ?? { width: size.width, height: speech.height ? size.height - speech.height - 90 : tray.top, top: board ? (size.wide ? 14 : 26) : size.wide ? 84 : 138, fixed: board !== null }, dt);
+    speech.place(behind ? null : { x: mouth.x, y: mouth.y, top: damon.act === "schlaeft" ? mouth.y - 51 * SIZE * mouth.scale : top.y + 16 * SIZE * top.scale, half: 51 * SIZE * mouth.scale }, planned ?? { width: size.width, height: speech.height ? size.height - speech.height - 90 : tray.top, top: board ? (size.wide ? 14 : 26) : size.wide ? 84 : 138, fixed: board !== null, free: showsMatch() && !board ? tellyBox() : null }, dt);
+  }
+  /** Wo der Fernseher im Hobbyraum gerade im Bild ist. */
+  function tellyBox() {
+    const half = TV.wide / 2, [c, s] = [Math.cos(TV.yaw), Math.sin(TV.yaw)], dots = [-half, half].flatMap((u) => [0, TV.high].map((up) => project("gaming", TV_PICTURE[0] + u * c, TV_PICTURE[1] + up, TV_PICTURE[2] - u * s))), xs = dots.map(({ x }) => x), ys = dots.map(({ y }) => y);
+    return { l: Math.min(...xs), r: Math.max(...xs), t: Math.min(...ys), b: Math.max(...ys) };
   }
 
   // --- Der Takt ---

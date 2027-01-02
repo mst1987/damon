@@ -42,14 +42,14 @@ function paintBig(c: Paint, w: number, h: number, projects: readonly WorkProject
     if (next.sign) sign(c, next.sign, 520, 306, 40); write(c, next.state, next.sign ? 582 : 480, 326, { size: 52, weight: 850, color: C.rim, room: 520 });
     bars(c, 482, 400, 600, 6, 54, 18, next.title.length, () => "#8f8877");
     box(c, 1180, 136, 520, h - 176, C.face); bars(c, 1214, 180, 440, 4, 50, 18, 12 + next.title.length, () => C.soft); bars(c, 1214, 420, 440, 5, 50, 18, 42, () => C.light);
-  } else { if (loaded) write(c, "Alles erledigt", 480, 228, { size: 60, weight: 850, color: C.rim }); box(c, 1180, 136, 520, h - 176, C.face); }
+  } else { if (loaded) write(c, "Nichts offen", 480, 228, { size: 60, weight: 850, color: C.rim }); box(c, 1180, 136, 520, h - 176, C.face); }
   box(c, 1740, 96, w, h, C.rim); if (next) bars(c, 1780, 160, 400, 9, 58, 18, 77, (n) => (n === 8 ? C.yellow : n % 4 === 0 ? C.text : C.soft)); else box(c, 1780, 160, 24, 40, C.yellow);
 }
 /** Ein schmaler: nur der Stand eines anderen Projekts. */
 function paintSide(c: Paint, w: number, h: number, { id, waits, next }: WorkProject) {
   box(c, 0, 0, w, h, C.ground); box(c, 0, 0, w, 118, toneOf(id)); write(c, PROJECTS[id].name, 40, 88, { size: 88, weight: 850, color: C.rim, room: w - 80 });
   if (next?.sign) { sign(c, next.sign, 118, 246, 76); write(c, next.state, 226, 280, { size: 100, weight: 850, color: C.yellow, room: 540, shrink: 0.5 }); write(c, `${waits} für dich`, w - 360, 280, { size: 76, weight: 750, color: C.soft }); }
-  else write(c, next ? next.state : "Alles erledigt", 44, 280, { size: 92, weight: 800, color: C.soft, room: w - 90 });
+  else write(c, next ? next.state : "Nichts offen", 44, 280, { size: 92, weight: 800, color: C.soft, room: w - 90 });
 }
 /** Die Namen vorn am Schrank. Sie ändern sich nie. */
 export const paintNameplates = () => PROJECT_IDS.map((id) => { const sheet = canvas(460, 110), c = sheet.getContext("2d")!; box(c, 0, 0, 460, 110, C.rim); box(c, 6, 6, 448, 98, toneOf(id)); write(c, PROJECTS[id].name, 230, 76, { size: 64, weight: 850, color: C.rim, center: true, room: 420, shrink: 0.5 }); return sheet; });

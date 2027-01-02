@@ -24,11 +24,11 @@ const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const arrow = (sign: SignName, word: string, at: P2): Mark => ({ sign, word, opens: true, at }), plain = (sign: SignName, word: string, at: P2): Mark => ({ sign, word, opens: false, at });
 const AT_BOARD: Record<BoardName, Mark> = {
   liste: arrow("liste", "Einkaufsliste", [1, 0.05]), fach: arrow("kuehlschrank", "Kühlschrank", [0.2, 0.27]), monatK: arrow("kalender", "Kalender", [0.95, 1]),
-  woche: arrow("woche", "Deine Woche", [0.95, 0.06]), schirm: arrow("flamme", "Deine Serie", [-0.75, 0.06]),
+  woche: arrow("woche", "Deine Woche", [0.95, 0.06]), /* Unter dem Schirm: Darauf steht links die Zahl und rechts das Feld. */ schirm: arrow("flamme", "Deine Serie", [-0.75, -0.26]),
 };
 const AT_SPOT: Partial<Record<SpotName, Mark>> = {
   tisch: plain("tasse", "Kaffee trinken", [0, 0.55]), herd: plain("topf", "Kochen", [0.35, 1.7]), sessel: plain("buch", "Lesen", [0, 0.31]), zeitung: arrow("zeitung", "Zeitung lesen", [-0.15, 0.45]), fenster: plain("fenster", "Rausschauen", [-0.33, 0.53]),
-  kaffee: plain("tasse", "Kaffee trinken", [0, -0.43]), regal: plain("regal", "Mal was Neues", [0.62, 0.16]), matte: plain("hantel", "Trainieren", [0, 0.23]), sack: plain("pad", "Konsole spielen", [0.3, 0.5]), fernseher: plain("pad", "Fußball spielen", [-0.1, 0.95]), platz: plain("monitor", "Am PC spielen", [0, 0.9]),
+  kaffee: plain("tasse", "Kaffee trinken", [0, -0.43]), regal: plain("regal", "Mal was Neues", [0.62, 0.16]), matte: plain("hantel", "Trainieren", [0, 0.23]), /* Vor der Bank, nicht vor dem Bild. */ sack: plain("pad", "Konsole spielen", [0, -0.08]), fernseher: plain("pad", "Fußball spielen", [-0.1, 0.95]), platz: plain("monitor", "Am PC spielen", [0, 0.9]),
 };
 /** Ein Gespräch: Im Büro geht es ums Programmieren. */
 const TALKS: Partial<Record<RoomName, Mark>> = { arbeit: arrow("code", "Programmieren", [0.62, 0.42]) };

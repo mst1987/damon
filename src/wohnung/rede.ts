@@ -27,7 +27,14 @@ function lookOf(): Look {
   const kept = localStorage.getItem("damon.blase"); return kept === "a" || kept === "b" || kept === "c" ? kept : LOOK;
 }
 export type Mouth = { x: number; y: number; /** Oberkante des Kopfs und halbe Kopfbreite, in Pixeln. */ top: number; half: number };
-export type Room = { width: number; height: number; /** Hier fängt frei an, was oben steht. */ top: number; /** Fest oben in der Mitte, etwa vor einer Tafel. */ fixed: boolean };
+export type Room = { width: number; height: number; /** Hier fängt frei an, was oben steht. */ top: number; /** Fest oben in der Mitte, etwa vor einer Tafel. */ fixed: boolean; /** Davor soll sie nicht stehen, etwa vor dem Fernseher mit dem Spiel. */ free?: { l: number; r: number; t: number; b: number } | null };
+/** Auf welcher Seite des Kopfs Platz ist, und wo sie dort steht. Er wechselt die Seite nicht ohne Not; `null` heisst, nur darüber ist Platz. */
+export function besideOf(mouth: Mouth, [w, h]: P2, { width, free }: Pick<Room, "width" | "free">, side: number): { side: number; x: number; y: number } | null {
+  const y = mouth.y - h * 0.72, left = mouth.x - mouth.half - GAP * 2 - w, right = mouth.x + mouth.half + GAP * 2, hides = (x: number) => !!free && x < free.r && x + w > free.l && y < free.b && y + h > free.t;
+  const fits = (to: number) => (to > 0 ? right + w < width - 14 && !hides(right) : left > 14 && !hides(left)), to = [side, -side].find(fits);
+  return to === undefined ? null : { side: to, x: to > 0 ? right : left, y };
+}
+const GAP = 16;
 type Wish = { answers?: readonly Answer[]; /** So lange bleibt es stehen, in Sekunden; 0 heisst: bis jemand antwortet. */ seconds?: number; /** Antworten gleich in der Blase. */ inside?: boolean; /** Eine Meldung: Dann ist der Text nur der Satz unter ihrer Überschrift. */ story?: Story; /** Tippt man auf die Blase, geht es hier weiter. */ onTap?: () => void };
 export type Speech = {
   say: (text: string, wish?: Wish) => void;
@@ -157,7 +164,7 @@ export function createSpeech(host: HTMLElement, { onAnswer, calm, topic, motif }
     place(mouth, room, dt) {
       if (!open) return;
       if (size.w === 0) measure();
-      const { w, h } = size, gap = 16; let x: number, y: number, tip: P2 | null = null;
+      const { w, h } = size, gap = GAP; let x: number, y: number, tip: P2 | null = null;
       const covers = spot && mouth && mouth.x + mouth.half > spot.x && mouth.x - mouth.half < spot.x + w && mouth.y + mouth.half > spot.y && mouth.top < spot.y + h;
       if (spot && mouth && !room.fixed && !covers && inner.childElementCount) {
         ({ x, y } = spot); const above = mouth.top > y + h, beside = mouth.x > x + w / 2 ? -1 : 1, [tx, ty]: P2 = above ? [mouth.x, mouth.top - 5] : [mouth.x + beside * (mouth.half + 5), mouth.y];
@@ -168,10 +175,9 @@ export function createSpeech(host: HTMLElement, { onAnswer, calm, topic, motif }
         x = (room.width - w) / 2; y = room.top;
         if (mouth && mouth.x > -40 && mouth.x < room.width + 40 && mouth.y > y + h) tip = [mouth.x, Math.min(mouth.top - 6, y + h + 40)];
       } else {
-        // Neben dem Kopf, wenn dort Platz ist, sonst darüber. Er wechselt die Seite nicht ohne Not.
-        const left = mouth.x - mouth.half - gap * 2 - w, right = mouth.x + mouth.half + gap * 2, fitsRight = right + w < room.width - 14, fitsLeft = left > 14;
-        if (side > 0 ? !fitsRight && fitsLeft : !fitsLeft && fitsRight) side = -side;
-        if (side > 0 ? fitsRight : fitsLeft) { x = side > 0 ? right : left; y = mouth.y - h * 0.72; tip = [mouth.x + side * (mouth.half + 5), mouth.y]; }
+        // Neben dem Kopf, wenn dort Platz ist, sonst darüber.
+        const beside = besideOf(mouth, [w, h], room, side);
+        if (beside) { ({ side, x, y } = beside); tip = [mouth.x + side * (mouth.half + 5), mouth.y]; }
         else {
           x = mouth.x - w * 0.44; y = mouth.top - h - gap * 1.9;
           // Reicht es bis vor sein Gesicht, bleibt bei einer Meldung die Überschrift allein.

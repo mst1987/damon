@@ -298,7 +298,7 @@
 .wo button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 
 /* Am breiten Bildschirm steht alles in einer Reihe: zuerst die Zahl, für sich, dann Zimmer, Werkzeug und Feld. Die Reihe beginnt dort, wo die Decke beginnt, sonst läge die Schrift auf der Seitenwand. */
-.wo-quer .wo-kopf { --zahl: 200px; --zimmer: clamp(320px, 21vw, 400px); display: flex; align-items: flex-end; gap: 16px; padding: 6px 14px 0 max(14px, min(50vw - 56vh + 112px, 100vw - 482px - var(--zahl) - var(--zimmer))); }
+.wo-quer .wo-kopf { --zahl: 200px; --zimmer: 400px; display: flex; align-items: flex-end; gap: 16px; padding: 6px 14px 0 max(14px, min(50vw - 56vh + 112px, 100vw - 482px - var(--zahl) - var(--zimmer))); }
 .wo-quer .wo-zimmer { width: var(--zimmer); margin: 0; }
 .wo-quer .wo-zeile { order: -1; width: var(--zahl); height: 56px; margin: 0 12px 5px 0; column-gap: 11px; }
 .wo-quer .wo-zahl { font-size: 66px; }
@@ -310,6 +310,6 @@
 .wo-quer .wo-sag::after { opacity: 1; }
 .wo-quer .wo-sag input { height: 42px; padding: 0 14px; }
 .wo-quer .wo-antworten { bottom: 34px; }
-@media (max-width: 1360px) { .wo-quer .wo-kopf { --zahl: 168px; --zimmer: 300px; } .wo-quer .wo-zahl { font-size: 56px; } .wo-quer .wo-zahl-was { font-size: 18px; } .wo-quer .wo-zahl-dazu { font-size: 16px; } }
+@media (max-width: 1360px) { .wo-quer .wo-kopf { --zahl: 168px; --zimmer: 392px; } .wo-quer .wo-zahl { font-size: 56px; } .wo-quer .wo-zahl-was { font-size: 18px; } .wo-quer .wo-zahl-dazu { font-size: 16px; } }
 @media (max-width: 1100px) { .wo-quer .wo-kopf { padding-left: 14px; } .wo-quer .wo-zimmer { width: 340px; } .wo-quer .wo-zeile { display: none; } }
 @media (prefers-reduced-motion: reduce) { .wo *, .wo *::after { animation: none !important; transition: none !important; } .zeigt :is(.wo-t-licht, .wo-t-haken) { opacity: 1; } .zeigt .wo-t-kern { opacity: 0; } }

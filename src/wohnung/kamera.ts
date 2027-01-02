@@ -25,6 +25,7 @@ export type View = {
   place: number; /** Wie schnell wir gehen; dann neigt sich der Blick mit. */ speed: number;
   /** 0 im Raum, 1 bei Damon. */ near: number; /** Wo er steht, und wie hoch sein Kopf ist. */ him: V3; head: number; /** So breit muss das Bild dort mindestens sein. */ span?: number; /** So weit gehen wir um ihn herum (im Bogenmass, 0 ist gerade davor). */ round?: number;
   /** Kopf bewegen, von -1 bis 1. */ x: number; y: number; /** Beim Hereinkommen: 0 draussen, 1 da. */ entered: number;
+  /** So weit stehen wir im Raum neben der Mitte. */ shift?: number;
 };
 /** Zwischen welchen zwei Zimmern der Leiste wir sind, und wie weit. */
 export function passing(place: number, house: House = HOUSE): { from: Room; to: Room; t: number; /** Geht es einfach zur Seite, oder liegt eine ganze Wand dazwischen? */ slides: boolean } {
@@ -47,10 +48,14 @@ export function anchorAt(place: number, house: House = HOUSE): Anchor {
 function spaceFrom([x, , z]: V3, round: number, { rect: [x0, x1, z0] }: Room): number {
   const [s, c] = [Math.sin(round), Math.cos(round)], keep = 0.35; return Math.max(1, Math.min(s < -0.01 ? (x - x0 - keep) / -s : s > 0.01 ? (x1 - keep - x) / s : Infinity, c < -0.01 ? (z - z0 - keep) / -c : Infinity));
 }
-export function cameraOf({ place, speed, near, him, head, span = 1.5, round = 0, x, y, entered }: View, frame: Frame, house: House = HOUSE): Camera {
+/** So weit müssen wir im Raum nach rechts, damit auch das noch ganz im Bild ist, was dort bis `edge` reicht: gerechnet von der Mitte des Zimmers, `z` von seiner hinteren Wand. */
+export function shiftTo(edge: number, z: number, frame: Frame): number {
+  const half = ((frame.wide ? EYE.wide : EYE.tall) - z) * Math.tan(lensFor(frame) / 2) * frame.aspect; return Math.max(0, edge - 0.93 * half);
+}
+export function cameraOf({ place, speed, near, him, head, span = 1.5, round = 0, x, y, entered, shift = 0 }: View, frame: Frame, house: House = HOUSE): Camera {
   const { wide } = frame, fov = lensFor(frame), { t, slides } = passing(place, house), at = anchorAt(place, house), between = slides ? Math.sin(Math.PI * clamp(t, 0, 1)) ** 2 : 0, late = 1 - ease(entered);
   const z = (wide ? EYE.wide : EYE.tall) + 0.9 * between - 2.4 * late * late, lean = clamp(speed * 0.05, -0.16, 0.16);
-  const far: Camera = { eye: [at.x + 0.34 * x, EYE.high - 0.14 * y, at.z + z], yaw: (-0.34 * x) / (z - 0.3) + lean, pitch: (wide ? -0.07 : -0.15) - 0.006 * y + 0.05 * late, fov };
+  const far: Camera = { eye: [at.x + shift + 0.34 * x, EYE.high - 0.14 * y, at.z + z], yaw: (-0.34 * x) / (z - 0.3) + lean, pitch: (wide ? -0.07 : -0.15) - 0.006 * y + 0.05 * late, fov };
   if (near < 0.0005) return far;
   // Bei ihm: So nah, dass er gut die halbe Höhe füllt, und über dem Kopf bleibt Platz für die Blase.
   // Steht dort schon die Wand, bleiben wir davor und sehen dafür weiter.

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { THINGS } from "@/wohnung/dinge";
 import { evade, isDoing, lookOf, markOf, marksIn, pointOn, SHOWN, wordAt, type Box } from "@/wohnung/marken";
 import { drawSign } from "@/wohnung/markenzeichen";
+import { SCREEN, TV } from "@/wohnung/moebel";
 import type { RoomName } from "@/wohnung/vertrag";
 
 const ROOMS = Object.keys(THINGS) as RoomName[], calm = { free: true, pointed: false, doing: false, since: SHOWN + 1, mouse: Infinity };
@@ -19,6 +20,10 @@ describe("Zeichen an den Dingen", () => {
   it("sitzt am Ding, auch wenn es woanders steht", () => {
     const [{ thing, mark }] = marksIn("kueche"), moved = { ...thing, l: thing.l + 100, r: thing.r + 100, z: thing.z + 40 }, a = pointOn(thing, mark), b = pointOn(moved, mark);
     expect([b[0] - a[0], b[1] - a[1], b[2] - a[2]].map(Math.round)).toEqual([100, 0, 40]);
+  });
+  it("steht im Hobbyraum neben dem, was dort zu lesen ist", () => {
+    const { thing: serie, mark: flame } = marksIn("gaming").find(({ mark }) => mark.sign === "flamme")!, { thing: telly, mark: pad } = marksIn("gaming").find(({ mark }) => mark.sign === "pad")!;
+    expect(pointOn(serie, flame)[1]).toBeLessThan(SCREEN.y - 20); expect(telly.word).toBe("Fernseher"); expect(pointOn(telly, pad)[1]).toBeLessThan(TV.low - 20);
   });
   it("weiss, was Damon gerade tut", () => { const of = (word: string) => THINGS.heute.find((thing) => thing.word === word)!; expect(isDoing(of("Staffelei"), "staffelei")).toBe(true); expect(isDoing(of("Staffelei"), "sessel")).toBe(false); expect(isDoing(of("Lampe"), "sessel")).toBe(false); });
   it("zeichnet jedes Zeichen vollständig", () => { for (const room of ROOMS) for (const { mark } of marksIn(room)) { const svg = drawSign(mark.sign, mark.opens); expect(svg, mark.sign).not.toMatch(/NaN|undefined/); expect(svg.includes("wo-pfeil"), mark.sign).toBe(mark.opens); } });
