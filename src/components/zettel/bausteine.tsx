@@ -1,10 +1,10 @@
 "use client";
 
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from "react";
 
 import { RED, Rim, strokeOf } from "@/components/zettel/papier";
 import { classes, style, useDesk } from "@/components/zettel/pult";
-import { fits, leadOf, shortLead, type Lead } from "@/lib/zettel";
+import { fits, leadOf, shortLead, softly, type Lead } from "@/lib/zettel";
 import { signOf } from "@/wohnung/antwortzeichen";
 import type { Meaning } from "@/wohnung/sinn";
 import type { Slip, TrayView } from "@/wohnung/vertrag";
@@ -18,6 +18,9 @@ const between = (x: number, low: number, high: number) => Math.round(Math.max(lo
 export const spaceFor = ({ width, height, wide }: TrayView["size"]): { width: number; high: number } => (wide ? { width: width - 2 * MARGIN, high: between(height / 4, 146, 262) } : { width: Math.min(MOST, width - 2 * MARGIN), high: between(height * 0.263, Math.min(222, height / 3), 280) });
 /** Küche und Heute haben die langen Listen, und vor ihren Möbeln liegt nur Boden: Dort darf es höher werden, damit man nicht schieben muss. */
 export const tallSpace = (size: TrayView["size"]): { width: number; high: number } => ({ ...spaceFor(size), high: size.wide ? between(size.height * 0.29, 146, 290) : between(size.height * 0.385, 222, 325) });
+
+/** Im Hobbyraum steht weiter vorn etwas: am Telefon etwas niedriger, aber zwei Reihen passen samt Reitern immer. */
+export const hobbySpace = (size: TrayView["size"]): { width: number; high: number } => (size.wide ? spaceFor(size) : { ...spaceFor(size), high: between(size.height * 0.33, 242, 280) });
 
 /** Am PC bleibt links und rechts überall derselbe Rand. */
 export const across = (width: number) => Math.min(1700, Math.round(width * 0.92));
@@ -62,16 +65,27 @@ export function Label({ seed, sign, children, className, ...rest }: { seed: numb
 }
 
 export const LeadText = ({ lead }: { lead: Lead }) => (lead.loud ? <mark>{lead.text}</mark> : <b>{lead.text}</b>);
+/** Ein Satz wird nie gekürzt: Passt er nicht in zwei Zeilen, wird er kleiner, und reicht auch das nicht, werden es drei. Gemessen wird am echten Text, `data-eng` setzt darum nur diese Stelle. */
+function useWhole() {
+  const text = useRef<HTMLSpanElement>(null), fit = () => {
+    const one = text.current; if (!one || one.clientHeight === 0) return;
+    delete one.dataset.eng;
+    for (const size of ["klein", "drei"]) { if (one.scrollHeight <= one.clientHeight + 2) return; one.dataset.eng = size; }
+  };
+  useLayoutEffect(fit);
+  useEffect(() => { void document.fonts?.ready.then(fit); }, []);
+  return text;
+}
 /** So viele Buchstaben hat eine Zeile auf dem schmalsten Zettel, etwa. */
 const LETTERS = { wide: 18, tall: 17 };
 /** Uhrzeit vorn, dann der Name, dahinter klein, woher er kommt. Das Zeichen bleibt beim letzten Wort. */
 export function Sentence({ slip, dated, plain, letters }: { slip: Slip; dated?: boolean; /** Woher er kommt, steht schon daneben. */ plain?: boolean; /** Ist mehr Platz als auf dem schmalsten: so viele Buchstaben. */ letters?: number }) {
   const { now, wide } = useDesk(), known = leadOf(slip, now, dated), home = slip.note === "Haushalt", from = home ? "Haushalt" : slip.routine ? "Routine" : "";
   // Lieber kürzer sagen, seit wann, und dann etwas kleiner schreiben, als den Namen kürzen.
-  const whole = (one: Lead | null) => fits(`${one ? `${one.text} ` : ""}${slip.title}${from && !plain ? "  " : ""}`, Math.max(letters ?? 0, LETTERS[wide ? "wide" : "tall"]), 2), lead = known?.loud && !whole(known) ? shortLead(known) : known;
-  const words = slip.title.split(" "), last = words.pop() ?? "";
+  const room = letters ?? LETTERS[wide ? "wide" : "tall"], whole = (one: Lead | null) => fits(`${one ? `${one.text} ` : ""}${slip.title}${from && !plain ? "  " : ""}`, room, 2), lead = known?.loud && !whole(known) ? shortLead(known) : known;
+  const words = (whole(lead) ? slip.title : softly(slip.title, 8)).split(" "), last = words.pop() ?? "";
   return (
-    <span className={classes("zt-satz", !whole(lead) && "zt-klein")}>
+    <span ref={useWhole()} className="zt-satz">
       {lead && <><LeadText lead={lead} />{" "}</>}
       {words.length > 0 && `${words.join(" ")} `}
       {from && !plain ? <span className="zt-fest">{last}<svg className="zt-herkunft" viewBox="0 0 16 16" role="img" aria-label={from}><path d={home ? HOUSE : AGAIN} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg></span> : last}

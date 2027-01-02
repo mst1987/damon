@@ -3,6 +3,7 @@ import { FOLDERS } from "@/lib/post-regeln";
 import type { Shield } from "@/lib/post-schutz";
 import { addDays, formatDay, mondayOf, nextMonday, relativeDay, type Now } from "@/lib/zeit";
 import type { Undo } from "@/lib/zurueck";
+import type { Pile } from "@/lib/zettel";
 
 /**
  * Was Damon zu jedem Brief rät und wie er es sagt. Rein und getestet: Hier
@@ -134,6 +135,17 @@ export function onDesk({ mails, outgoing, now }: PostState, gone: ReadonlySet<st
   const flying = new Set(outgoing.filter(isOnItsWay).map(({ mailId }) => mailId));
   return inOrder(mails.filter(({ id }) => !gone.has(id) && !flying.has(id)), now);
 }
+
+/** Ein Brief im Stoss. Erledigt ist hier keiner, wer fertig ist, liegt in der Ablage. */
+export type Filed = { card: PostCard; done: false };
+const inPiles = <Name extends string>(names: readonly Name[], cards: readonly PostCard[], nameOf: (card: PostCard) => Name): Pile<Filed>[] =>
+  names.map((name) => ({ name, slips: cards.filter((card) => nameOf(card) === name).map((card): Filed => ({ card, done: false })) })).filter(({ slips }) => slips.length > 0);
+/** Der Ständer in Stössen, wenn nicht alles nebeneinander passt. Eiliges liegt vorn, egal aus welchem Fach. */
+export const deskPiles = (cards: readonly PostCard[], now: Now): Pile<Filed>[] =>
+  inPiles(["Eilig", "Zu tun", "Lesen", "Werbung"], cards, (card) => (isUrgent(card, now) ? "Eilig" : card.folder === "werbung" ? "Werbung" : card.folder === "lesen" ? "Lesen" : "Zu tun"));
+/** Dasselbe für die Ablage. */
+export const awayPiles = (cards: readonly PostCard[]): Pile<Filed>[] =>
+  inPiles(["Später", "Erledigt", "Papierkorb"], cards, ({ state }) => (state === "papierkorb" ? "Papierkorb" : state === "da" ? "Später" : "Erledigt"));
 
 /** Warum der vorgeschlagene Titel so nichtssagend ist. Sonst sähe er nach einem Fehler aus. */
 export const NEUTRAL_TITLE = "Der Titel bleibt mit Absicht allgemein: Aufgaben kann Claude lesen, diesen Brief nicht.";

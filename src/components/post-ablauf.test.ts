@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { adviceFor, backNow, factOf, familyQuestion, fateOf, greeting, hasGap, inOrder, isUrgent, laterChoices, laterFor, marked, onDesk, opens, secondsLeft, shortDay, stays, whenWords } from "@/components/post-ablauf";
+import { adviceFor, awayPiles, backNow, deskPiles, factOf, familyQuestion, fateOf, greeting, hasGap, inOrder, isUrgent, laterChoices, laterFor, marked, onDesk, opens, secondsLeft, shortDay, stays, whenWords } from "@/components/post-ablauf";
 import type { PostCard, PostState } from "@/lib/post";
 import { parseUndo } from "@/lib/zurueck";
 
@@ -51,6 +51,18 @@ it("nennt die eine Angabe, auf die es ankommt", () => {
   expect(factOf(card({ attachments: 2 }), now).rest).toBe("2 Anhänge");
   expect(factOf(card(), now).rest).toBe("8:12 Uhr");
   expect(shortDay("2027-01-13", now)).toBe("heute");
+});
+
+describe("Die Stösse im Ständer", () => {
+  const seen = (piles: ReturnType<typeof deskPiles>) => piles.map(({ name, slips }) => [name, names(slips.map(({ card: one }) => one))]);
+  it("legen Eiliges nach vorn, egal aus welchem Fach, und lassen Leeres weg", () => {
+    const desk = [card({ id: "a", folder: "lesen", due: now.day }), card({ id: "b", folder: "wichtig" }), card({ id: "c", folder: "antworten" }), card({ id: "d" }), card({ id: "e", folder: "werbung" }), card({ id: "f", folder: "erledigen", due: "2027-02-20" })];
+    expect(seen(deskPiles(desk, now))).toEqual([["Eilig", "a"], ["Zu tun", "bcf"], ["Lesen", "d"], ["Werbung", "e"]]);
+    expect(seen(deskPiles([desk[3]], now))).toEqual([["Lesen", "d"]]);
+  });
+  it("trennen in der Ablage, was wiederkommt, was fertig ist und was weg soll", () => {
+    expect(seen(awayPiles([card({ id: "a", state: "archiv" }), card({ id: "b", until: "2027-01-14T08:00" }), card({ id: "c", state: "papierkorb" })]))).toEqual([["Später", "b"], ["Erledigt", "a"], ["Papierkorb", "c"]]);
+  });
 });
 
 describe("Später", () => {

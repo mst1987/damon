@@ -52,7 +52,10 @@
 .zt-zusatz { overflow: hidden; font-size: 13px; font-weight: 560; line-height: 1.2; color: #4b4f5e; white-space: nowrap; text-overflow: ellipsis; }
 .zt-satz { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 620; line-height: 1.17; letter-spacing: -.005em; overflow-wrap: anywhere; }
 .zt-satz b { font-weight: 850; }
-.zt .zt-worte .zt-satz.zt-klein { font-size: max(13px, .9em); letter-spacing: -.02em; }
+.zt .zt-worte .zt-satz[data-eng] { font-size: max(13px, .9em); letter-spacing: -.02em; }
+.zt .zt-worte .zt-satz[data-eng=drei] { -webkit-line-clamp: 3; font-size: 12px; line-height: 1.02; }
+.zt .zt-satz[data-eng=drei] mark { padding-block: 0; }
+.zt-quer .zt-worte .zt-satz[data-eng=drei] { font-size: 13px; }
 .zt-quer .zt-name { font-size: 16px; }
 .zt-quer .zt-zusatz { font-size: 14px; }
 .zt mark { margin-left: -2px; padding: 0 3px; border-radius: 2px 5px 3px 4px; background: #ffd23f; color: var(--tusche); font-weight: 800; letter-spacing: -.01em; }
@@ -215,6 +218,18 @@
 .zt-quer .zt-fahne .zt-worte { padding-right: 5px; }
 .zt-dicht { display: grid; gap: 8px; align-content: start; padding-top: 10px; }
 .zt-dicht .zt-fahne::before { left: 24px; top: -10px; height: 11px; box-shadow: 140px 0 0 var(--tusche); }
+/* Steht viel an, rücken die Fähnchen zusammen. */
+.zt-gedraengt { row-gap: 0; }
+.zt-hoch .zt-gedraengt :is(.zt-fahne, .zt-haken) { height: 39px; }
+.zt-hoch .zt-gedraengt .zt-satz { line-height: 1.1; }
+.zt-hoch .zt-gedraengt .zt-worte .zt-satz[data-eng=drei] { font-size: 11.5px; line-height: .96; }
+.zt-quer .zt-gedraengt { gap: 4px 8px; }
+.zt-quer .zt-gedraengt .zt-fahne { height: 42px; }
+.zt-quer .zt-gedraengt .zt-satz { font-size: 14.5px; line-height: 1.1; }
+/* Mit Reitern hängen sie nicht mehr am Streifen. */
+.zt-tagband + .zt-reiter { margin-top: 5px; }
+.zt-reiter + .zt-fahnen .zt-fahne::before { display: none; }
+.zt-reiter + .zt-fahnen { padding-top: 5px; }
 .zt-tag { display: flex; justify-content: space-between; flex: none; }
 .zt-bahn { position: relative; }
 .zt-bahn .zt-fahne::before { display: none; }
@@ -233,7 +248,19 @@
 .zt-tab::before { content: ""; position: absolute; inset: -6px 0 0; }
 .zt-tab b { font-size: 15px; font-weight: 820; }
 .zt-tab small { font-size: 13px; font-weight: 700; }
+/* Der zweite Teil eines langen Stosses: nur die Zahl. */
+.zt .zt-tab.zt-weiter { flex: .6; min-width: 30px; }
+.zt-tab b { white-space: nowrap; }
+/* Haben die Reiter Worte statt Tage, sind sie so breit, wie ihr Wort es braucht. */
+:is([data-form=heute], [data-form=gaming]) .zt-tab { flex: 1 1 auto; gap: 3px; padding-inline: 4px; }
+:is([data-form=heute], [data-form=gaming]) .zt-tab b { font-size: 14px; letter-spacing: -.02em; }
+.zt-quer:is([data-form=heute], [data-form=gaming]) .zt-reiter { justify-content: flex-start; }
+.zt-quer:is([data-form=heute], [data-form=gaming]) .zt-tab { flex: none; min-width: 76px; gap: 6px; padding-inline: 18px; }
+.zt-quer:is([data-form=heute], [data-form=gaming]) .zt-tab b { font-size: 16px; }
+.zt-quer[data-form=heute] .zt-reiter { width: 92%; max-width: 1700px; }
 .zt-quer :is(.zt-reiter, .zt-reiter + .zt-karte) { width: min(1180px, 100%); }
+.zt-karte .zt-knapp :is(.zt-eintrag, .zt-haken) { height: 37px; }
+.zt-karte .zt-knapp .zt-satz { font-size: 13.5px; line-height: 1.1; }
 .zt-quer .zt-tab b { font-size: 16px; }
 .zt-karte { z-index: 1; display: flex; flex-direction: column; min-height: 0; padding: 4px 3px 5px 1px; }
 .zt-karte .zt-zwei { gap: 0 2px; }
@@ -277,6 +304,8 @@
 .zt-platz .zt-kasten { bottom: -1px; }
 @media (max-width: 379px) { .zt .zt-platz .zt-worte { padding-inline: 1px; letter-spacing: -.025em; } .zt-platz .zt-name { letter-spacing: inherit; } }
 .zt-platz .zt-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; padding-bottom: 2px; font-size: 13px; font-weight: 700; line-height: 1.1; text-align: center; white-space: normal; }
+.zt .zt-platz .zt-lang { -webkit-line-clamp: 3; font-size: 12px; line-height: 1.05; letter-spacing: -.03em; overflow-wrap: anywhere; hyphens: manual; }
+[data-form=gaming] :is(.zt-tab, .zt-tab small) { color: #fff; }
 .zt-platz .zt-strich { left: 10px; right: 8px; top: 27px; height: 20px; }
 .zt-quer .zt-platz { height: 172px; }
 .zt-quer .zt-platz .zt-haken { height: 92px; padding-bottom: 5px; }

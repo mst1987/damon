@@ -8,14 +8,15 @@ import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } f
 import { takeBack } from "@/aktionen";
 import { OFFLINE, pause, perform } from "@/components/laeuft";
 import {
-  adviceFor, backNow, cameAt, factOf, familyQuestion, fateOf, greeting, hasGap, isOnItsWay, isUrgent, laterChoices, laterFor, marked, NEUTRAL_TITLE, NEUTRAL_YET, onDesk, opens, questionsLeft, secondsLeft, stays, whenWords,
-  type Deed, type When,
+  adviceFor, awayPiles, backNow, deskPiles, cameAt, factOf, familyQuestion, fateOf, greeting, hasGap, isOnItsWay, isUrgent, laterChoices, laterFor, marked, NEUTRAL_TITLE, NEUTRAL_YET, onDesk, opens, questionsLeft, secondsLeft, stays, whenWords,
+  type Deed, type Filed, type When,
 } from "@/components/post-ablauf";
 import { Edge, redStrokes, Sign, Stamp, type SignName } from "@/components/post-zeichen";
 import type { Outcome } from "@/lib/handeln";
 import type { PostBox, PostCard, PostLetter, PostOut, PostState } from "@/lib/post";
 import { NONE, QUESTIONS, type Topic } from "@/lib/post-fragen";
 import { formatDay, nowLocal, type Now } from "@/lib/zeit";
+import { leavesOf, tabsOf, type Pile } from "@/lib/zettel";
 import type { Undo } from "@/lib/zurueck";
 import { alwaysImportant, answerFamily, answerQuestion, bringBackMail, dismissReply, fetchPost, laterMail, neverImportant, protectMail, putMail, saveReplyDraft, sendReply, settleMail, taskFromMail, trashMail } from "@/post-aktionen";
 import type { PostScene, PostView } from "@/wohnung/posttisch";
@@ -121,6 +122,8 @@ export function PostRoom({ view: room, onScene }: { view: PostView; onScene: (sc
   const now: Now = state?.now ?? nowLocal();
   const boxes = state?.boxes ?? [];
   const desk = state ? onDesk(state, gone) : [];
+  /** Welcher Reiter vorn liegt. Hier gemerkt, damit man nach einem Brief wieder dort ist, wo man war. */
+  const [front, setFront] = useState("");
   const away = state ? [...state.later, ...state.recent] : [];
   const shownId = "id" in view ? view.id : null;
   const entry = shownId === null ? undefined : letters[shownId];
@@ -376,15 +379,15 @@ export function PostRoom({ view: room, onScene }: { view: PostView; onScene: (sc
       <div className="pz-vorn" key={`${at} ${shownId ?? ""}`}>
         {inBrief && <div className="pz-heim"><Ink sign="zurueck" label={view.at === "antwort" || view.at === "haus" || (view.at === "fragen" && view.from === "brief") ? "Zurück zum Brief" : view.at === "fragen" ? "Zurück zur Antwort" : "Zurück in den Ständer"} focus run={() => go(up())} /></div>}
         {at === "ruhe" && desk.length > 0 && (
-          <Rack filed={away.length} onFiled={() => go({ at: "ablage" })}>
-            {desk.map((one, n) => <Entry key={one.id} card={one} n={n} now={now} boxes={boxes} onDeed={(what) => deed(one, what)} onOpen={() => deed(one, "lesen")} />)}
+          <Rack name="Briefe" cards={desk} piles={deskPiles(desk, now)} front={front} onFront={setFront} filed={away.length} onFiled={() => go({ at: "ablage" })}>
+            {(one, n) => <Entry key={one.id} card={one} n={n} now={now} boxes={boxes} onDeed={(what) => deed(one, what)} onOpen={() => deed(one, "lesen")} />}
           </Rack>
         )}
         {at === "ruhe" && empty && <Nothing boxes={boxes} now={now} filed={away.length} onFiled={() => go({ at: "ablage" })} onLook={async () => { setSaid({ text: "Ich sehe nach." }); const outcome = await act(fetchPost); await load(); setSaid(outcome.ok ? null : { text: outcome.error }); }} />}
         {at === "ablage" && away.length === 0 && <div className="pz-leerschild" data-deckt><Edge seed={31} /><Ink sign="zurueck" label="Zurück" focus run={() => go(REST)} /></div>}
         {at === "ablage" && away.length > 0 && (
-          <Rack onBack={() => go(REST)}>
-            {away.map((one, n) => <Entry key={one.id} card={one} n={n} now={now} boxes={boxes} fate={fateOf(one, now)} onDeed={() => void bringBack(one)} onOpen={() => void bringBack(one)} />)}
+          <Rack name="Ablage" cards={away} piles={awayPiles(away)} front={front} onFront={setFront} onBack={() => go(REST)}>
+            {(one, n) => <Entry key={one.id} card={one} n={n} now={now} boxes={boxes} fate={fateOf(one, now)} onDeed={() => void bringBack(one)} onOpen={() => void bringBack(one)} />}
           </Rack>
         )}
         {inBrief && view.at === "brief" && <Opened card={card} entry={entry} boxes={boxes} now={now} heard={heard[card.id]} onRetry={() => void read(card.id)} onDeed={(what) => deed(card, what, "brief")} onAsk={(wish) => asks(card, wish, "brief")} />}
@@ -437,34 +440,41 @@ function Bubble({ said: { text, buttons = [], ask }, out, left, onRecall }: { sa
 
 // --- Der Ständer -------------------------------------------------------------
 
-/** Wie viele Briefe noch ausserhalb stehen, rechts am PC und unten am Telefon. */
-function useHidden(count: number) {
-  const run = useRef<HTMLDivElement>(null);
-  const [hidden, setHidden] = useState(0);
+/** So breit ist ein Brief am PC samt Lücke, so hoch eine Zeile am Telefon, und was der Ständer ringsum selbst braucht (`post-zimmer.css`). */
+const CARD = 196, LINE = 41, SIDES = 76, LEAST = 620;
+/** Wie viele Briefe ganz in den Ständer passen, und wie viel Platz die Reiter darüber haben. */
+function useRoom() {
+  const run = useRef<HTMLDivElement>(null), [room, setRoom] = useState({ most: 99, width: 320 });
   useLayoutEffect(() => {
-    const mine = run.current!;
-    const look = () => { const end = mine.getBoundingClientRect(); setHidden([...mine.children].filter((one) => { const box = one.getBoundingClientRect(); return box.bottom - end.bottom > 14 && box.top > end.top || box.right - end.right > 24; }).length); };
+    const look = () => {
+      const style = getComputedStyle(run.current!), beside = style.display === "flex", wide = innerWidth - SIDES;
+      // Am PC ist die Schrift auf den Reitern anderthalbmal so gross.
+      const next = beside ? { most: Math.max(1, Math.floor((wide + 7) / CARD)), width: Math.max(LEAST, wide) / 1.5 } : { most: Math.max(1, Math.floor((parseFloat(style.maxHeight) || 249) / LINE)), width: innerWidth - 36 };
+      setRoom((now) => (now.most === next.most && now.width === next.width ? now : next));
+    };
     look();
-    const watch = new ResizeObserver(look);
-    watch.observe(mine);
-    mine.addEventListener("scroll", look, { passive: true });
-    return () => { watch.disconnect(); mine.removeEventListener("scroll", look); };
-  }, [count]);
-  return { run, hidden };
+    addEventListener("resize", look);
+    return () => removeEventListener("resize", look);
+  }, []);
+  return { run, ...room };
 }
 
-function Rack({ children, filed = 0, onFiled, onBack }: { children: React.ReactNode[]; filed?: number; onFiled?: () => void; onBack?: () => void }) {
-  const { run, hidden } = useHidden(children.length);
-  const on = () => { const mine = run.current!; mine.scrollBy({ left: mine.clientWidth * 0.8, top: mine.clientHeight * 0.8, behavior: calm() ? "auto" : "smooth" }); };
+/** Der Ständer. Passen nicht alle Briefe ganz hinein, liegen sie hinter Reitern: Geschoben wird nicht. */
+function Rack({ name, cards, piles, front, onFront, children, filed = 0, onFiled, onBack }: { name: string; cards: readonly PostCard[]; piles: readonly Pile<Filed>[]; /** Welcher Reiter vorn liegt. */ front: string; onFront: (key: string) => void; children: (card: PostCard, n: number) => React.ReactNode; filed?: number; onFiled?: () => void; onBack?: () => void }) {
+  const { run, most, width } = useRoom(), all = cards.length <= most, leaves = all ? [] : leavesOf(piles, most), at = Math.max(0, leaves.findIndex(({ key }) => key === front)), shown = all ? cards : leaves[at].slips.map(({ card }) => card);
   return (
     <div className="pz-staender" data-deckt>
+      {!all && <div className="pz-reiter" role="group" aria-label={name}>
+        {tabsOf(leaves, at, width).map(({ key, name, count, label, to, on }, n) => (
+          <button key={key} type="button" aria-pressed={on} aria-label={label} onClick={() => onFront(leaves[to].key)}><Edge paper={on ? "#fffdf6" : name === "Eilig" ? "#ffe08a" : "#e6c494"} seed={n * 7 + 3} />{name && <b>{name}</b>}{count && <small>{count}</small>}</button>
+        ))}
+      </div>}
       <div className="pz-schilder">
-        {hidden > 0 && <button type="button" className="pz-noch" onClick={on}><Edge paper="#ffd23f" seed={9} />{hidden} mehr</button>}
         {onFiled && filed > 0 && <button type="button" onClick={onFiled}><Edge seed={13} /><Sign name="ablage" />{filed} abgelegt</button>}
         {onBack && <button type="button" onClick={onBack} data-fokus><Edge seed={17} /><Sign name="zurueck" />Zurück</button>}
       </div>
       <div className="pz-rueck"><Edge paper="#8a6239" seed={21} /></div>
-      <div className="pz-lauf" ref={run} role="list" onWheel={(event) => { if (!event.deltaX) event.currentTarget.scrollLeft += event.deltaY; }}>{children}</div>
+      <div className="pz-lauf" ref={run} role="list">{shown.map(children)}</div>
       <div className="pz-leiste"><Edge paper="#d9a468" seed={23} /></div>
     </div>
   );
@@ -497,7 +507,7 @@ function Entry({ card, n, now, boxes, fate, onDeed, onOpen }: { card: PostCard; 
   const box = boxes.findIndex(({ id }) => id === card.boxId), urgent = !back && isUrgent(card, now), sign = back ? "zurueckholen" : advice.deed;
   return (
     <div
-      ref={mine} role="listitem" className="pz-eintrag" data-fertig={done || undefined} data-weg={back || undefined} data-neu={(!back && !card.seen) || undefined} style={{ "--n": n } as React.CSSProperties}
+      ref={mine} role="listitem" className="pz-eintrag" data-fertig={done || undefined} data-weg={back || undefined} data-obacht={(!back && card.warning !== null) || undefined} data-neu={(!back && !card.seen) || undefined} style={{ "--n": n } as React.CSSProperties}
       onPointerDown={(event) => { if (!back && !done && event.button === 0) drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, on: false, far: 0 }; }}
       onPointerMove={(event) => {
         const now = drag.current;

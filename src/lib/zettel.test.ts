@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { AREAS } from "@/lib/bereich";
 import { addDays, mondayOf } from "@/lib/zeit";
-import { amountLine, atHome, choresOf, cutReceipts, dotsOf, fits, gapFor, hangFlags, hobbiesOf, inColumns, inOrder, laterAtHome, laterAtWork, leadOf, lettersFor, linesOf, missingSince, NOTHING_KEPT, placesOf, progressOf, receiptsOf, remember, roomOfSlip, shareOf, shortLead, slipsIn, splitDay, stacked, tabbed, weekOf, widthsFor } from "@/lib/zettel";
+import { amountLine, atHome, choresOf, cutReceipts, dayPiles, dotsOf, fits, gapFor, hangFlags, hobbiesOf, inColumns, inOrder, laterAtHome, laterAtWork, leadOf, leavesOf, lettersFor, linesOf, missingSince, mostRows, NOTHING_KEPT, placePiles, placesOf, progressOf, receiptsOf, remember, roomOfSlip, shareOf, shortLead, slipsIn, softly, splitDay, stacked, tabbed, tabsOf, weekOf, widthsFor } from "@/lib/zettel";
 import type { HomeState, Slip } from "@/wohnung/vertrag";
 
 /** Ein Freitag. */
@@ -261,5 +261,68 @@ describe("Die Einzelheiten", () => {
     expect(linesOf(slip("Müll", { note: "Haushalt" }), "aufgabe", NOW)).toEqual(["Heute, ohne Uhrzeit", "Aus: Haushalt"]);
     expect(linesOf(slip("Keller", { day: null }), "aufgabe", NOW)).toEqual(["Ohne Tag"]);
     expect(linesOf(slip("Training", { head: "Mo, Fr", time: "17:00", rate: { done: 9, due: 12 } }), "routine", NOW)).toEqual(["Mo, Fr, 17:00 Uhr", "9 von 12 in vier Wochen", "Heute dran"]);
+  });
+});
+
+describe("Zu viel für ein Blatt", () => {
+  const many = (count: number) => Array.from({ length: count }, (_, n) => slip(`Nr. ${n}`));
+  it("teilt einen Stoss gleichmässig, und keiner geht verloren", () => {
+    const leaves = leavesOf([{ name: "Liegt", slips: many(10) }, { name: "Nachher", slips: many(3) }], 4);
+    expect(leaves.map(({ key, part, slips }) => [key, part, slips.length])).toEqual([["Liegt 0", 0, 4], ["Liegt 1", 1, 4], ["Liegt 2", 2, 2], ["Nachher 0", 0, 3]]);
+    expect(titles(leaves.slice(0, 3).flatMap(({ slips }) => slips))).toEqual(titles(many(10)));
+    expect(leavesOf([{ name: "Liegt", slips: many(5) }], 4).map(({ slips }) => slips.length)).toEqual([3, 2]);
+  });
+  it("kennt die Höhe des vollsten Teils, auch wenn gar nichts da ist", () => {
+    expect(mostRows(leavesOf([{ name: "Liegt", slips: many(7) }, { name: "Fertig", slips: many(1) }], 8), 2)).toBe(4);
+    expect(mostRows([], 2)).toBe(1);
+  });
+  it("kommt auch ohne Platz und ohne Zettel an ein Ende", () => {
+    expect(leavesOf([{ name: "Liegt", slips: many(2) }], 0)).toHaveLength(2);
+    expect(leavesOf([{ name: "Liegt", slips: [] }], 4)).toEqual([]);
+  });
+  it("legt den Tag in Stösse und lässt leere weg", () => {
+    const named = (slips: Slip[]) => dayPiles(slips, NOW).map(({ name, slips: own }) => [name, titles(own)]);
+    expect(named([DONE, FREE, SOON, LATE, OLD])).toEqual([["Liegt", ["Paket", "Rechnung"]], ["Nachher", ["Zahnarzt"]], ["Egal wann", ["Lampe"]], ["Fertig", ["Altglas"]]]);
+    expect(named([FREE])).toEqual([["Egal wann", ["Lampe"]]]);
+  });
+  it("legt die Hobbys danach, ob sie heute dran sind", () => {
+    const places = placesOf([slip("Lesen", { routine: true }), slip("Putzen", { routine: true, day: null }), slip("Angeln", { day: null })], NOW);
+    expect(placePiles(places).map(({ name, slips }) => [name, titles(slips)])).toEqual([["Heute", ["Lesen"]], ["Vorgenommen", ["Angeln"]], ["Pause", ["Putzen"]]]);
+    expect(placePiles([])).toEqual([]);
+  });
+});
+
+describe("Die Reiter", () => {
+  const many = (count: number, done = false) => Array.from({ length: count }, (_, n) => slip(`Nr. ${n}`, { done }));
+  const leaves = leavesOf([{ name: "Liegt", slips: many(4) }, { name: "Egal wann", slips: many(20) }, { name: "Fertig", slips: many(2, true) }], 4), seen = (at: number, width: number) => tabsOf(leaves, at, width).map(({ name, count, to, on }) => [name, count, to, on]);
+  it("geben jedem Teil einen eigenen, solange Platz ist, und nur der erste trägt den Namen", () => {
+    expect(seen(2, 900)).toEqual([["Liegt", "4", 0, false], ["Egal wann", "4", 1, false], ["", "4", 2, true], ["", "4", 3, false], ["", "4", 4, false], ["", "4", 5, false], ["Fertig", "", 6, false]]);
+  });
+  it("fassen sonst zusammen, und der vordere blättert weiter und am Ende zurück zum Anfang", () => {
+    expect(seen(2, 330)).toEqual([["Liegt", "4", 0, false], ["Egal wann", "20", 1, true], ["", "2/5", 3, false], ["Fertig", "", 6, false]]);
+    expect(seen(5, 330)[2]).toEqual(["", "5/5", 1, false]);
+    expect(seen(0, 330)).toEqual([["Liegt", "4", 0, true], ["Egal wann", "20", 1, false], ["Fertig", "", 6, false]]);
+  });
+  it("sagen vor, wohin es geht", () => {
+    expect(tabsOf(leaves, 2, 330)[2].label).toBe("Egal wann: Teil 2 von 5, weiter zu Teil 3");
+    expect(tabsOf(leaves, 2, 900)[2].label).toBe("Egal wann, Teil 2, 4 offen");
+  });
+});
+
+describe("Weiche Trennstellen", () => {
+  const cut = (text: string, letters = 8) => softly(text, letters).replaceAll("\u00ad", "-");
+  it("kommen nur in Wörter, die nicht in die Zeile passen", () => {
+    expect(cut("Milch kaufen")).toBe("Milch kaufen");
+    expect(cut("Den Kleiderschrank aufräumen", 12)).toMatch(/^Den Klei-der\S+ aufräumen$/);
+  });
+  it("ändern am Wort selbst nichts", () => {
+    for (const word of ["Brettspielabend", "Steuererklärung", "Präsentation", "Geschirrspüler", "Überweisung"]) { expect(cut(word)).toContain("-"); expect(cut(word).replaceAll("-", "")).toBe(word); }
+  });
+  it("halten zusammen, was zusammen gesprochen wird", () => {
+    expect(cut("Steuererklärung")).toContain("er-klä");
+    expect(cut("Möglichkeiten")).toBe("Mög-lich-kei-ten");
+  });
+  it("lassen vorn und hinten drei Buchstaben stehen und trennen ch, ck und sch nie", () => {
+    for (const word of ["Küchenmaschine", "Zuckerbäckerei", "Abendbrotzeit"]) { const parts = cut(word).split("-"); expect(Math.min(parts[0].length, parts.at(-1)!.length)).toBeGreaterThanOrEqual(3); expect(cut(word)).not.toMatch(/c-[hk]|s-ch/); }
   });
 });

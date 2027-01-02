@@ -3,12 +3,15 @@
 import { across, Sentence } from "@/components/zettel/bausteine";
 import { Entry } from "@/components/zettel/eintrag";
 import { INK, PAPER, RED, Rim } from "@/components/zettel/papier";
-import { useDesk, type Look } from "@/components/zettel/pult";
-import { atHome, dotsOf, gapFor, hangFlags, inOrder, shareOf, splitDay, STRIP } from "@/lib/zettel";
+import { classes, useDesk, type Look } from "@/components/zettel/pult";
+import { TABS, Tabs, useLeaf } from "@/components/zettel/reiter";
+import { atHome, dayPiles, dotsOf, gapFor, hangFlags, inOrder, leavesOf, mostRows, shareOf, splitDay, STRIP } from "@/lib/zettel";
 import type { HomeState, Slip } from "@/wohnung/vertrag";
 
 /** Zeilenhöhe, Breite eines Fähnchens und wie viel der Streifen selbst braucht. */
 const ROW = 62, FLAG = 200, GAP = 8, TOP = 52, PAD = 8;
+/** In der Liste: wie hoch ein Fähnchen ist, und wie eng es wird, wenn viel ansteht. `HEAD` ist, was ausser den Zeilen Höhe braucht. */
+const LINE = { wide: [62, 46], tall: [46, 39] } as const, HEAD = { wide: 50, tall: 42 } as const, QUIET = "#e3e0d6", LEFT = "#ffe3a1";
 
 /** Der Tag von sechs bis Mitternacht: gelb, was vorbei ist, blau, was schon vergeben ist, die Sonne steht auf jetzt, ein Punkt je Aufgabe. */
 function Scale({ slips, blocks, width, wide }: { slips: readonly Slip[]; blocks: HomeState["blocks"]; width: number; wide: boolean }) {
@@ -33,17 +36,29 @@ function Scale({ slips, blocks, width, wide }: { slips: readonly Slip[]; blocks:
   );
 }
 
-const FlagOf = ({ slip, wide, css }: { slip: Slip; wide: boolean; css?: React.CSSProperties }) => <Entry slip={slip} size={wide ? 36 : 30} paper={PAPER} className="zt-fahne" css={css}><Sentence slip={slip} /></Entry>;
+const FlagOf = ({ slip, wide, tight, letters, css }: { slip: Slip; wide: boolean; tight?: boolean; letters?: number; css?: React.CSSProperties }) => <Entry slip={slip} size={(wide ? 36 : 30) - (tight ? 5 : 0)} paper={PAPER} className="zt-fahne" css={css}><Sentence slip={slip} letters={letters} /></Entry>;
+
+/** Die dichte Liste. Erst rücken die Zeilen zusammen, dann kommen Reiter dazu: Geschoben wird nicht. */
+function DayList({ state, kept, wide, width, high, find }: Look) {
+  const { now } = state, slips = atHome(state), form = wide ? "wide" : "tall", [easy, close] = LINE[form], columns = wide ? Math.max(1, Math.floor((width + GAP) / (FLAG + GAP))) : 2, room = high - HEAD[form], rowsIn = (space: number, line: number) => Math.max(1, Math.floor(space / line));
+  const line = [easy, close].find((one) => slips.length <= rowsIn(room, one) * columns), leaves = leavesOf(line ? [{ name: "Heute", slips: inOrder(slips, now, kept) }] : dayPiles(slips, now, kept), (line ? rowsIn(room, line) : rowsIn(room - TABS, close)) * columns), { at, pick } = useLeaf(leaves, find), one = leaves[at], tight = line !== easy;
+  return (
+    <>
+      {!line && <Tabs leaves={leaves} at={at} width={width} colorOf={({ name }, on) => (on ? PAPER : name === "Liegt" ? LEFT : QUIET)} label="Was heute ansteht" onPick={pick} />}
+      <div key={one?.key} className={classes("zt-fahnen zt-lauf", wide ? "zt-dicht" : "zt-zwei", tight && "zt-gedraengt")} style={{ width, gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gridTemplateRows: line ? undefined : `repeat(${mostRows(leaves, columns)}, ${wide ? close - 4 : close}px)` }}>{one?.slips.map((slip) => <FlagOf key={slip.id} slip={slip} wide={wide} tight={tight} letters={wide ? undefined : Math.floor((width / 2 - 47) / 7.6)} />)}</div>
+    </>
+  );
+}
 
 /** Heute: oben der Tag als Streifen, darunter hängen die Aufgaben, am PC jede an ihrer Uhrzeit. */
-export function DayStrip({ state, kept, wide, width, high }: Look) {
-  const { now, blocks } = state, today = atHome(state), all = inOrder(today, now, kept);
-  if (!wide) return <><Scale slips={today} blocks={blocks} width={width} wide={false} /><div className="zt-fahnen zt-zwei zt-lauf">{all.map((slip) => <FlagOf key={slip.id} slip={slip} wide={false} />)}</div></>;
+export function DayStrip(look: Look) {
+  const { state, kept, wide, width, high } = look, { now, blocks } = state, today = atHome(state);
+  if (!wide) return <><Scale slips={today} blocks={blocks} width={width} wide={false} /><DayList {...look} /></>;
 
   const { timed, loose } = splitDay(today, now, kept), lanes = Math.max(1, Math.floor((high - TOP + GAP) / ROW)), full = across(width), columns = loose.length === 0 ? 0 : loose.length <= lanes || full < 1300 ? 1 : 2, aside = columns * (FLAG + GAP), long = full - (columns ? aside + 16 : 0);
   const flags = loose.length <= columns * lanes ? hangFlags(timed, { width: long - 2 * PAD, flag: FLAG, gap: GAP, lanes }) : null;
   // Wird es zu voll, liegt alles als dichte Liste unter dem Streifen.
-  if (!flags) return <><Scale slips={today} blocks={blocks} width={full} wide /><div className="zt-fahnen zt-dicht zt-lauf" style={{ width: full, maxHeight: lanes * ROW + 2, gridTemplateColumns: `repeat(${Math.floor((full + GAP) / (FLAG + GAP))}, 1fr)` }}>{all.map((slip) => <FlagOf key={slip.id} slip={slip} wide />)}</div></>;
+  if (!flags) return <><Scale slips={today} blocks={blocks} width={full} wide /><DayList {...look} width={full} /></>;
 
   const rows = Math.max(1, ...flags.map(({ lane }) => lane + 1), Math.ceil(loose.length / Math.max(1, columns))), tall = TOP + rows * ROW - GAP;
   return (

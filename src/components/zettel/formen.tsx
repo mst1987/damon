@@ -1,7 +1,7 @@
 import type { ComponentType } from "react";
 
 import { ActionBar } from "@/components/zettel/aktionsleiste";
-import { spaceFor, tallSpace } from "@/components/zettel/bausteine";
+import { hobbySpace, spaceFor, tallSpace } from "@/components/zettel/bausteine";
 import { ReceiptRail } from "@/components/zettel/bonleiste";
 import { CardBox } from "@/components/zettel/karteikasten";
 import { PAPER } from "@/components/zettel/papier";
@@ -34,6 +34,6 @@ export const FORMS: Partial<Record<RoomName, Form>> = {
   },
   // Am PC sitzt Damon dort weiter vorn, da bleibt es bei der Höhe für alle.
   heute: { Show: DayStrip, space: (size) => (size.wide ? spaceFor(size) : tallSpace(size)), color: PAPER, front: atHome, later: { back: "Heute", slips: laterAtHome }, empty: () => ({ text: "Heute steht nichts an." }) },
-  arbeit: { Show: CardBox, color: "#f7f2e4", front: (state) => weekOf(state).flatMap(({ slips }) => slips), later: { back: "Diese Woche", slips: laterAtWork }, empty: () => ({ text: "Bei der Arbeit ist nichts offen." }) },
-  gaming: { Show: ActionBar, color: "#221a55", front: hobbiesOf, empty: () => ({ text: "Noch kein Hobby hier. Sag mir, was du gern machst." }) },
+  arbeit: { Show: CardBox, space: tallSpace, color: "#f7f2e4", front: (state) => weekOf(state).flatMap(({ slips }) => slips), later: { back: "Diese Woche", slips: laterAtWork }, empty: () => ({ text: "Bei der Arbeit ist nichts offen." }) },
+  gaming: { Show: ActionBar, space: hobbySpace, color: "#221a55", front: hobbiesOf, empty: () => ({ text: "Noch kein Hobby hier. Sag mir, was du gern machst." }) },
 };

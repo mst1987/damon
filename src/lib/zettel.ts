@@ -102,6 +102,9 @@ export function leadOf(slip: Slip, { day: today }: Now, dated = false): Lead | n
 
 /** Dasselbe kürzer, wenn es eng wird: „4 Tage“ statt „seit 4 Tagen“. Gelb bleibt es, und das heisst: liegt schon so lange. */
 export const shortLead = ({ text, loud }: Lead): Lead => ({ text: text.replace(/^seit /, "").replace(/^(\d+ (?:Tage|Monate))n$/, "$1"), loud });
+/** Ein Wort, das allein nicht in die Zeile passt, bekommt weiche Trennstellen: vor dem letzten Mitlaut zwischen zwei Selbstlauten, und „kl“ oder „br“ nach einem Mitlaut bleiben zusammen. Vorn und hinten bleiben drei Buchstaben stehen. */
+export const softly = (text: string, letters: number): string =>
+  text.split(" ").map((word) => (word.length <= letters ? word : word.replace(/(?<=[aeiouyäöü][^aeiouyäöü\W]*)(?=(?:sch|ch|ck|ph|th|qu|(?<=[^aeiouyäöü\W])(?:[bfgkp]l|[bdfgkpt]r)|[^aeiouyäöü\W])[aeiouyäöü])/gi, (_, at: number) => (at < 3 || word.length - at < 3 || /s\|ch|c\|[hk]|[^aeiouyäöü](?:[bfgkp]\|l|[bdfgkpt]\|r)/i.test(`${word.slice(at - 2, at)}|${word.slice(at)}`) ? "" : "\u00ad")))).join(" ");
 /** Passt dieser Satz in so viele Zeilen mit je so vielen Buchstaben? Umgebrochen wird nur zwischen Wörtern. */
 export function fits(text: string, letters: number, lines: number): boolean {
   // Ohne Platz passt nichts, und das Umbrechen unten käme nie an ein Ende.
@@ -115,16 +118,53 @@ export function fits(text: string, letters: number, lines: number): boolean {
   return line <= lines;
 }
 
+function rankOf(slip: Slip, { day: today }: Now, kept: Kept): string {
+  if (settled(slip, kept)) return `9${slip.time ?? "99"}`;
+  const { day, time, late } = asLeft(slip, kept);
+  if (day !== null && day < today) return `0${day}${time ?? "99"}`;
+  if (day !== null && day > today) return `4${day}${time ?? "99"}`;
+  return late ? `1${time ?? ""}` : time ? `2${time}` : "3";
+}
 /** Was liegt, zuerst und das Älteste vorn; dann nach Uhrzeit, dann was keine hat, zuletzt, was schon erledigt war. */
-export function inOrder(slips: readonly Slip[], { day: today }: Now, kept: Kept = NOTHING_KEPT): Slip[] {
-  const rank = (slip: Slip) => {
-    if (settled(slip, kept)) return `9${slip.time ?? "99"}`;
-    const { day, time, late } = asLeft(slip, kept);
-    if (day !== null && day < today) return `0${day}${time ?? "99"}`;
-    if (day !== null && day > today) return `4${day}${time ?? "99"}`;
-    return late ? `1${time ?? ""}` : time ? `2${time}` : "3";
-  };
+export function inOrder(slips: readonly Slip[], now: Now, kept: Kept = NOTHING_KEPT): Slip[] {
+  const rank = (slip: Slip) => rankOf(slip, now, kept);
   return [...slips].sort((a, b) => rank(a).localeCompare(rank(b)) || a.title.localeCompare(b.title)).map((slip) => asLeft(slip, kept));
+}
+
+// --- Zu viel für ein Blatt: Reiter -------------------------------------------
+
+export type Pile<T = Slip> = { name: string; slips: T[] };
+/** Ein Reiter über einer Liste, die sonst zu lang wäre, und welcher Teil seines Stosses darunter liegt, ab null. */
+export type Leaf<T = Slip> = Pile<T> & { key: string; part: number };
+/** Jeder Stoss bekommt einen Reiter; was länger als `most` ist, wird gleichmässig geteilt. So muss man nie schieben. */
+export const leavesOf = <T = Slip>(piles: readonly Pile<T>[], most: number): Leaf<T>[] =>
+  piles.flatMap(({ name, slips }) => {
+    const parts = Math.ceil(slips.length / Math.max(1, most)), each = Math.ceil(slips.length / Math.max(1, parts));
+    return Array.from({ length: parts }, (_, part): Leaf<T> => ({ key: `${name} ${part}`, name, part, slips: slips.slice(part * each, (part + 1) * each) }));
+  });
+/** So viele Reihen hat der vollste Teil. Alle Teile werden so hoch, sonst wandern die Reiter unter dem Finger weg. */
+export const mostRows = <T>(leaves: readonly Leaf<T>[], columns: number): number => Math.max(1, ...leaves.map(({ slips }) => Math.ceil(slips.length / columns)));
+/** Ein Reiter: `to` ist der Teil, der beim Antippen nach vorn kommt. */
+export type Tab = { key: string; /** Leer beim zweiten Teil eines Stosses. */ name: string; /** Steht klein dahinter. */ count: string; label: string; to: number; on: boolean };
+/** So breit wird ein Reiter mit Namen etwa, und so breit muss einer mit nur einer Zahl mindestens sein. */
+const tabWidth = (name: string) => name.length * 8 + 22, BARE = 34;
+/** Ist ein Stoss geteilt, trägt nur der erste Teil den Namen. Wird es so zu eng, hat jeder Stoss einen Reiter, und neben dem vorderen blättert ein zweiter weiter: „2/5“. */
+export function tabsOf<T extends { done: boolean }>(leaves: readonly Leaf<T>[], at: number, width: number, long: (leaf: Leaf<T>) => string = ({ name }) => name): Tab[] {
+  const openIn = (some: readonly Leaf<T>[]) => some.reduce((sum, { slips }) => sum + slips.filter(({ done }) => !done).length, 0), text = (count: number) => (count > 0 ? String(count) : "");
+  const mineOf = (name: string) => leaves.filter((one) => one.name === name), close = leaves.reduce((sum, { name, part }) => sum + (part === 0 ? tabWidth(name) : BARE), 0) > width;
+  return leaves.flatMap((leaf, n): Tab[] => {
+    const { key, name, part, slips } = leaf, mine = mineOf(name), open = openIn(close ? mine : [leaf]);
+    if (!close) return [{ key, name: part === 0 ? name : "", count: text(open || (part > 0 ? slips.length : 0)), label: `${long(leaf)}${mine.length > 1 ? `, Teil ${part + 1}` : ""}, ${open} offen`, to: n, on: n === at }];
+    if (part > 0) return [];
+    const front = leaves[at]?.name === name, now = front ? leaves[at].part : 0, next = (now + 1) % mine.length, tab: Tab = { key, name, count: text(open), label: `${long(leaf)}, ${open} offen`, to: n, on: front };
+    return front && mine.length > 1 ? [tab, { key: `${name} weiter`, name: "", count: `${now + 1}/${mine.length}`, label: `${long(leaf)}: Teil ${now + 1} von ${mine.length}, weiter zu Teil ${next + 1}`, to: n + next, on: false }] : [tab];
+  });
+}
+const PILES = ["Liegt", "Nachher", "Egal wann", "Fertig"] as const;
+/** Der Tag in Stössen: was liegt, was noch eine Uhrzeit vor sich hat, was egal wann geht, und was schon erledigt war. */
+export function dayPiles(slips: readonly Slip[], now: Now, kept: Kept = NOTHING_KEPT): Pile[] {
+  const pile = (slip: Slip): (typeof PILES)[number] => { const [first] = rankOf(slip, now, kept); return first < "2" ? "Liegt" : first === "2" ? "Nachher" : first === "9" ? "Fertig" : "Egal wann"; };
+  return PILES.map((name) => ({ name, slips: inOrder(slips.filter((slip) => pile(slip) === name), now, kept) })).filter((one) => one.slips.length > 0);
 }
 
 // --- Küche: Bons -------------------------------------------------------------
@@ -249,15 +289,20 @@ function nextDay({ dots = [] }: Slip, { day: today }: Now): string {
   const here = weekday(today) - 1, later = dots.findIndex((dot, n) => n > here && dot !== "frei"), n = later >= 0 ? later : dots.findIndex((dot) => dot !== "frei");
   return n < 0 ? "" : DAYS[n];
 }
+/** Auf dem Schild über dem Bild ist es eng, und gelb heisst schon: liegt so lange. */
+function whenOf(slip: Slip, now: Now): string { const lead = leadOf(slip, now); return lead ? shortLead(lead).text : ""; }
 /** Erst was heute dran ist, Überfälliges vorn, dann was schon geschafft war; danach, was man sich noch vorgenommen hat, und am Ende, was heute frei hat. */
 export function placesOf(hobbies: readonly Slip[], now: Now, kept: Kept = NOTHING_KEPT): Place[] {
   const isDue = ({ day }: Slip) => day !== null && day <= now.day;
   const rank = (one: Slip) => { const slip = asLeft(one, kept); return !isDue(slip) ? (slip.routine ? "9" : `7${slip.day ?? "9"}`) : settled(one, kept) ? "5" : slip.late ? `1${slip.time ?? ""}` : `2${slip.time ?? "99"}`; };
   return [...hobbies].sort((a, b) => rank(a).localeCompare(rank(b)) || a.title.localeCompare(b.title)).map((one) => {
     const slip = asLeft(one, kept), due = isDue(slip);
-    return { slip, due, when: slip.routine ? (due ? (slip.time ?? "") : nextDay(slip, now)) : (leadOf(slip, now)?.text ?? "") };
+    return { slip, due, when: slip.routine ? (due ? (slip.time ?? "") : nextDay(slip, now)) : whenOf(slip, now) };
   });
 }
+/** Die Plätze in Stössen: heute dran, einmal vorgenommen, heute frei. */
+export const placePiles = (places: readonly Place[]): Pile[] =>
+  (["Heute", "Vorgenommen", "Pause"] as const).map((name) => ({ name, slips: places.filter(({ slip, due }) => name === (due ? "Heute" : slip.routine ? "Pause" : "Vorgenommen")).map(({ slip }) => slip) })).filter(({ slips }) => slips.length > 0);
 export const progressOf = (places: readonly Place[]): { done: number; due: number } => ({ done: places.filter(({ slip, due }) => due && slip.done).length, due: places.filter(({ due }) => due).length });
 
 // --- Einzelheiten ------------------------------------------------------------

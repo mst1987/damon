@@ -16,7 +16,7 @@
 .pz [disabled] { cursor: default; opacity: .6; }
 .pz mark { margin: 0 -1px; padding: 0 3px; border-radius: 2px 5px 3px 4px; background: var(--gelb); color: inherit; font-weight: 780; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 /* Papier mit Tuschekante: Die Kante ist ein Bild hinter dem Inhalt (`Edge`). */
-.pz :is(.pz-knopf, .pz-schilder button, .pz-staender, .pz-rueck, .pz-leiste, .pz-eintrag, .pz-leerschild, .pz-blatt, .pz-beilage, .pz-faecher, .pz-schlitz, .pz-hinaus, .pz-claude, .pz-brief, .pz-weiter) { isolation: isolate; }
+.pz :is(.pz-knopf, .pz-reiter button, .pz-schilder button, .pz-staender, .pz-rueck, .pz-leiste, .pz-eintrag, .pz-leerschild, .pz-blatt, .pz-beilage, .pz-faecher, .pz-schlitz, .pz-hinaus, .pz-claude, .pz-brief, .pz-weiter) { isolation: isolate; }
 .pz-rand { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .pz-zeichen { flex: none; width: 24px; height: 24px; overflow: visible; }
 .pz-marke { flex: none; width: 22px; height: 26px; }
@@ -83,8 +83,15 @@
 .pz-schilder { position: absolute; right: 8px; bottom: -5px; z-index: 5; display: flex; gap: 6px; }
 .pz-schilder button { position: relative; display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px 2px 6px; font-size: 14px; font-weight: 780; white-space: nowrap; }
 .pz-schilder button::after { content: ""; position: absolute; inset: -8px 0; }
-.pz-schilder .pz-noch { padding-left: 10px; }
 .pz-schilder .pz-zeichen { width: 18px; height: 18px; }
+
+/* Die Reiter ragen hinter den Briefen heraus. */
+.pz-reiter { position: absolute; left: 10px; right: 10px; bottom: calc(100% - 7px); display: flex; gap: 2px; }
+.pz-reiter button { position: relative; flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 4px; min-width: 32px; height: 41px; padding: 0 5px 6px; white-space: nowrap; }
+.pz-reiter button:not([aria-pressed=true]) { translate: 0 3px; }
+.pz-reiter button::after { content: ""; position: absolute; inset: -5px 0 0; }
+.pz-reiter b { font-size: 15px; font-weight: 820; letter-spacing: -.01em; }
+.pz-reiter small { font-size: 13px; font-weight: 700; }
 
 .pz-eintrag { position: relative; display: flex; align-items: center; height: 42px; margin: -1px calc(mod(var(--n), 2) * 3px) 0 calc(mod(var(--n), 3) * 2px); padding-right: 9px; touch-action: pan-y; }
 .pz-haken { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; }
@@ -99,16 +106,19 @@
 .pz-kasten svg { position: absolute; left: -2px; top: -7px; width: 19px; height: 19px; overflow: visible; transform: scale(0); transform-origin: 30% 80%; transition: transform .18s cubic-bezier(.3, 1.6, .5, 1); }
 .pz-kasten path { fill: none; stroke: #ff4f33; stroke-width: 4.4; stroke-linecap: round; stroke-linejoin: round; }
 .pz-eintrag[data-fertig] .pz-kasten svg { transform: none; }
-.pz-worte { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
-.pz-zeile { display: flex; align-items: baseline; gap: 6px; }
-.pz-name { flex: none; max-width: 62%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; letter-spacing: -.005em; }
+/* Oben Absender und was zählt, darunter der Betreff über die ganze Breite. Was Damon rät, sagt schon das Bild links. */
+.pz-worte { flex: 1; min-width: 0; align-self: stretch; display: grid; grid-template-columns: fit-content(70%) minmax(0, 1fr); align-content: center; align-items: baseline; gap: 0 6px; padding: 0 0 3px 4px !important; font-size: 15px !important; line-height: 1.22; }
+.pz-zeile { display: contents; }
+.pz-was { grid-area: 2 / 1 / auto / span 2; }
+.pz :is(.pz-zusatz, .pz-bei) { grid-area: 1 / 2; justify-self: end; max-width: 100%; }
+.pz-punkt, .pz-eintrag:not([data-weg], [data-obacht]) .pz-bei, .pz-eintrag:is([data-weg], [data-obacht]) .pz-zusatz { display: none; }
+.pz-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; letter-spacing: -.02em; }
 .pz-eintrag[data-neu] .pz-name { font-weight: 840; }
 .pz-was { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 560; }
-.pz-zusatz, .pz-bei { font-size: 14px; white-space: nowrap; }
-.pz-zusatz { flex: none; font-weight: 600; }
+.pz-zusatz, .pz-bei { font-size: 13px; white-space: nowrap; }
+.pz-zusatz { overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
 .pz-zusatz b { font-weight: 820; }
 .pz-bei { overflow: hidden; text-overflow: ellipsis; color: var(--matt); font-weight: 560; }
-.pz-punkt { flex: none; align-self: center; width: 4px; height: 4px; border-radius: 50%; background: var(--matt); }
 .pz-zu { display: flex; margin-right: 3px; }
 .pz-zu .pz-zeichen { width: 18px; height: 18px; }
 /* Der rote Strich: `--zug` ist, wie weit der Finger schon gewischt hat. */
@@ -282,7 +292,7 @@
   /* Die Briefe stehen nebeneinander. */
   .pz-staender { left: 50%; right: auto; width: max-content; min-width: 620px; max-width: calc(100vw - 48px); height: 212px; padding: 0; translate: -50% 0; }
   .pz-rueck { top: 96px; }
-  .pz-lauf { display: flex; align-items: flex-start; gap: 7px; height: 200px; max-height: none; margin: 0 14px; padding-top: 6px; overflow: auto hidden; }
+  .pz-lauf { display: flex; align-items: flex-start; gap: 7px; height: 200px; max-height: none; margin: 0 14px; padding-top: 6px; overflow: clip visible; }
   .pz-lauf::before, .pz-lauf::after { content: ""; margin: auto; }
   .pz-leiste { height: 26px; }
   .pz-schilder { right: 12px; bottom: -6px; }
@@ -290,13 +300,18 @@
   .pz-eintrag { flex: 0 0 189px; flex-direction: column; align-items: flex-start; height: 200px; margin: 0; padding: 6px 12px 0 10px; transition: margin-top .16s; }
   .pz-eintrag:hover { margin-top: -5px; }
   .pz-haken { margin-left: -4px; }
-  .pz-worte { flex: none; width: 100%; align-self: auto; justify-content: flex-start; gap: 2px; padding-top: 2px !important; }
-  .pz-zeile { flex-direction: column; align-items: stretch; gap: 2px; }
-  .pz-name { max-width: none; }
-  .pz-was { display: -webkit-box; height: 2.3em; white-space: normal; line-height: 1.15; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .pz-worte { flex: none; width: 100%; align-self: auto; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 2px; padding: 2px 0 0 !important; font-size: 17px !important; }
+  .pz-zeile { display: flex; flex-direction: column; gap: 2px; }
+  .pz-name { display: -webkit-box; white-space: normal; line-height: 1.1; overflow-wrap: anywhere; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .pz .pz-zeile > * { justify-self: auto; }
+  .pz-eintrag :is(.pz-zusatz, .pz-bei) { display: block !important; }
+  .pz-was { display: -webkit-box; white-space: normal; line-height: 1.15; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
   .pz-zusatz { overflow: hidden; text-overflow: ellipsis; font-size: 16px; }
   .pz-bei { font-size: 15px; }
-  .pz-punkt { display: none; }
+  .pz-reiter { right: auto; }
+  .pz-reiter button { flex: none; gap: 6px; min-width: 68px; padding-inline: 16px; }
+  .pz-reiter b { font-size: 17px; }
+  .pz-reiter small { font-size: 15px; }
   .pz-eintrag .pz-marke { position: absolute; right: 13px; top: 11px; width: 26px; height: 31px; }
   .pz-zu { position: absolute; right: 46px; top: 15px; margin: 0; }
   .pz-zu .pz-zeichen { width: 22px; height: 22px; }
