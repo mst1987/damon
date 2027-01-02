@@ -221,7 +221,7 @@ export async function startProbe({ imapPort = 3213, smtpPort = 3214, say = () =>
     return /** @type {Map<string, Folder>} */ (boxes.get(address));
   };
 
-  const imap = createServer((socket) => {
+  const imap = createServer({ noDelay: true }, (socket) => {
     let box = null;
     let selected = null;
     let readOnly = true;
@@ -382,7 +382,7 @@ export async function startProbe({ imapPort = 3213, smtpPort = 3214, say = () =>
 
   // --- SMTP ------------------------------------------------------------------
 
-  const smtp = createServer((socket) => {
+  const smtp = createServer({ noDelay: true }, (socket) => {
     if (trouble.smtp === "weg") return socket.destroy();
     const send = (line) => socket.write(`${line}\r\n`);
     let waiting = "";
