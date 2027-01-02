@@ -3,7 +3,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 
 import {
-  GLASS, GLASS_DARK, GLASS_LIGHT, GLOW, GOLD, HORN, HORN_SHADE, HOT, INK, PLATE, RED, RED_DARK, RED_LIGHT, SCREEN, SKIN,
+  GLASS, GLASS_DARK, GLASS_LIGHT, GLOW, GOLD, HORN, HORN_MIRROR, HORN_SHADE, HOT, INK, PLATE, RED, RED_DARK, RED_LIGHT, SCREEN, SKIN,
   SKIN_DARK, SKIN_LIGHT, SKIN_SIDE,
 } from "@/components/kopf";
 import { useActivity } from "@/components/laeuft";
@@ -45,25 +45,13 @@ function Spark({ x, y, size = 1, color = "#fff", className }: { x: number; y: nu
   return <g transform={`translate(${x} ${y}) scale(${size})`}><Ink className={className} d={SPARK} fill={color} w={2.6} /></g>;
 }
 
-/** Eine Schnecke für schwindlige Augen. */
-const SWIRL = `M0 0${Array.from({ length: 34 }, (_, step) => {
-  const angle = step * 0.48;
-  return `L${(Math.cos(angle) * angle * 0.92).toFixed(1)} ${(Math.sin(angle) * angle * 0.92).toFixed(1)}`;
-}).join("")}`;
-
-/** Ein grosses Auge, wie es auf dem Schirm leuchtet. */
-function Eye({ x }: { x: number }) {
-  return (
-    <g transform={`translate(${x} 82)`}>
-      <ellipse rx="14" ry="18.5" fill={GLOW} />
-      <ellipse cy="1.5" rx="10.2" ry="14.5" fill={HOT} />
-      <path d="M-10.2 1.5A10.2 14.5 0 0 1 10.2 1.5Q0 -3 -10.2 1.5Z" fill="#b92c12" />
-      <ellipse cy="1" rx="5" ry="8" fill={GLASS_DARK} />
-      <ellipse cx="-4" cy="-6.5" rx="4.6" ry="5.6" fill="#fff" />
-      <circle cx="4.6" cy="8.6" r="2.5" fill="#fff" />
-    </g>
-  );
-}
+/** Offener Mund mit Zunge, sonst nichts. */
+const Mouth = () => (
+  <>
+    <path d="M94 103.5H118C120.5 103.5 121 105 120.5 107.5C118.5 116 113 120 106 120S93.5 116 91.5 107.5C91 105 91.5 103.5 94 103.5Z" fill="#a8260f" stroke={GLOW} strokeWidth="2.4" />
+    <path d="M98 116.5Q106 110.5 114 116.5Q110.5 118.8 106 118.8T98 116.5Z" fill="#ff9d87" />
+  </>
+);
 
 /** Schräge Striche auf den Wangen. */
 const Blush = ({ x }: { x: number }) => <Line d={`M${x} 106l3.4 -6M${x + 6} 106l3.4 -6M${x + 12} 106l3.4 -6`} color={HOT} w={2.6} />;
@@ -71,7 +59,7 @@ const Blush = ({ x }: { x: number }) => <Line d={`M${x} 106l3.4 -6M${x + 6} 106l
 function Horn({ right = false }: { right?: boolean }) {
   const id = useId();
   return (
-    <g transform={right ? "translate(214 0) scale(-1 1)" : undefined}>
+    <g transform={right ? HORN_MIRROR : undefined}>
       <clipPath id={id}><path d={HORN} /></clipPath>
       <path d={HORN} fill={RED} />
       <g clipPath={`url(#${id})`}>
@@ -82,32 +70,25 @@ function Horn({ right = false }: { right?: boolean }) {
   );
 }
 
-/** Faust oder offene Hand am Ende des linken Unterarms; rechts gespiegelt. */
-function Hand({ open }: { open?: boolean }) {
-  const palm = "M62 184.5C70 184.5 72.5 190 71.5 196C70.5 202 66 204 61 203.5C55 203 51.5 199.5 52 193.5C52.4 188 56 184.5 62 184.5Z";
-  if (!open) {
-    return (
-      <>
-        <Ink d={palm} fill={SKIN} w={3} />
-        <path d="M54 197.5C57 202 65 203.5 70.3 198C69.5 202 66 204 61 203.5C57 203.2 54 201 54 197.5Z" fill={SKIN_DARK} transform="translate(0 -1.3)" />
-        <Line d="M57.6 198.5v3.4M62.4 199.3v3.2" w={1.9} />
-        <Ink d="M68.5 186C73 187 74.5 191.5 72 195C69.5 196 66.5 194 66 191Z" fill={SKIN} w={2.4} />
-      </>
-    );
-  }
-  const fingers = "M57 197L50.5 207M60.5 199L58 211.5M65 199L67 211M69 196.5L75 205.5M56 192L47.5 192";
+const GRIPS = {
+  ruht: "M60 194L59.6 199.5M64 195L64 201M68 194L68.2 199.5M69.5 189.5L71.8 195",
+  winkt: "M60 194L55 202.5M63.8 195L62.8 205.5M67.5 194.5L70 203.5M69.5 189L75.5 192.5",
+  zeigt: "M60 194L59.6 197M64 195L64 198M68 194L69 205.5M69.5 189.5L74.5 194",
+};
+/** Die Hand am Ende des linken Unterarms; rechts gespiegelt. Es ist immer dieselbe, nur die Finger stehen anders. */
+function Hand({ grip = "ruht" }: { grip?: keyof typeof GRIPS }) {
   return (
     <>
-      <Line d={fingers} w={12} />
-      <Line d={fingers} w={6.4} color={SKIN} />
-      <Ink d={palm} fill={SKIN} w={3} />
-      <circle cx="62" cy="195" r="8.2" fill={SKIN} />
-      <Line d="M57.5 191.5Q61.5 195 66.5 192.5" w={1.8} color={SKIN_DARK} />
+      <Line d={GRIPS[grip]} w={9.8} />
+      <Ink d="M64 184C69 184 71.2 187.5 71 191.5C70.8 196 68 198 64 198S57.2 196 57 191.5C56.8 187.5 59 184 64 184Z" fill={SKIN} w={2.8} />
+      <Line d={GRIPS[grip]} w={4.6} color={SKIN} />
+      <circle cx="64" cy="191" r="5.6" fill={SKIN} />
+      {grip === "ruht" && <Line d="M62 197.5v3.5M66 197.5v3.5" w={1.2} />}
     </>
   );
 }
 
-const SLEEVE = 12.5;
+const SLEEVE = 11;
 
 /** Auf der rechten Seite dasselbe im Spiegel. Gedreht wird innen, die Klassen gelten also für beide gleich. */
 function Side({ side, children }: { side: "links" | "rechts"; children: React.ReactNode }) {
@@ -131,13 +112,12 @@ function Forearm({ side }: { side: "links" | "rechts" }) {
     <Side side={side}>
       <g className="unterarm"><g className="takt">
         <g transform="translate(3 1.5)">
-          {/* Beim Reden zeigt er mit dem Finger nach oben, zur Sprechblase. */}
-          {side === "links" && <g className="n redet"><Line d="M58 198L56.500 213" w={12.4} /><Line d="M58 198L56.500 213" w={6.800} color={SKIN} /></g>}
-          <g className="m erinnert">{side === "links" ? <Hand open /> : <Hand />}</g>
-          <g className="m bereit arbeitet fertig schlaeft"><Hand /></g>
+          {/* Beim Reden zeigt er mit dem Finger nach oben, zur Sprechblase, und wer ruft, winkt. */}
+          <g className="h ruht"><Hand /></g>
+          {side === "links" && <><g className="h zeigt"><Hand grip="zeigt" /></g><g className="h winkt"><Hand grip="winkt" /></g></>}
         </g>
         <Tube d="M68 170L66.2 182.5" color={RED} w={SLEEVE} />
-        <Line d="M58.9 183.6Q65.4 188.4 73 185.6" w={8.4} /><Line d="M59.2 183.4Q65.4 188 72.6 185.4" w={3.8} color={RED_DARK} />
+        <Line d="M60.4 183.4Q66 187 72 185" w={7.8} /><Line d="M60.6 183.2Q66 186.8 71.8 184.8" w={3.4} color={RED_DARK} />
       </g></g>
       {/* Deckt die Naht am Ellbogen, damit der Ärmel ein Stück bleibt. */}
       <path d="M72.9 162L68 170" stroke={RED} strokeWidth={SLEEVE} />
@@ -263,16 +243,16 @@ export function Damon({ mood, trick = null, round = 0, facing = -1 }: {
           <ellipse className="schatten" cx="108" cy="223" rx="58" ry="6.5" fill="#1a0a1e" opacity=".34" />
           <g className="all">
             <g className="schweif"><g className="takt">
-              <Tube d="M134 187C156 199 175 189 174.5 166" color={RED} w={6.6} />
+              <Tube d="M134 187C156 199 175 189 174.5 166" color={RED} w={4.2} />
               <g className="schweif2"><g className="takt">
-                <Tube d="M174.5 166C174 152 180 142 191 139" color={RED} w={6} />
-                <g transform="translate(190 140) rotate(26)">
-                  <Ink d="M0 5C-3 -3 -17 -1 -18 -13C-18 -23 -6 -26 0 -42C6 -26 18 -23 18 -13C17 -1 3 -3 0 5Z" fill={RED} />
+                <Tube d="M174.5 166C174 152 180 142 191 139" color={RED} w={3.6} />
+                <g transform="translate(190 140) rotate(26) scale(.52)">
+                  <Ink d="M0 5C-3 -3 -17 -1 -18 -13C-18 -23 -6 -26 0 -42C6 -26 18 -23 18 -13C17 -1 3 -3 0 5Z" fill={RED} w={5.8} />
                   <path d="M2 -35C5.5 -25 16 -22 16.2 -13C15.5 -3.5 6 -4 1.5 0.5C7 -9 7 -22 2 -35Z" fill={RED_DARK} />
                   <Line d="M-12.5 -12C-12 -17.5 -7.5 -19.5 -4.5 -25" color={RED_LIGHT} w={2.8} />
                 </g>
               </g></g>
-              <circle cx="174.5" cy="166" r="3.4" fill={RED} />
+              <Line d="M170 177.5C173 174.5 174.5 170.5 174.5 166" color={RED} w={4.2} />
             </g></g>
 
             <g className="beine">
@@ -313,97 +293,36 @@ export function Damon({ mood, trick = null, round = 0, facing = -1 }: {
                 <rect className="standby" x="50" y="44" width="112" height="84" fill="#150619" />
 
                 <g className="gesicht">
-                  <g className="m bereit">
-                    <Line d="M78 71L96 85L78 99" color={GLOW} w={9.5} />
+                  {/* Seine Augen sind immer dieselben: das Zeichen `>` und der Cursor. Wie ihm zumute ist, sagen Braue und Mund. */}
+                  <g className="augen">
+                    <Line d="M80.5 73L96 85L80.5 97" color={GLOW} w={8.4} />
                     <g className="cursor">
-                      <rect x="119" y="64" width="20" height="36" rx="4.5" fill={HOT} />
-                      <path d="M119 68.5Q119 64 123.5 64H134.5Q139 64 139 68.5V74Q129 70.5 119 74Z" fill="#c22f13" />
-                      <rect x="122" y="67.5" width="7" height="11" rx="3" fill="#fff" /><rect x="132" y="91" width="4" height="4.6" rx="1.8" fill="#fff" />
+                      <rect x="119.5" y="67" width="17" height="30" rx="4" fill={HOT} />
+                      <path d="M119.5 71Q119.5 67 123.5 67H132.5Q136.5 67 136.5 71V75.5Q128 72.5 119.5 75.5Z" fill="#c22f13" />
+                      <rect x="122" y="70" width="6" height="9.2" rx="2.6" fill="#fff" /><rect x="130.6" y="89.4" width="3.4" height="3.9" rx="1.5" fill="#fff" />
                     </g>
-                    <Line className="braue" d="M116.5 58.5Q129 51.5 142.5 58" color={GLOW} w={4.6} />
-                    <g className="mund"><Line d="M96 107Q106 114.5 118.5 106" color={GLOW} w={4.4} /><path d="M109.5 111L113 118L117 107.5Z" fill="#fff" /></g>
+                    <Line className="braue" d="M117 61Q128 55 139.5 60.5" color={GLOW} w={4.2} />
                   </g>
-                  <g className="n redet"><g className="plappern">
-                    <path d="M94 103.5H119C121.5 103.5 122 105 121.5 107.5C119.5 116.5 114 121 106.5 121S93.500 116.5 91.5 107.5C91 105 91.5 103.5 94 103.5Z" fill="#a8260f" stroke={GLOW} strokeWidth="2.4" />
-                    <path d="M97 117Q106.500 109 116 117Q112 121 106.500 121T97 117Z" fill="#ff9d87" /><path d="M111 104.500H117.500L114.400 111Z" fill="#fff" />
-                  </g></g>
-
-                  <g className="m arbeitet">
-                    <Line d="M66 65L96 71M144 65L114 71" color={GLOW} w={4.8} />
-                    <clipPath id={at("l")}><rect x="66" y="76" width="33" height="24" rx="6" /><rect x="111" y="76" width="33" height="24" rx="6" /></clipPath>
-                    <g clipPath={clip("l")}>
-                      <rect x="60" y="74" width="90" height="28" fill={GLOW} />
-                      <g className="zeilen">
-                        {[0, 1, 2, 3, 4, 5, 6, 7].map((row) => (
-                          <Line key={row} d={`M71 ${80 + row * 6}h${[14, 21, 9, 18][row % 4]}M116 ${80 + row * 6}h${[20, 10, 17, 13][row % 4]}`} color={row % 3 ? "#e8b493" : HOT} w={2.6} />
-                        ))}
-                      </g>
-                      <path className="blitz" d="M60 104L78 72H88L70 104Z" fill="#fff" />
-                    </g>
-                    <Line d="M72 76H93Q99 76 99 82V94Q99 100 93 100H72Q66 100 66 94V82Q66 76 72 76ZM117 76H138Q144 76 144 82V94Q144 100 138 100H117Q111 100 111 94V82Q111 76 117 76ZM99 85Q105 81.5 111 85" color="#fff" w={3} />
-                    <Line d="M97 111Q101 107.5 105 111T113 111" color={GLOW} w={3.8} />
-                  </g>
-
-                  <g className="m erinnert">
-                    <Eye x={81} /><Eye x={129} />
-                    <Line d="M66 60Q78 52 92 57M144 60Q132 52 118 57" color={GLOW} w={4.8} />
-                    <path d="M94.5 103.5H115.5C117.5 103.5 118 105 117.5 107C115.5 116 111.5 120.5 105 120.5S94.5 116 92.5 107C92 105 92.5 103.5 94.5 103.5Z" fill="#a8260f" />
-                    <path d="M97.5 116.5Q105 109.5 112.5 116.5Q109.5 120.5 105 120.5T97.5 116.5Z" fill="#ff9d87" />
-                    <path d="M110 103.5H116.5L113.4 110Z" fill="#fff" />
-                  </g>
-
-                  <g className="m fertig">
-                    <Line d="M69 68L88 80L69 92M141 68L122 80L141 92" color={GLOW} w={8.4} />
-                    <path d="M88 96.5H122C124.5 96.5 125 98 124.5 100.5C122 113.5 115.5 120 105 120S88 113.5 85.5 100.5C85 98 85.5 96.5 88 96.5Z" fill="#a8260f" />
-                    <path d="M92.5 114Q105 103.5 117.5 114Q112.5 120 105 120T92.5 114Z" fill="#ff9d87" />
-                    <path d="M90 96.5H98L94 104.5ZM112 96.5H120L116 104.5Z" fill="#fff" />
-                    <Blush x={62} /><Blush x={133} />
-                  </g>
-
+                  <g className="m bereit"><Line className="mund" d="M95.5 107Q106 114.5 117 106.5" color={GLOW} w={4.4} /></g>
+                  <g className="n redet"><g className="plappern"><Mouth /></g></g>
+                  <g className="m arbeitet"><Line d="M99 109H113" color={GLOW} w={4.2} /></g>
+                  <g className="m erinnert"><Mouth /></g>
+                  <g className="m fertig"><g transform="translate(106 104) scale(1.25 1) translate(-106 -104)"><Mouth /></g><Blush x={57} /><Blush x={137} /></g>
                   <g className="m schlaeft">
-                    <Line d="M68 84Q80 95 92 84M118 84Q130 95 142 84" color="#e3b9c4" w={5} />
-                    <Line d="M72.5 90L69.5 94.5M80 92.5V97.5M137.5 90L140.5 94.5M130 92.5V97.5" color="#e3b9c4" w={3} />
+                    <Line d="M78 85Q87 93 96 85" color="#e3b9c4" w={4.8} /><Line className="lid" d="M119 85Q128 93 137 85" color="#e3b9c4" w={4.8} />
                     <ellipse className="atem" cx="105" cy="107" rx="5.5" ry="4.2" fill="#8f2a1a" />
                   </g>
-
-                  <g className="n gaehnen">
-                    <Line d="M69 80Q81 89 94 82M141 80Q129 89 116 82" color={GLOW} w={5} />
-                    <path className="traene" d="M66 86C69 91 70.5 93 70.5 95.4A4.5 4.5 0 0 1 61.5 95.4C61.5 93 63 91 66 86Z" fill="#c9ecff" />
-                    <g className="maul">
-                      <path d="M105 88C117 88 123 96 123 104S116 120 105 120S87 112 87 104S93 88 105 88Z" fill="#a8260f" />
-                      <path d="M92 113Q105 103 118 113Q113 120 105 120T92 113Z" fill="#ff9d87" /><path d="M96 90H104L100 98Z" fill="#fff" />
-                    </g>
-                  </g>
-                  <g className="n kaugummi">
-                    <g className="staunt"><Eye x={81} /><Eye x={129} /></g>
-                    <ellipse className="kauen" cx="105" cy="111" rx="8" ry="4.6" fill="#a8260f" stroke={GLOW} strokeWidth="2.6" />
-                  </g>
-                  <g className="n musik tanzen">
-                    <Line d="M69 86Q81 70 93 86M117 86Q129 70 141 86" color={GLOW} w={7.4} />
-                    <Line d="M93 102Q105 113 117 102" color={GLOW} w={4.8} /><Blush x={59} /><Blush x={136} />
-                  </g>
-                  <g className="n niesen">
-                    <Line d="M69 71L88 82L69 93M141 71L122 82L141 93" color={GLOW} w={7.8} />
-                    <Line d="M91 108Q98 101.5 105 108T119 108" color={GLOW} w={4.6} />
-                  </g>
-                  <g className="n schwindlig">
-                    {[80, 130].map((x) => <g key={x} transform={`translate(${x} 83)`}><Line className="schnecke" d={SWIRL} color={GLOW} w={3.4} /></g>)}
-                    <Line d="M88 110Q93.7 104 99.3 110T110.6 110T122 110" color={GLOW} w={4.4} />
-                  </g>
-                  <g className="n schoner">
-                    <rect x="50" y="44" width="112" height="84" fill="#150619" />
-                    <g className="quer"><g className="hoch">
-                      <Line d="M60 58L69 65.5L60 73" color="currentColor" w={5} /><rect x="75" y="57" width="10" height="17" rx="2.4" fill="currentColor" />
-                    </g></g>
-                  </g>
-                  <g className="n platzt">
-                    <ellipse cx="80" cy="86" rx="9" ry="11" fill={GLOW} /><circle cx="80" cy="87" r="4.6" fill={GLASS_DARK} />
-                  </g>
+                  <g className="n gaehnen"><g className="maul"><ellipse cx="108" cy="109" rx="11" ry="10" fill="#a8260f" stroke={GLOW} strokeWidth="2.4" /><path d="M101.5 115Q108 110 114.5 115Q112 117.8 108 117.8T101.5 115Z" fill="#ff9d87" /></g></g>
+                  <g className="n kaugummi"><ellipse className="kauen" cx="106" cy="110" rx="8" ry="4.6" fill="#a8260f" stroke={GLOW} strokeWidth="2.6" /></g>
+                  <g className="n musik tanzen"><Line d="M93 104Q106 117 119 104" color={GLOW} w={4.8} /><Blush x={57} /><Blush x={137} /></g>
+                  <g className="n niesen"><Line d="M92 109Q99 102.5 106 109T120 109" color={GLOW} w={4.4} /></g>
+                  <g className="n schwindlig"><Line d="M89 110Q94.7 104 100.3 110T111.6 110T123 110" color={GLOW} w={4.4} /></g>
+                  <g className="n schoner"><Line d="M99 108H112" color={GLOW} w={4.4} /></g>
+                  <g className="n platzt"><rect x="119.5" y="82" width="17" height="15" rx="4" fill={HOT} /></g>
                 </g>
               </g>
               <Ink d={SCREEN} fill="none" w={3.4} />
               <Line d="M64 128.4H70M75 129H81M86 129.4H92" w={2.4} />
-              <circle className="led" cx="145" cy="127.6" r="2.6" fill={HOT} stroke={INK} strokeWidth="1.6" />
 
               <g className="m schlaeft">
                 <path d={CAP} fill="#a08ce6" />
@@ -468,8 +387,8 @@ export function Damon({ mood, trick = null, round = 0, facing = -1 }: {
           <Line className="poch" d="M44 96L35 87M38 112L25 110M40 130L29 137M60 88L57 76M78 90L84 79" color="#fff" w={4} />
         </g>
         <g className="n musik noten" fill="#fff" stroke={INK} strokeWidth="2.6" strokeLinejoin="round">
-          <path className="z1" d="M14 58L30 54V75A6 5 0 1 1 25.5 70.500V62L18.5 63.800V79A6 5 0 1 1 14 74.500Z" />
-          <path className="z2" d="M198 40V58A6 5 0 1 1 193.5 53.500V30L205 36V42Z" />
+          <path className="z1" d="M14 58L30 54V75A6 5 0 1 1 25.5 70.5V62L18.5 63.8V79A6 5 0 1 1 14 74.5Z" />
+          <path className="z2" d="M198 40V58A6 5 0 1 1 193.5 53.5V30L205 36V42Z" />
         </g>
         <Line className="n niesen spritzer" d="M36 118L18 122M40 130L26 142M52 140L46 156M34 104L20 100M66 146L66 160" color="#fff" w={4} />
         <g className="m bereit"><Spark className="kira" x={33} y={72} size={0.9} /></g>

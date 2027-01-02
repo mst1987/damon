@@ -65,8 +65,12 @@ Damon gibt es zweimal, und beide müssen zusammenpassen:
   SVG die Haltung, solange am selben Element eine `transform`-Bewegung läuft.
 - `kopf.ts`: Umrisse und Farben von Damons Kopf für beide, Logo und App-Symbol. Wer sie ändert, ruft
   danach `node scripts/symbole.mjs` auf (zeichnet die Symbole und gibt ihnen im Manifest eine neue Adresse,
-  sonst behält Chrome auf dem Startbildschirm das alte). Die Hörner sind kurz und glatt, **aussen gehen sie gerade nach oben**,
-  nur innen laufen sie im Bogen aus (am Körper: `horn()` in `koerper.ts`).
+  sonst behält Chrome auf dem Startbildschirm das alte). Die Hörner sind klein und glatt, sitzen mit klarem Fuss oben auf
+  dem Gehäuse, lehnen sich nach aussen und biegen sich zur Spitze wieder auf (am Körper: `horn()` in `koerper.ts`).
+- **Augen und Hände bleiben immer dieselben.** Die Augen sind `>` und Cursor, zu gehen sie nur beim Blinzeln, Gähnen, Niesen
+  und Schlafen; die Stimmung sagen Mund, Braue und Haltung. Die Hand ist eine einzige Form, nur die Finger beugen sich
+  (`GRIPS`): gestreckt zum Winken, der Zeigefinger zum Zeigen, sonst ruht sie. Einen Zahn hat er nicht.
+- Die Ärmel gehen aussen am Pulli entlang (`sleeveLine`), in die Bauchtasche kommt die Hand nur durch den Eingriff (`throughPocket`).
 - Eine neue Nummer braucht ihren Namen und ihre Dauer in `nummern.ts`, ihre Haltung in `TRICKS`
   (`haltung.ts`), etwas Ähnliches in `nummern.css` und einen Platz in `IDLE` (`figur.tsx`).
 - Wie das Licht der Tageszeit auf ihn fällt, steht an der Bühne: `--luft`, `--saum`, `--saumkraft`.

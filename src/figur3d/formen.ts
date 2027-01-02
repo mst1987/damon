@@ -1,4 +1,4 @@
-import { add, cross, dot, length, normal, sub, times, type V3 } from "@/figur3d/mathe";
+import { add, clamp, cross, dot, length, normal, sub, times, type V3 } from "@/figur3d/mathe";
 
 /**
  * Körper aus Zahlen: Ringe, Kugeln und Schläuche werden zu Dreiecken. Jede Ecke
@@ -195,13 +195,93 @@ export function join(...parts: readonly Mesh[]): Mesh {
   return { data, index };
 }
 
+export type Quad = readonly [number, number, number, number];
+/**
+ * Verfeinert ein grobes Gitter aus Vierecken, bis es rundum weich ist (nach
+ * Catmull und Clark). Jede neue Ecke ist eine Mischung der alten; welche,
+ * steht einmal fest, danach rechnet `mix` sie aus, sooft die alten sich bewegen.
+ */
+export function soften(count: number, coarse: readonly Quad[], rounds: number): { count: number; quads: Uint16Array; mix: (points: readonly V3[], into: Float32Array) => void; path: (corners: readonly number[]) => number[] } {
+  type Mix = Map<number, number>;
+  const blend = (list: readonly (readonly [Mix, number])[]) => { const out: Mix = new Map(); for (const [one, share] of list) for (const [from, part] of one) out.set(from, (out.get(from) ?? 0) + part * share); return out; };
+  const key = (a: number, b: number) => (a < b ? `${a},${b}` : `${b},${a}`), between: ((a: number, b: number) => number)[] = [];
+  let mixes: Mix[] = Array.from({ length: count }, (_, one) => new Map([[one, 1]])), quads = [...coarse];
+  for (let round = 0; round < rounds; round += 1) {
+    const before = mixes, edges = new Map<string, { ends: readonly [number, number]; sides: number[]; place: number }>();
+    const middles = quads.map((quad) => blend(quad.map((corner) => [before[corner], 0.25] as const)));
+    quads.forEach((quad, face) => quad.forEach((a, step) => {
+      const b = quad[(step + 1) % 4], known = edges.get(key(a, b));
+      if (known) known.sides.push(face); else edges.set(key(a, b), { ends: [a, b], sides: [face], place: before.length + edges.size });
+    }));
+    // Eine Ecke rückt dorthin, wo ihre Nachbarn sie hinziehen: die Flächen einfach, die Kanten doppelt.
+    const pulls = before.map((): { faces: Mix[]; edges: Mix[] } => ({ faces: [], edges: [] }));
+    quads.forEach((quad, face) => { for (const corner of quad) pulls[corner].faces.push(middles[face]); });
+    for (const { ends } of edges.values()) { const half = blend(ends.map((end) => [before[end], 0.5] as const)); for (const end of ends) pulls[end].edges.push(half); }
+    const corners = before.map((one, corner) => { const { faces, edges: near } = pulls[corner], n = faces.length; return n === 0 ? one : blend([...faces.map((face) => [face, 1 / n ** 2] as const), ...near.map((edge) => [edge, 2 / n ** 2] as const), [one, (n - 3) / n]]); });
+    const halves = [...edges.values()].map(({ ends, sides }) => blend([...ends.map((end) => [before[end], 0.25] as const), ...sides.map((face) => [middles[face], 0.25] as const)]));
+    const place = (a: number, b: number) => edges.get(key(a, b))!.place, first = before.length + edges.size;
+    quads = quads.flatMap((quad, face) => quad.map((corner, step): Quad => [corner, place(corner, quad[(step + 1) % 4]), first + face, place(quad[(step + 3) % 4], corner)]));
+    mixes = [...corners, ...halves, ...middles];
+    between.push(place);
+  }
+  // Flach abgelegt, denn gemischt wird beim Tippen in jedem Bild.
+  const starts = new Uint32Array(mixes.length + 1), from = Uint16Array.from(mixes.flatMap((one) => [...one.keys()])), share = Float32Array.from(mixes.flatMap((one) => [...one.values()]));
+  mixes.forEach((one, each) => { starts[each + 1] = starts[each] + one.size; });
+  return {
+    count: mixes.length, quads: Uint16Array.from(quads.flat()),
+    mix(points, into) {
+      for (let one = 0; one < mixes.length; one += 1) {
+        let x = 0, y = 0, z = 0;
+        for (let at = starts[one]; at < starts[one + 1]; at += 1) { const point = points[from[at]], part = share[at]; x += point[0] * part; y += point[1] * part; z += point[2] * part; }
+        into[one * 3] = x; into[one * 3 + 1] = y; into[one * 3 + 2] = z;
+      }
+    },
+    // Aus einer Kette von Ecken des groben Gitters wird die feine Linie, die dort verläuft.
+    path: (corners) => between.reduce((chain: readonly number[], place) => chain.flatMap((corner, step) => (step ? [place(chain[step - 1], corner), corner] : [corner])), corners) as number[],
+  };
+}
+/** Wohin jede Ecke schaut, wenn die Haut überall glatt ist. Orte und Richtungen liegen flach hintereinander. */
+export function normals(points: Float32Array, quads: Uint16Array, into: Float32Array) {
+  into.fill(0);
+  for (let at = 0; at < quads.length; at += 4) {
+    const a = quads[at] * 3, b = quads[at + 1] * 3, c = quads[at + 2] * 3, d = quads[at + 3] * 3;
+    const ux = points[c] - points[a], uy = points[c + 1] - points[a + 1], uz = points[c + 2] - points[a + 2], vx = points[d] - points[b], vy = points[d + 1] - points[b + 1], vz = points[d + 2] - points[b + 2];
+    spill(into, a, b, c, d, uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+  }
+  even(into);
+}
+/** Gleicht Richtungen mit den Nachbarn ab, `rounds` Mal: für die Kontur, damit sie sich in einer Falte nicht selbst in die Quere kommt. */
+export function calmed(facing: Float32Array, quads: Uint16Array, rounds: number, into: Float32Array, spare: Float32Array) {
+  into.set(facing);
+  for (let round = 0; round < rounds; round += 1) {
+    spare.set(into); into.fill(0);
+    for (let at = 0; at < quads.length; at += 4) {
+      const a = quads[at] * 3, b = quads[at + 1] * 3, c = quads[at + 2] * 3, d = quads[at + 3] * 3;
+      spill(into, a, b, c, d, spare[a] + spare[b] + spare[c] + spare[d], spare[a + 1] + spare[b + 1] + spare[c + 1] + spare[d + 1], spare[a + 2] + spare[b + 2] + spare[c + 2] + spare[d + 2]);
+    }
+    even(into);
+  }
+}
+function spill(into: Float32Array, a: number, b: number, c: number, d: number, x: number, y: number, z: number) {
+  into[a] += x; into[a + 1] += y; into[a + 2] += z; into[b] += x; into[b + 1] += y; into[b + 2] += z;
+  into[c] += x; into[c + 1] += y; into[c + 2] += z; into[d] += x; into[d + 1] += y; into[d + 2] += z;
+}
+/** Bringt alle auf die Länge eins. */
+function even(list: Float32Array) {
+  for (let at = 0; at < list.length; at += 3) { const long = Math.sqrt(list[at] ** 2 + list[at + 1] ** 2 + list[at + 2] ** 2) || 1; list[at] /= long; list[at + 1] /= long; list[at + 2] /= long; if (long === 1 && list[at] === 0 && list[at + 1] === 0 && list[at + 2] === 0) list[at + 1] = 1; }
+}
+
+/** Aus so vielen Ringen besteht die Rundung am Ende eines biegsamen Schlauchs. */
+const ROUND = 6;
 /**
  * Ein Schlauch, der sich jedes Bild neu biegt: Ärmel, Beine, Schweif. Die
- * Dreiecke bleiben, `bend` schreibt nur die Orte neu.
+ * Dreiecke bleiben, `bend` schreibt nur die Orte neu. `blunt` sagt, wie rund er
+ * aufhört: 1 ist eine Halbkugel, 0.1 fast glatt abgeschnitten.
  */
-export function bendable(steps: number, around: number, { base, dark, gloss = 0 }: Tone): Mesh & { bend: (line: readonly V3[], radius: readonly number[]) => void } {
-  const levels = steps + 4, data = new Float32Array(levels * around * STRIDE), index: number[] = [];
+export function bendable(steps: number, around: number, color: Tone | ((step: number) => Tone), blunt = 1): Mesh & { bend: (line: readonly V3[], radius: readonly number[]) => void } {
+  const levels = steps + 2 * ROUND, data = new Float32Array(levels * around * STRIDE), index: number[] = [];
   for (let level = 0; level < levels; level += 1) {
+    const { base, dark, gloss = 0 } = typeof color === "function" ? color(clamp(level - ROUND, 0, steps - 1)) : color;
     for (let side = 0; side < around; side += 1) {
       data.set([...base, ...dark, gloss], (level * around + side) * STRIDE + 9);
       if (level === levels - 1) continue;
@@ -212,15 +292,15 @@ export function bendable(steps: number, around: number, { base, dark, gloss = 0 
   const circle = Array.from({ length: around }, (_, side) => [Math.cos((side / around) * TAU), Math.sin((side / around) * TAU)] as const);
   const bend = (line: readonly V3[], radius: readonly number[]) => {
     const sides = rails(line), last = steps - 1;
-    // Zwei Ringe an jedem Ende runden es ab.
+    // Ein paar Ringe an jedem Ende runden es ab.
     for (let level = 0; level < levels; level += 1) {
-      const step = Math.min(Math.max(level - 2, 0), last), over = level < 2 ? (2 - level) / 2 : level > last + 2 ? (level - last - 2) / 2 : 0;
-      const { across, over: up } = sides[step], dir = cross(across, up), push = (level < 2 ? -1 : 1) * Math.sin(over * 1.5), width = Math.cos(over * 1.5), r = radius[step];
+      const step = clamp(level - ROUND, 0, last), over = Math.max(ROUND - level, level - last - ROUND, 0) / ROUND;
+      const { across, over: up } = sides[step], dir = cross(across, up), push = (level < ROUND ? -1 : 1) * Math.sin((over * Math.PI) / 2), width = Math.cos((over * Math.PI) / 2), r = radius[step], long = Math.hypot(width, push / blunt);
       for (let side = 0; side < around; side += 1) {
         const [c, s] = circle[side], at = (level * around + side) * STRIDE;
         for (let axis = 0; axis < 3; axis += 1) {
-          const n = (across[axis] * c + up[axis] * s) * width + dir[axis] * push;
-          data[at + axis] = line[step][axis] + n * r;
+          const out = (across[axis] * c + up[axis] * s) * width, ahead = dir[axis] * push, n = (out + ahead / blunt) / long;
+          data[at + axis] = line[step][axis] + (out + ahead * blunt) * r;
           data[at + 3 + axis] = n;
           data[at + 6 + axis] = n;
         }

@@ -15,7 +15,7 @@
 .plastisch .rufen path:last-child { translate: -4px -36px; }
 .damon .m { opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
 .bereit .m.bereit, .arbeitet .m.arbeitet, .erinnert .m.erinnert, .fertig .m.fertig, .schlaeft .m.schlaeft { opacity: 1; visibility: visible; transition: opacity .16s; }
-.damon g, .damon .cursor, .damon .led, .damon .braue, .damon .blitz { transform-box: view-box; }
+.damon g, .damon .cursor, .damon .braue { transform-box: view-box; }
 .damon .all { transform-origin: 108px 222px; }
 /*
  * Aussen die Haltung, innen (`.takt`) die Bewegung: Chrome vergisst bei SVG die
@@ -42,10 +42,19 @@
 .bereit .unterarm { rotate: -93deg; }
 .damon .tasche { opacity: 0; transition: opacity 0s .1s; }
 .bereit .tasche, .erinnert .tasche { opacity: 1; transition-delay: .3s; }
-.damon .cursor { transform-origin: 129px 99px; animation: lidschlag 3.8s linear infinite; }
+.damon .cursor { transform-origin: 128px 97px; animation: lidschlag 3.8s linear infinite; }
 .kira { animation: aufblitzen 5s ease-in-out 1s infinite backwards; }
 
-/* Arbeitet: Der Code spiegelt sich in der Brille, die Hände rasen. */
+/* Die Augen bleiben immer dieselben. Nur wer schläft, hat sie zu. */
+.schlaeft .augen { opacity: 0; }
+/* Auch die Hand ist immer dieselbe. Gestreckt wird ein Finger nur, wenn er winkt oder zeigt. */
+.damon .h { opacity: 0; }
+.damon .h.ruht { opacity: 1; }
+.erinnert .links .h.winkt, .damon.winken .links .h.winkt, .damon.redet .links .h.zeigt { opacity: 1; }
+.erinnert .links .h.ruht, .damon:is(.winken, .redet) .links .h.ruht { opacity: 0; }
+
+/* Arbeitet: Die Braue sitzt tief, die Hände rasen. */
+.arbeitet .braue { transform: translateY(2.5px) rotate(-5deg); transform-origin: 128px 59px; }
 .arbeitet .arm { rotate: 7deg; }
 .arbeitet .unterarm { rotate: -77deg; }
 .arbeitet .unterarm > .takt { animation: tippen .17s ease-in-out infinite alternate; }
@@ -53,8 +62,6 @@
 .arbeitet .kopf { translate: 0 3px; }
 .arbeitet .kopf > .takt { animation-duration: .7s; }
 .tastatur { animation: schweben 2.2s ease-in-out infinite; }
-.zeilen { animation: laufen 1.5s steps(8) infinite; }
-.blitz { animation: spiegeln 2.4s ease-in infinite; }
 .tropfen { animation: rinnen 1.8s ease-in infinite; }
 .klack { animation: flackern .34s steps(1) infinite; }
 .d1, .d2, .d3 { animation: flackern .42s steps(1) infinite; }
@@ -93,7 +100,6 @@
 .schlaeft .beine { opacity: 0; }
 .schlaeft .standby { opacity: .42; }
 .schlaeft :is(.schweif, .schweif2) > .takt { animation-duration: 7s; }
-.schlaeft .led { animation: atemlicht 4.4s ease-in-out infinite; }
 .blase { transform-origin: 109px 107px; animation: blase 4.4s ease-in-out infinite; }
 .z1, .z2 { animation: steigen 4.4s ease-in-out infinite; }
 .z2 { animation-delay: -.7s; }
@@ -106,8 +112,6 @@
 @keyframes aufblitzen { 0%, 78%, 100% { scale: 0; rotate: -40deg; } 86%, 92% { scale: 1; rotate: 0deg; } }
 @keyframes tippen { from { transform: rotate(-7deg); } to { transform: translateY(-4px) rotate(9deg); } }
 @keyframes schweben { 50% { transform: translateY(-2.5px); } }
-@keyframes laufen { to { transform: translateY(-24px); } }
-@keyframes spiegeln { 0%, 30% { transform: translateX(0); } 62%, 100% { transform: translateX(92px); } }
 @keyframes rinnen { 0% { transform: translateY(-8px); opacity: 0; } 18%, 70% { opacity: 1; } 100% { transform: translateY(20px); opacity: 0; } }
 @keyframes flackern { 0% { opacity: 1; } 50% { opacity: .15; } }
 @keyframes winken { from { transform: rotate(-24deg); } to { transform: rotate(18deg); } }
@@ -117,6 +121,5 @@
 @keyframes strahlen { 0% { transform: none; } 50% { transform: rotate(11deg) scale(.95); } }
 @keyframes funkeln { 0%, 100% { scale: 1; rotate: 0deg; } 50% { scale: .3; rotate: 45deg; } }
 @keyframes schlafen { 50% { transform: translateY(3px) rotate(2.5deg); } }
-@keyframes atemlicht { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
 @keyframes blase { 0%, 100% { transform: scale(.35); } 50%, 60% { transform: scale(1.12); } }
 @keyframes steigen { 0% { transform: translate(8px, 12px); opacity: 0; } 25%, 70% { opacity: 1; } 100% { transform: translate(-6px, -14px); opacity: 0; } }

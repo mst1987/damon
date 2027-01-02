@@ -1,11 +1,10 @@
 import { useId } from "react";
 
 import {
-  GLASS, GLASS_DARK, GLASS_LIGHT, GLOW, HEAD_BOX, HORN, HORN_SHADE, HOT, INK, PLATE, RED, RED_DARK, SCREEN, SKIN, SKIN_DARK,
-  SKIN_SIDE,
+  GLASS, GLASS_DARK, GLASS_LIGHT, GLOW, HEAD_BOX, HORN, HORN_MIRROR, HORN_SHADE, HOT, INK, LOGO_EYES, PLATE, RED, RED_DARK,
+  SCREEN, SKIN, SKIN_DARK, SKIN_SIDE,
 } from "@/components/kopf";
 
-const MIRROR = "translate(214 0) scale(-1 1)";
 const BOX = `${HEAD_BOX.x} ${HEAD_BOX.y} ${HEAD_BOX.size} ${HEAD_BOX.size}`;
 const round = { strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
@@ -18,11 +17,13 @@ export function Logo({ size = 32 }: { size?: number }) {
   if (size < 40) {
     return (
       <svg className="logo" aria-hidden="true" width={size} height={size} viewBox={BOX}>
-        <g fill={RED} stroke={INK} strokeWidth="6.6" strokeLinejoin="round"><path d={HORN} /><path d={HORN} transform={MIRROR} /></g>
+        <g fill={RED} stroke={INK} strokeWidth="6.6" strokeLinejoin="round"><path d={HORN} /><path d={HORN} transform={HORN_MIRROR} /></g>
         <path d={PLATE} fill={SKIN} stroke={INK} strokeWidth="6.6" />
         <path d={SCREEN} fill={GLASS_DARK} />
-        <path d="M78 69L97 86L78 103" fill="none" stroke={GLOW} strokeWidth="13" {...round} />
-        <rect className="cursor" x="114" y="65" width="24" height="42" rx="4" fill={HOT} />
+        <g transform={LOGO_EYES}>
+          <path d="M78 69L97 86L78 103" fill="none" stroke={GLOW} strokeWidth="13" {...round} />
+          <rect className="cursor" x="114" y="65" width="24" height="42" rx="4" fill={HOT} />
+        </g>
       </svg>
     );
   }
@@ -32,7 +33,7 @@ export function Logo({ size = 32 }: { size?: number }) {
       <clipPath id={`${id}h`}><path d={HORN} /></clipPath>
       <clipPath id={`${id}p`}><path d={PLATE} /></clipPath>
       <clipPath id={`${id}s`}><path d={SCREEN} /></clipPath>
-      {[undefined, MIRROR].map((transform) => (
+      {[undefined, HORN_MIRROR].map((transform) => (
         <g key={transform ?? "links"} transform={transform}>
           <path d={HORN} fill={RED} />
           <g {...clip("h")}><path d={HORN_SHADE} fill={RED_DARK} /></g>
@@ -50,10 +51,12 @@ export function Logo({ size = 32 }: { size?: number }) {
         <path d="M118 44H141L97 128H74ZM148 44H154L110 128H104Z" fill={GLASS_LIGHT} opacity=".55" />
       </g>
       <path d={SCREEN} fill="none" stroke={INK} strokeWidth="3.8" />
-      <path d="M79 69L98 86L79 103" fill="none" stroke={GLOW} strokeWidth="10.5" {...round} />
-      <g className="cursor">
-        <rect x="115" y="65" width="22" height="42" rx="4.5" fill={HOT} />
-        <rect x="118.5" y="69" width="6.5" height="12" rx="2.8" fill="#fff" />
+      <g transform={LOGO_EYES}>
+        <path d="M79 69L98 86L79 103" fill="none" stroke={GLOW} strokeWidth="10.5" {...round} />
+        <g className="cursor">
+          <rect x="115" y="65" width="22" height="42" rx="4.5" fill={HOT} />
+          <rect x="118.5" y="69" width="6.5" height="12" rx="2.8" fill="#fff" />
+        </g>
       </g>
     </svg>
   );

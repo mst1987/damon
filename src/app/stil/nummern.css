@@ -19,18 +19,19 @@
 :is(.umsehen, .dom) .kopf > .takt { animation: kopfdrehen 3.8s ease-in-out; }
 .umsehen .braue { animation: heben 3.8s ease-in-out; }
 
+/* Beim Gähnen, Niesen und Dösen geht das Lid zu. */
+.damon:is(.gaehnen, .niesen, .schoner) .cursor { animation: none; transform: scaleY(.12); }
+
 /* Gähnen und strecken. */
 .gaehnen .arm { rotate: 92deg; scale: 1.08; }
 .gaehnen .unterarm { rotate: 50deg; }
 .gaehnen .kopf { rotate: -5deg; translate: 0 -2px; }
 .gaehnen .all { animation: strecken 3.4s ease-in-out; }
-.maul { transform-origin: 105px 106px; animation: maul 3.4s ease-in-out; }
-.traene { animation: rinnen 1.7s ease-in 1.5s backwards; }
+.maul { transform-origin: 106px 108px; animation: maul 3.4s ease-in-out; }
 
 /* Kaugummi: kauen, aufblasen, zerplatzen. */
 .kauen { transform-box: fill-box; transform-origin: center; animation: kauen .36s ease-in-out infinite alternate; }
 .gummi { transform-origin: 105px 109px; animation: aufblasen 4.6s ease-in-out; }
-.kaugummi .staunt { transform-origin: 105px 84px; animation: staunen 4.6s ease-out; }
 .kaugummi .knall { opacity: 0; transform-box: view-box; transform-origin: 105px 130px; animation: knallen 4.6s linear; }
 
 /* Musik: Kopfhörer auf, Kopf und Fuss gehen mit. */
@@ -51,12 +52,10 @@
 .scheibe { animation: jojo 1.2s cubic-bezier(.45, 0, .75, .6) infinite alternate; animation-duration: .6s; }
 .faden { transform-box: view-box; transform-origin: 44px 176px; animation: faden .6s cubic-bezier(.45, 0, .75, .6) infinite alternate; }
 
-/* Bildschirmschoner: Ist lange nichts los, wandert der Cursor über den Schirm. */
+/* Ruhezustand: Ist lange nichts los, döst er im Stehen ein. */
 .schoner .arm, .schoner .unterarm { rotate: 0deg; }
 .schoner .kopf { rotate: 4deg; translate: 0 3px; }
 .schoner .kopf > .takt { animation: aufschrecken 6.8s ease-in-out; }
-.quer { animation: quer 2.3s linear infinite alternate; }
-.hoch { color: #ff6a45; animation: hoch 1.45s linear infinite alternate, farbe 5.8s steps(1) infinite; }
 
 /* Niesen: Anlauf, Hatschi, danach flackert der Schirm. */
 .niesen .kopf > .takt { animation: niesen 3s ease-in-out; }
@@ -85,6 +84,7 @@
 .tanzen .rechts { animation: armwelle .84s ease-in-out -.42s infinite; }
 
 /* Schläft: Die Blase platzt, ein Auge blinzelt, dann geht es weiter. */
+.platzt .lid { opacity: 0; animation: lid-auf 3.6s linear; }
 .platzt .blase { animation: zerplatzen 3.6s ease-in-out; }
 .platzt .n.platzt { opacity: 0; animation: blinzelt 3.6s linear; }
 .platzt .n.knall { animation: knallen-kurz 3.6s linear; }
@@ -102,7 +102,6 @@
 .schwindlig .all { animation: taumeln 1.3s ease-in-out infinite; }
 .schwindlig .arm { rotate: 46deg; }
 .schwindlig .unterarm { rotate: 8deg; }
-.schnecke { animation: drehen .9s linear infinite; }
 .damon .sterne path { offset-path: path("M58 26a50 13 0 1 0 100 0a50 13 0 1 0 -100 0"); offset-rotate: 0deg; animation: kreisen 1.5s linear infinite; }
 
 @keyframes pochen { 0%, 27.9%, 33%, 35.9%, 41%, 43.9%, 49%, 64.5%, 69.5%, 72.5%, 78%, 100% { opacity: 0; scale: .8; } 28.5%, 36.5%, 44.5%, 65.2%, 73.2% { opacity: 1; scale: 1; } 31%, 39%, 47%, 67.5%, 75.5% { opacity: 1; scale: 1.14; } }
@@ -112,7 +111,6 @@
 @keyframes maul { 0%, 100% { transform: scale(.2, .12); } 26%, 74% { transform: scale(1); } 50% { transform: scale(1.06, 1.1); } }
 @keyframes kauen { from { transform: scale(1, .55); } to { transform: scale(.72, 1.25); } }
 @keyframes aufblasen { 0%, 30% { transform: scale(0); } 46% { transform: scale(.42); } 52% { transform: scale(.36); } 66% { transform: scale(.78); } 72% { transform: scale(.7); } 84% { transform: scale(1.16); opacity: 1; } 85%, 100% { transform: scale(1.3); opacity: 0; } }
-@keyframes staunen { 0%, 84% { transform: translateY(3px) scaleY(.82); } 87%, 94% { transform: scale(1.1); } 100% { transform: none; } }
 @keyframes knallen { 0%, 84% { opacity: 0; transform: scale(.6); } 85% { opacity: 1; } 93%, 100% { opacity: 0; transform: scale(1.25); } }
 @keyframes nicken-takt { from { transform: translateY(-1px) rotate(-3.5deg); } to { transform: translateY(5px) rotate(3.5deg); } }
 @keyframes fusswippen { from { transform: rotate(0); } to { transform: rotate(9deg) translateY(-2px); } }
@@ -123,9 +121,6 @@
 @keyframes jojo { from { transform: translateY(0); } to { transform: translateY(32px); } }
 @keyframes faden { from { transform: scaleY(.05); } to { transform: scaleY(1); } }
 @keyframes aufschrecken { 0%, 88% { transform: none; } 90% { transform: translateY(-9px) rotate(-6deg); } 93% { transform: rotate(5deg); } 96% { transform: rotate(-3deg); } }
-@keyframes quer { from { transform: translateX(-1px); } to { transform: translateX(66px); } }
-@keyframes hoch { from { transform: translateY(-3px); } to { transform: translateY(43px); } }
-@keyframes farbe { 0% { color: #ff6a45; } 25% { color: #ffd24d; } 50% { color: #8fe0b0; } 75% { color: #a9c8ff; } }
 @keyframes niesen { 0% { transform: none; } 16% { transform: rotate(-5deg); } 24% { transform: rotate(-3deg); } 42%, 58% { transform: rotate(-12deg) translateY(-4px); } 62%, 68% { transform: rotate(10deg) translate(-6px, 9px); } 82% { transform: rotate(-2deg); } 100% { transform: none; } }
 @keyframes stoeren { 0%, 61% { transform: none; } 62% { transform: translateX(-9px) skewX(-14deg); } 66% { transform: translateX(7px) skewX(9deg); } 70% { transform: translateX(-4px); } 73% { transform: translateX(5px) skewX(-6deg); } 76%, 100% { transform: none; } }
 @keyframes spritzen { 0%, 61% { opacity: 0; transform: translate(10px, -6px); } 63% { opacity: 1; } 76%, 100% { opacity: 0; transform: translate(-10px, 8px); } }
@@ -133,9 +128,9 @@
 @keyframes tanzen { 0%, 100% { transform: translateX(-9px) rotate(-5deg); } 25%, 75% { transform: translateY(-9px); } 50% { transform: translateX(9px) rotate(5deg); } }
 @keyframes armwelle { 0%, 100% { rotate: 20deg; } 50% { rotate: 96deg; } }
 @keyframes zerplatzen { 0% { transform: scale(.5); } 26% { transform: scale(1.5); opacity: 1; } 27%, 84% { transform: scale(1.7); opacity: 0; } 85% { transform: scale(0); opacity: 1; } 100% { transform: scale(.4); } }
+@keyframes lid-auf { 0%, 29% { opacity: 1; } 30%, 62% { opacity: 0; } 63%, 100% { opacity: 1; } }
 @keyframes blinzelt { 0%, 29% { opacity: 0; } 30%, 62% { opacity: 1; } 63%, 100% { opacity: 0; } }
 @keyframes knallen-kurz { 0%, 26% { opacity: 0; } 27%, 33% { opacity: 1; } 36%, 100% { opacity: 0; } }
 @keyframes hopsen { 0%, 100% { transform: scale(1.09, .88); } 45% { transform: translateY(-36px) rotate(-6deg); } }
 @keyframes taumeln { 0%, 100% { transform: rotate(-6deg) translateX(-5px); } 50% { transform: rotate(6deg) translateX(5px); } }
-@keyframes drehen { to { transform: rotate(360deg); } }
 @keyframes kreisen { to { offset-distance: 100%; } }

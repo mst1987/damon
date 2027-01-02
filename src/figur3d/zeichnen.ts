@@ -1,9 +1,11 @@
 import { GLASS, GLASS_DARK, GLASS_LIGHT, INK } from "@/components/kopf";
-import { bendable, rgb, type Mesh, type Rgb } from "@/figur3d/formen";
+import { bendable, rgb, tone, type Mesh, type Rgb } from "@/figur3d/formen";
 import { createFilm, FILM } from "@/figur3d/gesicht";
-import { ankleOf, armTo, besideHead, bow, handOf, headFrame, hipOf, legTo, shoulderOf, tailLine, type Face, type Hand, type Pose } from "@/figur3d/haltung";
-import { buildParts, HEAD, JOINTS, screen, SLEEVE, TAIL, TONES, TROUSER, type PartName } from "@/figur3d/koerper";
-import { add, chain, direction, ease, frame, identity, look, move, multiply, normal, perspective, pivot, point, stretch, sub, times, turn, type M4, type V3 } from "@/figur3d/mathe";
+import { createHand, type Grip } from "@/figur3d/hand";
+import { ankleOf, bow, GRIPS, headFrame, hipOf, KEYBOARD, legTo, skullFrame, tailLine, type Face, type Hand, type Pose } from "@/figur3d/haltung";
+import { buildParts, HEAD, HEADROOM, JOINTS, screen, SLEEVE, TAIL, TONES, TROUSER, type PartName } from "@/figur3d/koerper";
+import { armOf, bendSkin, SEAM, seamOf, spineOf } from "@/figur3d/rumpf";
+import { add, chain, direction, dot, frame, identity, look, move, multiply, normal, perspective, pivot, point, stretch, sub, times, turn, type M4, type V3 } from "@/figur3d/mathe";
 
 /**
  * Zeichnet Damon mit WebGL, und zwar wie eine Zeichnung: eine Farbe im Licht,
@@ -118,32 +120,38 @@ function load(gl: Gl, { data, index }: { data: Float32Array; index: Uint16Array 
 const SIZES = [3, 3, 3, 3, 3, 1];
 
 /** Einmal gerechnet reicht für jede Seite, auf der er auftaucht. */
-let parts: Record<PartName, Mesh> | null = null;
+const built = new Map<boolean, Record<PartName, Mesh>>();
 
 export type Scene = {
   pose: Pose; face: Face; left: Hand; right: Hand; time: number; since: number; lasts: number;
   /** Von wo man hinschaut, wenn das Telefon schief liegt. Die Füsse bleiben dabei stehen. */
   orbit?: number;
   elbows?: readonly [V3, V3];
+  grips?: readonly [Grip, Grip];
+  tucked?: readonly [number, number];
 };
 /** Das Licht der Tageszeit: wie die Luft alles färbt, und der helle Saum am Rand. */
 export type Light = { air: Rgb; seam: Rgb; strength: number };
 export type Painter = { draw: (scene: Scene) => void; light: (now: Light) => void; resize: (width: number, height: number) => void };
 
-export function createPainter(canvas: HTMLCanvasElement): Painter | null {
+/** Mit `hood` trägt er die Kapuze über dem Kopf. */
+export function createPainter(canvas: HTMLCanvasElement, { hood = false } = {}): Painter | null {
   const gl = canvas.getContext("webgl2", { alpha: true, antialias: true, premultipliedAlpha: true, powerPreference: "low-power" });
   if (!gl) return null;
   const body = compile(gl, BODY_VERTEX, BODY_FRAGMENT), glass = compile(gl, GLASS_VERTEX, GLASS_FRAGMENT), ground = compile(gl, SHADE_VERTEX, SHADE_FRAGMENT);
-  parts ??= buildParts();
+  const parts = built.get(hood) ?? buildParts({ hood });
+  built.set(hood, parts);
   const still = Object.fromEntries(Object.entries(parts).map(([name, mesh]) => [name, load(gl, mesh, SIZES, gl.STATIC_DRAW)])) as Record<PartName, Loaded>;
   const pane = load(gl, screen(), [3, 2], gl.STATIC_DRAW);
   const floor = load(gl, { data: new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), index: new Uint16Array([0, 1, 2, 0, 2, 3]) }, [2], gl.STATIC_DRAW);
-  const soft = (steps: number, sides: number, tone: Parameters<typeof bendable>[2]) => { const mesh = bendable(steps, sides, tone); return { ...mesh, steps, loaded: load(gl, mesh, SIZES, gl.DYNAMIC_DRAW) }; };
+  const soft = (steps: number, sides: number, color: Parameters<typeof bendable>[2], blunt = 1) => { const mesh = bendable(steps, sides, color, blunt); return { ...mesh, steps, loaded: load(gl, mesh, SIZES, gl.DYNAMIC_DRAW) }; };
   const limbs = {
-    armL: soft(SLEEVE.radius.length, 14, SLEEVE.tone), armR: soft(SLEEVE.radius.length, 14, SLEEVE.tone),
-    legL: soft(TROUSER.radius.length, 14, TROUSER.tone), legR: soft(TROUSER.radius.length, 14, TROUSER.tone),
-    tail: soft(TAIL.radius.length, 10, TAIL.tone), string: soft(3, 5, TONES.white),
+    armL: soft(SLEEVE.radius.length, 18, SLEEVE.tone, 0.25), armR: soft(SLEEVE.radius.length, 18, SLEEVE.tone, 0.25),
+    legL: soft(TROUSER.radius.length, 16, TROUSER.tone), legR: soft(TROUSER.radius.length, 16, TROUSER.tone),
+    seams: [0, 1, 2, 3].map(() => soft(SEAM, 5, tone(INK, INK))), tail: soft(TAIL.radius.length, 10, TAIL.tone), string: soft(3, 5, TONES.white),
   };
+  const torso = { data: parts.torso.data.slice(), loaded: load(gl, parts.torso, SIZES, gl.DYNAMIC_DRAW) };
+  const hands = ([-1, 1] as const).map((side) => { const mesh = createHand(side); return { ...mesh, loaded: load(gl, mesh, SIZES, gl.DYNAMIC_DRAW) }; });
 
   const film = createFilm(), texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
@@ -156,63 +164,61 @@ export function createPainter(canvas: HTMLCanvasElement): Painter | null {
 
   gl.useProgram(body.program);
   gl.uniform3fv(body.at("light"), LIGHT); gl.uniform3fv(body.at("eye"), eye); gl.uniform3fv(body.at("ink"), rgb(INK));
-  gl.uniform3fv(body.at("headSize"), [HEAD.half[0] - 1, HEAD.half[1] - 1, 42]);
+  gl.uniform3fv(body.at("headSize"), [HEADROOM.half[0] - 1, HEADROOM.half[1] - 1, HEADROOM.half[2]]);
   gl.useProgram(glass.program);
   gl.uniform3fv(glass.at("glass"), rgb(GLASS)); gl.uniform3fv(glass.at("deep"), rgb(GLASS_DARK)); gl.uniform3fv(glass.at("glare"), rgb(GLASS_LIGHT));
   for (const { program, at } of [body, glass, ground]) { gl.useProgram(program); gl.uniformMatrix4fv(at("view"), false, view); }
   gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.clearColor(0, 0, 0, 0);
 
-  function draw({ pose, face, left, right, time, since, lasts, orbit = 0, elbows }: Scene) {
+  function draw({ pose, face, left, right, time, since, lasts, orbit = 0, elbows, grips, tucked }: Scene) {
     // --- Gelenke ---
-    const wide = 1 + pose.squash * 0.55;
-    const whole = chain(turn(0, orbit, 0), move(pose.x, pose.y, pose.z), stretch(wide, 1 - pose.squash, wide), pivot(JOINTS.middle, turn(pose.pitch, pose.yaw, pose.roll)));
-    const upper = chain(whole, move(pose.hipX, pose.hip, pose.hipZ), pivot(JOINTS.hip, turn(pose.lean, pose.twist, pose.sway)));
-    const chest = chain(upper, pivot([0, 30, 0], stretch(1 + pose.breath * 0.7, 1 + pose.breath, 1 + pose.breath)));
-    const neck = headFrame(pose), head = multiply(upper, neck);
+    const spine = spineOf(pose, turn(0, orbit, 0)), { whole, chest, hips } = spine, head = multiply(chest, headFrame(pose)), skull = multiply(chest, skullFrame(pose));
+    bendSkin(parts!.torso.data, torso.data, spine);
+    gl!.bindBuffer(gl!.ARRAY_BUFFER, torso.loaded.buffer); gl!.bufferSubData(gl!.ARRAY_BUFFER, 0, torso.data);
 
-    const things: [Loaded, M4, boolean, number][] = [[still.head, head, false, 1.5], [still.torso, chest, true, 3]];
-    const bend = (limb: (typeof limbs)[keyof typeof limbs], lineOf: V3[], radius: number[], shaded = true, lift = 6) => {
+    const things: [Loaded, M4, boolean, number, thin?: number][] = [[still.head, skull, false, 1.5], [torso.loaded, identity(), true, 3]];
+    const bend = (limb: ReturnType<typeof soft>, lineOf: V3[], radius: number[], shaded = true, lift = 6, thin = 1) => {
       limb.bend(lineOf, radius);
       gl!.bindBuffer(gl!.ARRAY_BUFFER, limb.loaded.buffer);
       gl!.bufferSubData(gl!.ARRAY_BUFFER, 0, limb.data);
-      things.push([limb.loaded, identity(), shaded, lift]);
+      things.push([limb.loaded, identity(), shaded, lift, thin]);
     };
+    // Schaut seine Brust zu uns (1) oder von uns weg (-1)?
+    const shows = dot(direction(chest, [0, 0, 1]), normal(sub(eye, [chest[12], chest[13], chest[14]])));
     for (const side of [-1, 1] as const) {
-      const is = side < 0, socket = shoulderOf(side), shoulder = point(chest, socket);
-      // Gerechnet wird im Oberkörper, damit der Ellbogen mitkommt, wenn er sich dreht.
-      const { joint, end } = armTo(socket, besideHead(handOf(pose, side), neck), side, elbows?.[is ? 0 : 1] ?? (is ? pose.lElbow : pose.rElbow));
-      const arm = bow(shoulder, point(upper, joint), point(upper, end), SLEEVE.radius.length);
+      const is = side < 0, one = is ? 0 : 1;
+      const { sleeve: arm, hand, straight } = armOf({ pose, elbows, tucked }, side, spine);
       bend(is ? limbs.armL : limbs.armR, arm, SLEEVE.radius);
-      const along = sub(arm[arm.length - 1], arm[arm.length - 3]), kind = is ? left : right;
-      // Der Handrücken zeigt nach aussen und vorn; streckt er den Arm auf uns zu, zeigt er nach oben.
-      const ahead = ease(normal(along)[2], 0.45, 0.9);
-      const hand = multiply(frame(arm[arm.length - 1], along, direction(upper, [side * 0.35, 0.1 + 1.4 * ahead, 1 - ahead])), multiply(turn(0, 0, is ? pose.lw : pose.rw), stretch(is ? pose.lBig : pose.rBig)));
-      // Was in der Bauchtasche steckt, sieht niemand.
-      if (!(Math.abs(end[0]) < 20 && end[1] > 40 && end[1] < 57 && end[2] > 12 && end[2] < 27)) things.push([still[`${kind}${is ? "L" : "R"}`], hand, true, 4]);
+      // Wo er sich an den Pulli drückt, trennt eine Linie aus Tusche den Arm vom Bauch.
+      for (const front of [1, -1] as const) if (front * shows > -0.25) { const { line: along, radius } = seamOf(straight, side, front, spine); if (radius.some((r) => r > 0.05)) bend(limbs.seams[2 * one + (front > 0 ? 0 : 1)], along, radius, false, 2, 0.35); }
+      const mitten = hands[one], end = arm.length - 1;
+      if (mitten.hold(grips?.[one] ?? GRIPS[is ? left : right])) { gl!.bindBuffer(gl!.ARRAY_BUFFER, mitten.loaded.buffer); gl!.bufferSubData(gl!.ARRAY_BUFFER, 0, mitten.data); }
+      things.push([mitten.loaded, hand, true, 0.3, 0.8], [still.hem, frame(arm[end], sub(arm[end], arm[end - 1]), direction(hand, [0, 0, 1])), false, 0]);
 
-      const hip = hipOf(pose, side), leg = legTo(hip, ankleOf(pose, side), side);
+      const hip = hipOf(pose, side), leg = legTo(hip, ankleOf(pose, side), side, pose.seat);
       bend(is ? limbs.legL : limbs.legR, bow(hip, leg.joint, leg.end, TROUSER.radius.length).map((one) => point(whole, one)), TROUSER.radius);
       things.push([is ? still.shoeL : still.shoeR, chain(whole, move(...leg.end), turn(is ? pose.lfp : pose.rfp, is ? pose.lfw : pose.rfw, 0)), true, 3]);
 
       if (pose.yoyo * -side > 0.02) {
         const out = Math.abs(pose.yoyo);
-        const from = point(hand, [0, 15, 2]), down = add(from, [0, -7 - 42 * out, 2]);
+        const from = point(hand, [0, 12, 3]), down = add(from, [0, -7 - 42 * out, 2]);
         bend(limbs.string, [from, add(from, times(sub(down, from), 0.5)), down], [0.7, 0.7, 0.7], false, 0);
         things.push([still.yoyo, chain(move(...down), turn(time * 26, 0.5, 0), stretch(Math.min(1, out * 4))), false, 1]);
       }
     }
-    const tail = tailLine(JOINTS.tail, pose, TAIL.radius.length).map((one) => point(upper, one));
-    bend(limbs.tail, tail, TAIL.radius, false);
-    things.push([still.spade, frame(tail[tail.length - 1], sub(tail[tail.length - 1], tail[tail.length - 3]), direction(upper, [0.25 * pose.tailSide, 0, 1])), false, 2]);
+    const tail = tailLine(JOINTS.tail, pose, TAIL.radius.length).map((one) => point(hips, one));
+    bend(limbs.tail, tail, TAIL.radius, false, 1);
+    things.push([still.spade, frame(tail[tail.length - 1], sub(tail[tail.length - 1], tail[tail.length - 3]), direction(hips, [0.25 * pose.tailSide, 0, 1])), false, 2]);
 
-    if (pose.cap > 0.02) things.push([still.nightcap, chain(head, pivot([0, 176, 0], stretch(pose.cap))), false, 3]);
-    if (pose.phones > 0.02) things.push([still.headphones, chain(head, move(0, 44 * (1 - pose.phones), 0), pivot([0, 134, 0], stretch(0.6 + 0.4 * pose.phones))), false, 2]);
-    if (pose.keys > 0.02) things.push([still.keyboard, chain(whole, move(0, 50 + 1.6 * Math.sin(time * 2.8), 53), turn(0.42, 0, 0), stretch(pose.keys)), false, 1]);
-    if (pose.gum > 0.02) { const r = 24 * pose.gum; things.push([still.gum, chain(head, move(0, 111 - r * 0.25, 34 + r * 0.9), stretch(r, r, r * 0.95)), false, 0]); }
-    if (pose.drop > 0.05) { const r = 15 * pose.drop; things.push([still.drop, chain(head, move(8 + r * 0.4, 114 - r * 0.4, 34 + r * 0.8), stretch(r)), false, 0]); }
+    // Unter der Kapuze braucht er keine Schlafmütze.
+    if (pose.cap > 0.02 && !hood) things.push([still.nightcap, chain(skull, pivot([0, 176, 0], stretch(pose.cap))), false, 3]);
+    if (pose.phones > 0.02) things.push([still.headphones, chain(skull, move(0, 44 * (1 - pose.phones), 0), pivot([0, 134, 0], stretch(0.6 + 0.4 * pose.phones))), false, 2]);
+    if (pose.keys > 0.02) things.push([still.keyboard, chain(whole, move(...KEYBOARD.at(time)), turn(KEYBOARD.slope, 0, 0), stretch(pose.keys)), false, 1]);
+    if (pose.gum > 0.02) { const r = 24 * pose.gum; things.push([still.gum, chain(skull, move(0, 111 - r * 0.25, 34 + r * 0.9), stretch(r, r, r * 0.95)), false, 0]); }
+    if (pose.drop > 0.05) { const r = 15 * pose.drop; things.push([still.drop, chain(skull, move(8 + r * 0.4, 114 - r * 0.4, 34 + r * 0.8), stretch(r)), false, 0]); }
     if (pose.stars > 0.05) for (let step = 0; step < 4; step += 1) {
       const angle = time * 3.6 + (step * Math.PI) / 2;
-      things.push([still.star, chain(head, move(Math.cos(angle) * 76, 190 + Math.sin(angle * 2) * 3, Math.sin(angle) * 52), turn(0, time * 4 + step, 0), stretch(pose.stars)), false, 1]);
+      things.push([still.star, chain(skull, move(Math.cos(angle) * 76, 190 + Math.sin(angle * 2) * 3, Math.sin(angle) * 52), turn(0, time * 4 + step, 0), stretch(pose.stars)), false, 1]);
     }
 
     // --- Zeichnen ---
@@ -226,14 +232,15 @@ export function createPainter(canvas: HTMLCanvasElement): Painter | null {
 
     gl!.useProgram(body.program);
     gl!.uniform2f(body.at("pixel"), ...pixel);
-    const center = point(head, [HEAD.x, HEAD.y, -2]), inverse = [0, 1, 2].flatMap((row) => [head[row * 4], head[row * 4 + 1], head[row * 4 + 2]]);
+    const center = point(skull, [HEAD.x, HEAD.y, -2]), inverse = [0, 1, 2].flatMap((row) => [head[row * 4], head[row * 4 + 1], head[row * 4 + 2]]);
     // Die Drehung des Kopfs rückwärts: für eine reine Drehung genügt es, Zeilen und Spalten zu tauschen.
     const back = new Float32Array([inverse[0], inverse[3], inverse[6], inverse[1], inverse[4], inverse[7], inverse[2], inverse[5], inverse[8]]);
     gl!.uniformMatrix3fv(body.at("headTurn"), false, back);
     for (const outline of [false, true]) {
       gl!.cullFace(outline ? gl!.FRONT : gl!.BACK);
       gl!.uniform1f(body.at("line"), outline ? line : 0);
-      for (const [thing, model, shaded, lift] of things) {
+      for (const [thing, model, shaded, lift, thin = 1] of things) {
+        if (outline) gl!.uniform1f(body.at("line"), line * thin);
         gl!.uniform1f(body.at("lift"), lift);
         gl!.uniformMatrix4fv(body.at("model"), false, model);
         gl!.uniform4f(body.at("head"), ...center, shaded ? 1 : 0);
@@ -246,7 +253,7 @@ export function createPainter(canvas: HTMLCanvasElement): Painter | null {
     gl!.useProgram(glass.program);
     gl!.bindTexture(gl!.TEXTURE_2D, texture);
     if (film.draw(face, { time, since, lasts, lid: pose.lid }, pose.eyeX, pose.eyeY)) gl!.texImage2D(gl!.TEXTURE_2D, 0, gl!.RGBA, gl!.RGBA, gl!.UNSIGNED_BYTE, film.canvas);
-    gl!.uniformMatrix4fv(glass.at("model"), false, head);
+    gl!.uniformMatrix4fv(glass.at("model"), false, skull);
     // Der Glanz auf der Scheibe wandert gegen die Drehung.
     const front = direction(head, [0, 0, 1]);
     gl!.uniform2f(glass.at("tilt"), front[0], front[1]);

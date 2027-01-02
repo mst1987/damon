@@ -9,5 +9,5 @@ export type Trick =
 /** Wie lange eine Nummer dauert, in Millisekunden. */
 export const TRICK_MS: Record<Trick, number> = {
   umsehen: 3800, gaehnen: 3400, kaugummi: 4600, musik: 6200, jojo: 4800, schoner: 6800, niesen: 3000, dom: 6200,
-  klopfen: 3000, draengeln: 2000, winken: 2400, salto: 1340, tanzen: 3360, platzt: 3600, hopst: 960, schwindlig: 2900, redet: 2600,
+  klopfen: 3000, draengeln: 2000, winken: 2400, salto: 1620, tanzen: 6400, platzt: 3600, hopst: 1260, schwindlig: 2900, redet: 2600,
 };
