@@ -21,6 +21,8 @@ export type ReminderTask = {
   title: string;
   day: string | null;
   time: string | null;
+  /** Was der Nutzer dazu gesagt hat (`bereich.ts`). */
+  area?: PlanItem["area"];
   /** Wie viele Hinweise schon raus sind. */
   reminded: number;
 };

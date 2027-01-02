@@ -8,6 +8,10 @@ import "./stil/seiten.css";
 import "./stil/einkauf.css";
 import "./stil/chat.css";
 import "./stil/wohnung.css";
+import "./stil/zettel.css";
+import "./stil/laden.css";
+import "./stil/zeitung.css";
+import "./stil/essen.css";
 
 import type { Metadata, Viewport } from "next";
 

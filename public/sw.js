@@ -7,14 +7,15 @@ const LOOK = { icon: "/icons/icon-192.png", badge: "/icons/badge-96.png", lang: 
 
 function show(data) {
   const quiet = Boolean(data.quiet);
+  const silent = quiet || Boolean(data.soft);
   return self.registration.showNotification(data.title || "Damon", {
     ...LOOK,
     body: data.text || "Es gibt etwas zu tun.",
     tag: data.tag,
     // Die Heute-Karte tauscht sich still aus und bleibt liegen.
-    silent: quiet,
+    silent,
     requireInteraction: quiet,
-    renotify: Boolean(data.tag) && !quiet,
+    renotify: Boolean(data.tag) && !silent,
     actions: data.actions || [],
     data: { url: data.url || "/", payload: data.payload, tag: data.tag },
   });

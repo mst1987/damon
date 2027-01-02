@@ -1,0 +1,56 @@
+/*
+ * Der Laden (`src/wohnung/laden.ts`): dieselbe Leinwand wie die Wohnung, mit
+ * eigener Kopfzeile und Fusszeile. Oben, was noch fehlt, und das Haus für den
+ * Weg zurück; unten ergänzen und fertig.
+ */
+/* Bis er gebaut ist, sieht man noch, woher man kommt. */
+.la { background: #dfe8f2; opacity: 0; visibility: hidden; transition: opacity .22s, visibility 0s .22s; }
+.la.wo-da { opacity: 1; visibility: visible; transition: opacity .22s; }
+.la-warte { position: absolute; z-index: 1; left: 50%; top: 42%; width: max-content; margin: 0; padding: 15px 22px 17px; transform: translateX(-50%); color: #14131c; --tusche: #14131c; --papier: #fffefb; font: 750 19px/1.2 "Schibsted Grotesk Variable", system-ui, sans-serif; }
+.la .wo-raum { cursor: default; touch-action: none; outline: 0; }
+.la .wo-kopf { z-index: 1; color: var(--tusche); -webkit-text-stroke-color: var(--papier); padding-top: calc(10px + var(--oben)); }
+.la .wo-zeile { height: 52px; margin: 0 92px 0 4px; }
+.la .wo-zahl { font-size: 58px; }
+.la .wo-zahl-was { font-size: 19px; }
+.la-heim { position: absolute; right: 6px; top: calc(2px + var(--oben)); display: grid; justify-items: center; width: 84px; min-height: 64px; padding: 4px 0 2px; border: 0; background: none; color: inherit; font: inherit; font-size: 14px; font-weight: 780; line-height: 1; -webkit-text-stroke: inherit; paint-order: inherit; pointer-events: auto; cursor: pointer; }
+.la-heim canvas { width: 46px; height: 46px; margin-bottom: -1px; transition: transform .25s var(--feder); }
+.la-heim:hover canvas { transform: scale(1.1) rotate(-3deg); }
+.la-heim:active canvas { transform: scale(.92); }
+
+.la-unten { position: absolute; z-index: 1; left: 15px; right: 17px; bottom: calc(18px + var(--unten)); display: flex; gap: 15px; }
+.la-unten[hidden] { display: none; }
+.la-unten .wo-bild { --farbe: #ffd23f; --innen: var(--papier); }
+.la-feld { flex: 1; min-width: 0; display: flex; align-items: center; }
+.la-feld input { flex: 1; min-width: 0; height: 50px; padding: 0 10px 2px 9px; border: 0; border-radius: 0; background: none; color: inherit; font: inherit; font-size: 17px; outline: 0; user-select: text; -webkit-user-select: text; }
+.la-feld input::placeholder { color: #4f5263; opacity: 1; }
+.la-feld:focus-within::after { background: #fff3c9; }
+.la-fertig { display: flex; align-items: center; gap: 7px; min-height: 50px; padding: 0 16px 0 0; font-size: 18px; font-weight: 800; cursor: pointer; }
+.la-fertig .wo-bild { --farbe: #63d69a; }
+.la-fertig:active { transform: translate(1px, 2px); }
+.la-fertig:hover::after { background: #d8f5e5; }
+.la-fertig.la-alles::after { background: #63d69a; }
+.la .wo-antworten { bottom: calc(88px + var(--unten)); z-index: 1; }
+/* Spricht er, steht die Blase dort, wo sonst das Schild hängt, und deckt es ganz zu. */
+.la .wo-blase { z-index: 1; }
+.la:not(.wo-quer) .wo-blase { min-width: min(330px, calc(100vw - 44px)); padding-block: 20px 21px; text-align: center; }
+
+/* Die Liste für die Tastatur: erst zu sehen, wenn man mit Tab darin ist. */
+.la .wohnung-vorlesen { top: calc(94px + var(--oben)); border-radius: 0; background: var(--papier); box-shadow: 0 0 0 3px var(--tusche); color: var(--tusche); }
+.la .wohnung-vorlesen:focus-within { width: 400px; padding: 14px 10px 10px; }
+.la .wohnung-vorlesen h2 { margin: 0 10px 8px; font-size: 19px; font-weight: 820; }
+.la .wohnung-vorlesen ul { margin: 0; padding: 0; list-style: none; }
+.la .wohnung-vorlesen button { display: block; width: 100%; padding: 8px 10px; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 650; text-align: left; cursor: pointer; }
+.la .wohnung-vorlesen button[aria-pressed="true"] { color: #6b6e7f; text-decoration: line-through; }
+.la .wohnung-vorlesen button:focus-visible { outline: 3px solid var(--tusche); outline-offset: -3px; background: #ffe27a; }
+
+.la.wo-quer .wo-kopf { display: block; padding: 18px 26px 0 30px; }
+.la.wo-quer .wo-zeile { order: 0; width: auto; height: 66px; margin: 0 120px 0 0; }
+.la.wo-quer .wo-zahl { font-size: 76px; }
+.la.wo-quer .wo-zahl-was { font-size: 23px; }
+.la.wo-quer .wo-zahl-dazu { font-size: 18px; }
+.la.wo-quer .la-heim { right: 20px; top: 12px; width: 96px; font-size: 16px; }
+.la.wo-quer .la-heim canvas { width: 54px; height: 54px; }
+.la.wo-quer .wohnung-vorlesen { left: 30px; }
+.la.wo-quer .la-unten { left: auto; right: 30px; bottom: 26px; width: 430px; }
+.la.wo-quer .wo-antworten { bottom: 100px; }
+@media (max-height: 560px) { .la.wo-quer .wo-antworten { bottom: 84px; } .la.wo-quer .la-unten { bottom: 14px; } }

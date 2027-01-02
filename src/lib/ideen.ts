@@ -2,6 +2,7 @@ import "server-only";
 
 import { finishedSince, ideaAnswers, saveIdeas, type Idea } from "@/lib/alltag";
 import { routineRate, listRoutines, saveSetting, setting, takeTurn } from "@/lib/aufgaben";
+import { isWork, withoutWork } from "@/lib/bereich";
 import { askClaude, CHAT_MODEL, hasClaude, type Ask } from "@/lib/claude";
 import { loadHistory } from "@/lib/haushalt";
 import type { Today } from "@/lib/heute";
@@ -85,13 +86,13 @@ export function patterns(entries: readonly { day: string; title: string }[]): st
 }
 
 export function describeDay(
-  today: Pick<Today, "now" | "open" | "upcoming" | "ahead" | "done" | "household" | "usual" | "weather">,
+  all: Pick<Today, "now" | "open" | "upcoming" | "ahead" | "done" | "household" | "usual" | "weather"> & Partial<Pick<Today, "meals" | "avoid">>,
   history: readonly { day: string; title: string }[]
 ): string {
-  const { now, household } = today;
+  const today = withoutWork(all), { now, household } = today;
   const home = household.status === "da" ? household.data : null;
   const rates = routineRate(now.day);
-  const routines = listRoutines().map(({ id, title, days, time }) => {
+  const routines = listRoutines().filter((routine) => !isWork(routine)).map(({ id, title, days, time }) => {
     const rate = rates.get(id);
     return `- ${title}, Tage ${days}${time ? `, ${time}` : ""}${rate ? `, geschafft ${rate.done} von ${rate.due}` : ""}`;
   });
@@ -121,7 +122,8 @@ ${patterns(history)}
 ${
   home
     ? `
-Essensplan: ${home.meals.map(({ day, title }) => `${day} ${title}`).join(", ") || "leer"}
+Essensplan: ${(today.meals ?? home.meals).map(({ day, title }) => `${day} ${title}`).join(", ") || "leer"}
+Essen sie nicht: ${(today.avoid ?? []).map(({ name }) => name).join(", ") || "nichts bekannt"}
 Auf der Einkaufsliste: ${home.shopping.map(({ name }) => name).join(", ") || "nichts"}
 Kauft sonst: ${today.usual.slice(0, 15).map(({ name, every, since }) => `${name} (alle ${every} Tage, zuletzt vor ${since})`).join(", ") || "noch unbekannt"}
 `
@@ -155,7 +157,7 @@ export async function findIdeas(today: Today, ask: Ask = askClaude): Promise<num
   const { day } = today.now;
   if (!takeTurn("ideen", day, ROUNDS_PER_DAY)) return null;
   const since = addDays(day, -DAYS_BACK);
-  const history = [...finishedSince(since), ...(await loadHistory())];
+  const history = [...finishedSince(since).filter((entry) => !isWork(entry)), ...(await loadHistory())];
 
   const { content, stop_reason: reason } = await ask({
     model: CHAT_MODEL,

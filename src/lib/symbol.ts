@@ -8,6 +8,7 @@ export type TaskSymbol =
 /**
  * Das erste Treffende gewinnt, deshalb steht das Besondere vor dem Allgemeinen:
  * „Tierarzt anrufen“ ist eine Pfote, „Müllermilch kaufen“ ein Einkauf.
+ * Ein Ort sagt am wenigsten: „Küche wischen“ ist ein Putzeimer und kein Topf.
  */
 const WORDS: [TaskSymbol, RegExp][] = [
   ["pfote", /tierarzt|gassi|\b(hund|katze)|futter|leine/],
@@ -25,18 +26,20 @@ const WORDS: [TaskSymbol, RegExp][] = [
   ["paket", /paket|päckchen|retoure|packstation|\bpost\b/],
   ["brief", /\be?-?mail|brief|schreiben|antwort|formular|antrag/],
   ["schuh", /spazier|joggen|laufen gehen|\blaufen\b|wander|schritte/],
-  ["sport", /sport|training|trainieren|fitness|yoga|schwimm|radfahren/],
+  ["sport", /sport|training|trainieren|fitness|yoga|schwimm|radfahren|\bdehnen|fu(ß|ss)ball|klettern|bouldern|tennis/],
   ["auto", /\bauto|tanken|reifen|tüv|werkstatt|bahn|fahren/],
-  ["pflanze", /gießen|pflanz|garten|rasen|blumen|balkon/],
+  ["pflanze", /gießen|pflanz|garten|rasen|blumen/],
   ["abfluss", /abfluss|sieb\b|\brohr|verstopf/],
   ["fleck", /fleck|kaffeemaschine|entkalk/],
   ["herd", /\bherd|backofen|\bofen|kochfeld|fettspritzer|dunstabzug/],
   ["heizung", /heizung|heizkörper|thermostat/],
   ["fenster", /fenster|spiegel/],
-  ["essen", /kochen|essen|backen|frühstück|küche|spülmaschine|abwasch|geschirr/],
+  ["essen", /kochen|essen|backen|frühstück|spülmaschine|abwasch|geschirr/],
   ["saugen", /saug/],
   ["bad", /\bbad\b|badezimmer|dusche|badewanne|\bwc\b|toilette|\bklo\b/],
-  ["putzen", /putz|wisch|aufräum|sauber|staub/],
+  ["putzen", /putz|(?<!z)wisch|fegen|aufräum|sauber|staub/],
+  ["essen", /küche/],
+  ["pflanze", /balkon/],
   ["werkzeug", /reparier|bohr|montier|aufbau|einbau|netzteil|lampe|streichen/],
   ["geschenk", /geschenk|geburtstag|\bfeier|party/],
   ["schlaf", /schlaf|pause|ausruhen/],

@@ -1,0 +1,282 @@
+/*
+ * Der Essensplan (`src/wohnung/essensplan.ts`): Die Arbeitsplatte kommt von unten
+ * herauf, darauf liegen die Karten. Papier, Tusche und Holz wie in der Küche, harte
+ * Schatten, keine Verläufe. Bewegt werden nur transform und opacity.
+ */
+.we {
+  --holz: #d9a86c; --holz-hell: #ecc792; --holz-tief: #b07c45; --sonne: #ffd23f; --orange: #ffa24d; --gruen: #63d69a; --kuehl: #d5ebe4; --leise: #625e51; --warnt: #a3430a; --schrank: #86ab96; --schrank-tief: #5f8672;
+  --kante: 30.5%; --rand: 12px; --luecke: 11px; --fuss: calc(190px + var(--unten, 0px));
+  position: absolute; inset: 0; overflow: clip; color: var(--tusche); outline: 0; pointer-events: none;
+}
+.we[hidden] { display: none; }
+.we button { margin: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.we button.we-tag, .we:not(.we-quer) button.we-kachel { text-align: center; }
+.we button:disabled { cursor: default; }
+.we :is(h2, h3, p, ul, ol) { margin: 0; padding: 0; color: inherit; list-style: none; }
+.we :is(i, b) { font-style: normal; }
+.we button:focus-visible { outline: 3px solid var(--tusche); outline-offset: 3px; box-shadow: 0 0 0 9px var(--papier); z-index: 3; }
+.we-vorrat { position: absolute; width: 0; height: 0; overflow: hidden; }
+.we-bild { display: block; flex: none; overflow: visible; }
+.we-leser { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.we-drueber { position: absolute; inset: 0; }
+.we-da :is(.we-drueber, .we-platte), .we-da.we-steht .we-schrank { pointer-events: auto; }
+
+/* Die Platte */
+.we-platte { position: absolute; inset: var(--kante) 0 0; transform: translateY(102%); transition: transform .38s cubic-bezier(.2, .8, .25, 1); }
+.we-da .we-platte { transform: none; }
+.we-da.we-steht .we-platte { transform: translateY(102%); pointer-events: none; }
+.we-holz { position: absolute; inset: 0 0 -60px; border-top: 5px solid var(--tusche); background: var(--holz) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cg fill='none' stroke='%23b98852' stroke-width='2.4'%3E%3Cpath vector-effect='non-scaling-stroke' d='M14 0L-6 100M29 0L19 100M43 0L39.500 100M57 0L60.500 100M71 0L81 100M86 0L106 100'/%3E%3Cpath vector-effect='non-scaling-stroke' stroke='%23cc9a5e' stroke-width='1.600' d='M7 0L-18 100M36 8L30 74M50 0L50 46M63 22L70 100M79 0L90 70M22 30L12 100'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat; }
+.we-holz::before { content: ""; position: absolute; inset: 0 0 auto; height: 9px; background: var(--holz-hell); border-bottom: 2px solid var(--holz-tief); }
+.we-flaeche { position: absolute; inset: 25px var(--rand) var(--fuss); transition: opacity .18s; }
+.we-leise .we-flaeche, .we-leise .we-koerper { opacity: .22; }
+
+/* Eine Karte: Papier mit satter Kontur, unten und rechts dicker, und ein harter Schatten auf dem Holz */
+.we-karte { position: relative; isolation: isolate; display: block; width: 100%; height: 100%; min-width: 0; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; transition: transform .16s; }
+.we-karte::before, .we-karte::after { content: ""; position: absolute; z-index: -1; }
+.we-karte::before { inset: -2px -4px -5px -2px; background: var(--tusche); clip-path: polygon(.6% 1%, 99.6% 0, 100% 99%, 1% 100%); filter: none; }
+.we-karte::after { inset: 1px 0 0 1px; background: var(--karte, var(--papier)); clip-path: polygon(.8% 1%, 99.2% 1.4%, 98.8% 98.8%, .4% 98.4%); }
+.we li { position: relative; min-width: 0; min-height: 0; }
+.we :is(.we-woche, .we-ideen) > li::before { content: ""; position: absolute; inset: 5px -9px -11px 6px; background: rgb(94 58 22 / .3); clip-path: polygon(0 1%, 100% 0, 99% 100%, 1% 99%); }
+.we-woche > li:nth-child(3n + 2) .we-karte { rotate: .5deg; }
+.we-woche > li:nth-child(3n) .we-karte { rotate: -.6deg; }
+.we-karte:active { transform: translate(1px, 2px); }
+
+.we-woche { display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: var(--luecke); height: 100%; }
+.we-tag { display: flex; flex-direction: column; align-items: center; padding: 6px 4px 7px; container-type: size; text-align: center; }
+.we-tag[data-zieht] { touch-action: none; }
+.we-wann { display: flex; align-items: baseline; gap: 4px; align-self: stretch; height: 18px; padding: 0 4px; font-size: 15.5px; line-height: 1.1; white-space: nowrap; }
+.we-wann b { font-weight: 850; letter-spacing: -.015em; }
+.we-wann i { color: var(--leise); font-size: 12.5px; }
+.we-wann .we-dazu { flex: 1; overflow: hidden; color: var(--leise); font-size: 12px; text-align: right; text-overflow: ellipsis; }
+.we-tag > .we-bild:not(.we-haus) { flex: 1; width: auto; min-height: 0; max-width: 100%; aspect-ratio: 1; margin: 1px 0 2px; }
+.we-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; flex: none; overflow: hidden; padding: 0 2px; font-size: 14.5px; font-weight: 800; line-height: 1.1; letter-spacing: -.012em; text-wrap: balance; hyphens: auto; overflow-wrap: anywhere; }
+.we-davon { max-width: 100%; overflow: hidden; padding: 0 3px; color: var(--leise); font-size: 12.5px; line-height: 1.2; text-overflow: ellipsis; white-space: nowrap; box-sizing: border-box; }
+.we-tag[data-lang] .we-name { font-size: 13.2px; letter-spacing: -.02em; } .we:not(.we-quer) .we-tag[data-lang] .we-name { -webkit-line-clamp: 3; line-clamp: 3; }
+/* Steht oben beim Tag, damit das Gericht frei bleibt. */
+.we-zwei { position: absolute; right: 6px; top: 7px; padding: 2px 5px 2px; background: var(--sonne); border: 2px solid var(--tusche); font-size: 11.5px; font-weight: 800; line-height: 1.1; rotate: -4deg; }
+.we-haus { position: absolute; right: 6px; top: 4px; width: 19px; height: 19px; }
+
+/* Frei: nur ein gestrichelter Platz auf dem Holz */
+.we :is(.we-woche) > li:has(> [data-look="frei"], > [data-look="ziel"]:not([data-voll]))::before { display: none; }
+.we-tag:is([data-look="frei"], [data-look="ziel"], [data-look="idee"])::before { inset: 0; background: none; border: 2.5px dashed #7a4f22; clip-path: none; }
+.we-tag:is([data-look="frei"], [data-look="ziel"])::after { inset: 1px; background: rgb(255 249 236 / .46); clip-path: none; }
+.we-tag[data-look="frei"] .we-name, .we-tag[data-look="ziel"] .we-name { color: #5d3a14; }
+.we-tag:is([data-look="frei"]) .we-bild { opacity: .5; }
+.we-tag[data-look="idee"]::before, .we-tag[data-look="ziel"]::before { border-color: var(--tusche); }
+.we-tag[data-look="idee"]::after { inset: 2px; background: #ffe89b; clip-path: none; }
+.we-tag[data-look="ziel"]::after { background: #ffe07a; }
+.we-tag[data-look="gewaehlt"] { --karte: var(--sonne); transform: translateY(-5px) rotate(1.6deg); }
+.we-tag[data-hier] { --karte: #ffe07a; } .we-tag[data-hier][data-look="frei"]::after { background: #ffe07a; } .we-tag[data-hier][data-look="frei"]::before { border-color: var(--tusche); }
+.we[data-view="umhaengen"] .we-tag:disabled, .we[data-view="umhaengen"] .we-kachel { opacity: .45; }
+
+/* Eine Karte in der Hand, und wohin sie kann */
+.we-tag.we-hand { z-index: 5; transition: none; pointer-events: none; cursor: grabbing; }
+.we-zieht .we-woche > li:has(.we-hand) { z-index: 5; }
+.we-tag[data-nimmt][data-hierhin] { --karte: #ffe07a; } .we-tag[data-nimmt][data-hierhin]::after { background: #ffe07a; }
+.we-tag[data-hierhin]::before { background: #ff4f33; border-color: #ff4f33; }
+
+/* Kühlschrank und Einkauf liegen mit auf der Platte */
+.we-kachel { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 7px 4px; text-align: center; container-type: size; }
+.we-kuehl { --karte: var(--kuehl); }
+.we-einkauf { --karte: #ffefcb; }
+.we-kachel > .we-bild { flex: 1; width: auto; min-height: 0; aspect-ratio: 1; margin-bottom: 3px; }
+.we-kachel .we-worte { display: block; flex: none; max-width: 100%; }
+.we-kachel b { display: block; font-size: 15px; font-weight: 820; line-height: 1.12; letter-spacing: -.015em; }
+.we-zeile { display: block; color: var(--leise); font-size: 12.5px; line-height: 1.15; text-wrap: balance; }
+[data-fehlt] .we-zeile, .we-fehlt { color: var(--warnt); font-weight: 750; }
+
+/* Vorschläge für einen Tag */
+.we-ideen { display: flex; flex-direction: column; gap: 13px; height: 100%; }
+.we-ideen > li { flex: 1 1 0; max-height: 150px; }
+.we-ideen > .we-rest { flex: none; height: 54px; }
+.we-idee { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px; container-type: size; }
+.we-idee > .we-bild { width: min(104px, 88cqh); height: auto; aspect-ratio: 1; }
+.we-idee .we-worte { display: block; min-width: 0; }
+.we-idee b { display: block; font-size: 19px; font-weight: 850; line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; }
+.we-grund { display: block; margin: 3px 0 4px; font-size: 14px; line-height: 1.25; text-wrap: pretty; }
+.we-idee .we-zeile { font-size: 13.5px; font-weight: 750; }
+.we-rest .we-idee b { font-size: 16px; } .we-rest .we-grund { margin: 0; font-size: 13px; } .we-rest .we-idee > .we-bild { width: 44px; margin: 0 20px; }
+
+/* Das Rezept */
+.we-rezept { --seite: 14px; position: absolute; inset: -14px 0 -2px; display: flex; flex-direction: column; background: var(--papier); border: 4px solid var(--tusche); border-width: 3px 5px 6px 3px; box-shadow: 7px 8px 0 rgb(94 58 22 / .34); }
+.we-kopf { position: relative; flex: none; display: flex; align-items: center; gap: 12px; padding: 7px var(--seite) 8px 8px; background: var(--sonne); border-bottom: 3px solid var(--tusche); }
+.we-kopf > .we-bild { width: 86px; height: 86px; }
+.we-kopf > div:not(.we-tage-wahl) { flex: 1; min-width: 0; }
+.we-kopf h2 { font-size: 23px; font-weight: 870; line-height: 1.06; letter-spacing: -.025em; text-wrap: balance; hyphens: auto; }
+.we-daten { margin-top: 4px; font-size: 14px; line-height: 1.25; }
+.we-daten span:not(:last-child)::after { content: ", "; }
+.we-wovon { font-size: 17px; font-weight: 800; line-height: 1.15; }
+.we-notiz { width: max-content; max-width: 100%; margin-top: 4px; padding: 1px 7px; background: var(--papier); border: 2px solid var(--tusche); font-size: 13.5px; font-weight: 780; }
+.we-buch { margin-top: 2px; color: #5a4700; font-size: 13px; }
+.we-tage-wahl { display: flex; align-items: center; }
+.we-tage-wahl > span:first-child { padding-right: 7px; font-size: 13.5px; }
+.we .we-tage-wahl button { min-width: 55px; height: 40px; padding: 0 6px; background: #ffe98f; border: 2.5px solid var(--tusche); font-size: 14px; font-weight: 780; text-align: center; }
+.we .we-tage-wahl button + button { border-left: 0; }
+.we .we-tage-wahl [aria-pressed="true"] { background: var(--tusche); color: #fff; }
+.we .we-tage-wahl button:disabled { color: #8a7524; }
+.we-tage-wahl .we-warum { display: none; }
+.we-rezept-innen { display: flex; flex: 1; flex-direction: column; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: thin; }
+.we-spalten { display: flex; align-items: flex-end; justify-content: flex-end; padding: 7px var(--seite) 1px; color: var(--leise); font-size: 12.5px; line-height: 1.1; }
+.we-spalten > span { flex: none; width: 50px; text-align: center; }
+.we-spalten .we-tage-wahl { margin-right: auto; color: var(--tusche); }
+.we-zutaten { padding: 0 var(--seite) 6px !important; }
+.we-zutaten > li { display: flex; align-items: center; min-height: 48px; }
+.we-zutaten > li + li { border-top: 1.5px solid #ddd6c4; }
+.we-zutat { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 4px 0; }
+.we-zutat > .we-bild { width: 37px; height: 37px; }
+.we-zutat > span { min-width: 0; }
+.we-zutat b { display: block; font-size: 16.5px; font-weight: 800; line-height: 1.12; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.we-zutat span span { display: block; color: var(--leise); font-size: 13px; line-height: 1.2; }
+[data-state="fehlt"] .we-zutat span span { color: var(--warnt); }
+.we-haken { position: relative; flex: none; display: grid; place-items: center; width: 50px; height: 48px; padding: 0; color: #8f8a7b; font-size: 18px; font-weight: 800; text-align: center; }
+.we-haken::before { content: ""; position: absolute; left: 11px; top: 10px; width: 28px; height: 28px; border: 3px solid var(--tusche); box-sizing: border-box; background: #fff; clip-path: polygon(0 3%, 98% 0, 100% 97%, 2% 100%); }
+[data-state="vielleicht"] .we-haken:nth-of-type(2)::before { border-color: #a29c8b; }
+.we-haken > * { position: relative; } .we-haken { isolation: isolate; } .we-haken::before { z-index: -1; }
+.we-haken .we-bild { width: 31px; height: 31px; margin: -4px -4px 0 0; }
+.we-haken[aria-checked="true"]::before { background: var(--gruen); }
+.we-haken[aria-checked="true"]:last-child::before { background: var(--orange); }
+.we-alle { position: sticky; bottom: 0; z-index: 1; display: flex; flex: none; align-items: center; gap: 10px; width: calc(100% - 20px); min-height: 48px; margin: 2px 10px 9px !important; padding: 3px 12px 3px 10px; background: var(--orange) !important; border: 3px solid var(--tusche) !important; border-width: 3px 4px 5px 3px !important; font-size: 16.5px; font-weight: 820 !important; letter-spacing: -.01em; }
+.we-alle .we-bild { width: 36px; height: 36px; }
+.we-alle:active { transform: translate(1px, 2px); }
+.we-schritte { padding: 12px var(--seite) 18px; }
+.we-schritte h3 { margin-bottom: 7px; font-size: 18px; font-weight: 850; line-height: 1.1; letter-spacing: -.02em; }
+.we-schritte ol { counter-reset: schritt; }
+.we-schritte li { counter-increment: schritt; padding: 0 0 9px 30px; font-size: 16px; line-height: 1.36; text-wrap: pretty; }
+.we-schritte li::before { content: counter(schritt); position: absolute; left: 0; top: 0; font-size: 19px; font-weight: 870; line-height: 1.15; color: #d3391d; }
+.we-foto { display: block; width: 100%; max-height: 260px; margin-top: 4px; object-fit: cover; border: 3px solid var(--tusche); box-sizing: border-box; }
+.we .we-ohne { padding: 20px var(--seite) 24px; font-size: 16px; text-wrap: pretty; }
+.we-klein { bottom: auto; }
+
+/* Essen wir nicht */
+.we-liste .we-kopf { padding: 13px var(--seite) 12px; background: #ffb9a8; }
+.we-nie { display: grid; grid-template-columns: 1fr; padding: 4px var(--seite) 10px !important; }
+.we-nie > li { display: flex; align-items: center; min-height: 52px; border-bottom: 1.5px solid #ddd6c4; }
+.we-verbot { width: 26px; height: 26px; }
+.we .we-streng { color: var(--warnt); font-weight: 720; }
+
+/* Der Kühlschrank */
+.we-schrank { --karte: var(--schrank); position: absolute; inset: 0 0 var(--fuss) 0; transform: translateY(calc(100% + 240px)); transition: transform .4s cubic-bezier(.2, .8, .25, 1); }
+.we-da.we-steht .we-schrank { transform: none; }
+.we-koerper { position: absolute; inset: -12px 44px 8px 7px; display: flex; flex-direction: column; gap: 9px; padding: calc(132px + var(--oben, 0px)) 11px 11px; background: var(--schrank); border: 4px solid var(--tusche); border-width: 4px 6px 6px 4px; box-shadow: inset 7px 0 0 #a9c7b6, inset -7px 0 0 var(--schrank-tief); transition: opacity .18s; }
+.we-fach { display: flex; flex: var(--reihen) 1 0; flex-direction: column; min-height: 0; background: #e6eef0; border: 3px solid var(--tusche); }
+.we-fach[data-fach="vorrat"] { background: #ecd3a4; }
+.we-fach[data-zu] { flex: none; }
+.we-fach[data-fach="vorrat"]:not([data-zu]) { flex: 1 1 100%; }
+.we-waren { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: max-content; align-content: start; flex: 1; min-height: 0; padding: 3px 3px 0 !important; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; scrollbar-width: none; }
+.we-waren > li { border-bottom: 2.5px solid #9fb6bd; }
+.we-fach[data-fach="vorrat"] .we-waren > li { border-color: #b98c50; }
+.we .we-waren > li { display: flex; min-height: auto; }
+.we .we-ware { display: flex; flex-direction: column; align-items: center; width: 100%; padding: 3px 2px 3px; text-align: center; }
+.we-stelle { position: relative; display: block; }
+.we-stelle > .we-bild:first-child { width: 43px; height: 43px; }
+.we-stelle > i { position: absolute; right: -12px; top: -3px; color: #7c8b8f; font-size: 19px; font-weight: 850; line-height: 1; }
+.we-gelistet { position: absolute; right: -13px; top: -5px; width: 24px; height: 24px; }
+.we-ware b { font-size: 13.5px; font-weight: 800; line-height: 1.1; letter-spacing: -.012em; hyphens: auto; overflow-wrap: anywhere; }
+.we-menge { min-height: 14px; color: #4f5a5e; font-size: 12px; line-height: 1.2; }
+.we-fach[data-fach="vorrat"] .we-menge { color: #63491f; }
+.we-ware[data-state="fehlt"] .we-menge { color: var(--warnt); font-weight: 720; }
+.we-wofuer { display: flex; align-items: center; justify-content: center; gap: 2px; margin-top: auto; font-size: 12px; font-weight: 720; }
+.we-wofuer .we-bild { width: 21px; height: 21px; }
+.we-wofuer .we-bild:not(:first-child) { margin-left: 4px; }
+[data-viele="3"] .we-wofuer i { display: none; } [data-viele="3"] .we-wofuer .we-bild { margin: 0; }
+.we-fachname { display: flex; flex: none; align-items: baseline; justify-content: space-between; gap: 8px; padding: 2px 9px 3px; background: var(--papier); border-top: 3px solid var(--tusche); font-size: 13.5px; line-height: 1.25; }
+.we-fachname b { font-size: 15px; font-weight: 850; letter-spacing: -.01em; }
+.we-fach[data-fach="vorrat"] .we-fachname { background: var(--holz); }
+.we .we-griff { display: flex; align-items: center; width: 100%; min-height: 46px; padding: 0 10px 0 0; background: var(--papier); }
+.we-fach[data-fach="vorrat"] .we-griff { background: var(--holz); }
+.we-fach:not([data-zu]) .we-griff { border-top: 3px solid var(--tusche); }
+.we-griff .we-fachname { flex: 1; padding: 0 10px; background: none !important; border: 0; }
+.we-auf { width: 11px; height: 11px; margin: -6px 5px 0 2px; border: solid var(--tusche); border-width: 0 3.5px 3.5px 0; transform: rotate(45deg); }
+.we-fach:not([data-zu]) .we-auf { margin-top: 6px; transform: rotate(225deg); }
+.we-leer { padding: 16px 10px !important; font-size: 14.5px; }
+.we-tuer { position: absolute; right: 0; top: calc(176px + var(--oben, 0px)); width: 45px; }
+.we .we-zettel { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; width: 100%; padding: 15px 2px 7px; background: var(--papier); border: 3px solid var(--tusche); border-width: 3px 0 5px 3px; text-align: center; }
+.we-zettel::before { content: ""; position: absolute; left: 50%; top: -8px; width: 14px; height: 14px; margin-left: -9px; border: 2.5px solid var(--tusche); border-radius: 50%; background: #ff4f33; }
+.we-zettel .we-bild { width: 34px; height: 34px; }
+.we-zettel b { font-size: 21px; font-weight: 870; line-height: 1; }
+
+/* Am breiten Bildschirm: die Woche in einer Reihe, am Ende Kühlschrank und Einkauf. Solange nur sie daliegt, bleibt die Platte niedrig, und die Küche darüber ist zu sehen. */
+.we-quer { --kante: 33.6%; --rand: max(40px, calc(50% - 920px)); --luecke: 18px; --fuss: 112px; }
+.we-quer .we-flaeche { top: 32px; display: grid; grid-template-rows: minmax(0, 1.72fr) minmax(0, 1fr); gap: 24px; }
+.we-quer { --tief: 24.5%; }
+.we-da.we-quer:is([data-view="woche"], [data-view="vorschlag"], [data-view="umhaengen"]) .we-platte { transform: translateY(var(--tief)); }
+.we-quer:is([data-view="woche"], [data-view="vorschlag"], [data-view="umhaengen"]) .we-flaeche { bottom: calc(var(--fuss) + var(--tief)); }
+.we-quer .we-woche { grid-row: 1 / 3; grid-template: repeat(2, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr)) minmax(0, 1.1fr); }
+.we-quer .we-woche > li { grid-row: 1 / 3; }
+.we-quer .we-woche > .we-kuehl { grid-area: 1 / 8; } .we-quer .we-woche > .we-einkauf { grid-area: 2 / 8; }
+.we-quer[data-view="ideen"] .we-woche { grid-row: 1; grid-template: minmax(0, 1fr) / repeat(7, minmax(0, 1fr)); } .we-quer[data-view="ideen"] .we-woche > li { grid-row: 1; }
+.we-quer .we-ideen { grid-row: 2; flex-direction: row; gap: 18px; }
+.we-quer .we-ideen > li { max-height: none; } .we-quer .we-ideen > .we-rest { flex: 0 1 19%; height: auto; }
+.we-quer .we-tag { padding: 11px 10px 13px; }
+.we-quer .we-wann { height: 27px; padding: 0 5px; font-size: 22px; } .we-quer .we-wann i { font-size: 17px; } .we-quer .we-wann .we-dazu { font-size: 14.5px; }
+.we-quer .we-tag > .we-bild:not(.we-haus) { margin: 4px 0 8px; max-height: 158px; }
+.we-quer .we-name { font-size: 19px; line-height: 1.14; margin-top: auto; min-height: 2.28em; } .we-quer .we-tag[data-lang] .we-name { font-size: 18px; } .we-quer .we-name:has(+ .we-davon) { min-height: 0; } .we-quer .we-davon { min-height: 1.3em; font-size: 16px; }
+.we-tag:has(> .we-haus, .we-dazu) .we-zwei { top: 44%; } .we-quer .we-zwei { right: 12px; top: 12px; font-size: 14.5px; padding: 3px 8px; } .we-quer .we-haus { right: 10px; top: 8px; width: 26px; height: 26px; }
+.we-quer .we-kachel { flex-direction: row; justify-content: flex-start; gap: 8px; padding: 8px; text-align: left; }
+.we-quer .we-kachel > .we-bild { flex: none; width: min(72px, 70cqh, 28cqw); height: auto; margin: 0; }
+.we-quer .we-kachel .we-worte { flex: 1; min-width: 0; } .we-quer .we-kachel b { font-size: clamp(13px, 10cqw, 20px); } .we-quer .we-zeile { font-size: clamp(12.5px, 8.5cqw, 16px); margin-top: 2px; }
+.we-quer .we-idee { gap: 18px; padding: 10px 20px 10px 16px; } .we-quer .we-idee > .we-bild { width: min(128px, 90cqh); }
+.we-quer .we-idee b { font-size: 23px; } .we-quer .we-grund { font-size: 16px; margin: 5px 0 7px; } .we-quer .we-idee .we-zeile { font-size: 15.5px; }
+.we-quer .we-rest .we-idee { padding-left: 10px; gap: 12px; } .we-quer .we-rest .we-idee > .we-bild { width: min(86px, 70cqh); margin: 0; } .we-quer .we-rest .we-idee b { font-size: 19px; } .we-quer .we-rest .we-grund { font-size: 15px; }
+/* Auf einer niedrigen Karte rückt alles zusammen, damit nichts übersteht. */
+@container (max-height: 132px) { .we .we-idee b { font-size: 17px; } .we .we-idee .we-grund { margin: 2px 0; font-size: 13.5px; line-height: 1.18; } .we .we-idee .we-zeile { font-size: 13px; } .we .we-rest .we-idee b { font-size: 16px; } }
+@container (max-height: 92px) { .we .we-idee b { font-size: 16px; } .we .we-idee .we-grund { margin: 1px 0; font-size: 12.5px; line-height: 1.12; } .we .we-idee .we-zeile { font-size: 12px; } }
+@media (hover: hover) { .we-karte:not(:disabled, .we-hand):hover { transform: translateY(-4px); } .we-karte[data-look="gewaehlt"]:hover { transform: translateY(-5px) rotate(1.6deg); } .we-zutat:hover b, .we-griff:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; } .we-haken:hover::before { background: #fff3c9; } .we-alle:hover { background: #ffb56f !important; } }
+
+.we-quer .we-rezept { --seite: 22px; inset: -12px 8.5% -6px; flex-direction: row; }
+.we-quer .we-rezept > .we-kopf { flex-direction: column; justify-content: center; gap: 10px; width: 25%; padding: 18px 20px; border: 0; border-right: 4px solid var(--tusche); text-align: center; box-sizing: border-box; }
+.we-quer .we-kopf > .we-bild { width: 218px; height: auto; max-height: 50%; flex: 0 1 218px; min-height: 90px; }
+.we-quer .we-kopf > div:not(.we-tage-wahl) { flex: none; max-width: 100%; }
+.we-quer .we-kopf h2 { font-size: 31px; } .we-quer .we-daten { font-size: 17px; } .we-quer .we-buch { font-size: 15px; } .we-quer .we-notiz { margin-inline: auto; font-size: 16px; }
+.we-quer .we-tage-wahl { display: grid; grid-template-columns: 95px 95px; margin-top: 6px; } .we-quer .we-tage-wahl > span:first-child { grid-column: 1 / 3; padding: 0 0 2px; font-size: 15px; } .we-quer .we-tage-wahl button { font-size: 16px; } .we-quer .we-tage-wahl .we-warum { display: block; grid-column: 1 / 3; margin-top: 4px; font-size: 14px; line-height: 1.2; }
+.we-quer .we-rezept-innen { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); overflow: hidden; }
+.we-quer .we-mit-schritten .we-rezept-innen { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.we-quer .we-rollt { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.we-quer .we-schritte { grid-column: 2; grid-row: 1 / 3; padding: 18px 26px 18px 24px; border-left: 2px solid #ddd6c4; } .we-quer .we-schritte h3 { font-size: 22px; } .we-quer .we-schritte li { font-size: 17.5px; padding-bottom: 12px; }
+.we-quer .we-spalten { padding-top: 14px; font-size: 14.5px; } .we-quer .we-spalten > span, .we-quer .we-haken { width: 66px; } .we-quer .we-zutaten > li { min-height: 56px; } .we-quer .we-haken::before { left: 19px; }
+.we-quer .we-zutat b { font-size: 18.5px; } .we-quer .we-zutat span span { font-size: 15px; } .we-quer .we-zutat > .we-bild { width: 42px; height: 42px; }
+.we-quer .we-alle { position: static; width: auto; margin: 6px 18px 14px !important; font-size: 18px; }
+.we-quer .we-klein { inset-inline: 26%; bottom: 16%; } .we-quer .we-klein > .we-kopf { width: 46%; } .we.we-quer .we-ohne { align-self: center; padding: 26px 34px; font-size: 20px; }
+.we-quer .we-liste { inset-inline: 24%; } .we-quer .we-liste > .we-kopf { width: 30%; }
+.we-quer .we-nie { grid-template-columns: 1fr 1fr; column-gap: 34px; align-content: start; overflow-y: auto; padding: 12px 22px !important; }
+
+.we-quer .we-schrank { inset: 0 0 var(--fuss); }
+.we-quer .we-koerper { inset: 16px 30.5% 6px 27.5%; gap: 11px; padding: 16px 18px 16px; }
+.we-quer .we-fach { flex: 1 1 0; } .we-quer .we-fach[data-fach="vorrat"]:not([data-zu]) { flex: 1.35 1 0; }
+.we-quer .we-waren { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); scrollbar-width: thin; }
+.we-quer .we-stelle > .we-bild:first-child { width: 54px; height: 54px; } .we-quer .we-ware b { font-size: 15px; } .we-quer .we-menge { font-size: 13.5px; } .we-quer .we-wofuer { font-size: 13.5px; } .we-quer .we-wofuer .we-bild { width: 24px; height: 24px; }
+.we-quer .we-fachname { padding: 4px 13px 5px; font-size: 15.5px; } .we-quer .we-fachname b { font-size: 18px; }
+.we-quer .we-tuer { left: 69.500%; right: auto; top: 86px; bottom: 80px; width: 25%; padding: 30px 30px; box-sizing: border-box; background: #eef3f4; border: 4px solid var(--tusche); border-width: 5px 7px 6px 4px; box-shadow: inset 0 0 0 13px var(--schrank); transform: perspective(1500px) rotateY(22deg); transform-origin: 0 50%; }
+.we-quer .we-zettel { align-items: stretch; padding: 24px 22px 18px; border-width: 3px 5px 6px 3px; text-align: left; box-shadow: 5px 6px 0 #b6c6ca; }
+.we-quer .we-zettel b { width: max-content; padding: 0 8px 3px; margin-left: -8px; background: var(--sonne); font-size: 24px; }
+.we-punkte { display: block; margin-top: 8px; } .we-punkte > span { display: flex; align-items: center; gap: 10px; padding: 3px 0; font-size: 17px; } .we-punkte .we-bild { width: 30px; height: 30px; }
+
+/* Solange der Plan offen ist: Zimmer oben nicht beschriftet, Antworten in einem festen Streifen */
+.wo.we-offen .wo-kopf { opacity: 0; } .wo.we-offen .wo-kopf button { pointer-events: none; }
+.wo.we-offen .wo-sag { color: var(--tusche); } .wo.we-offen .wo-sag::after { opacity: 1; }
+.wo.we-offen .wo-sag::before { inset: -3px -5px -6px -3px; height: auto; background: var(--tusche); clip-path: polygon(.4% 2%, 99.4% 0, 100% 97%, 1% 100%); } .wo.we-offen .wo-sag input { padding-left: 14px; }
+.wo.we-offen:not(.wo-quer) .wo-antworten { bottom: calc(71px + var(--unten)); min-height: 103px; row-gap: 10px; align-content: center; }
+
+/* Neben dem offenen Kühlschrank ist links nur ein Streifen frei. */
+.wo.we-offen.wo-quer:has(.we-steht) .wo-blase { max-width: calc(27.2vw - 30px); }
+
+/* Antworten mit dem Bild eines Gerichts oder einer Zutat, auch ausserhalb des Plans */
+.wo .wo-antwort[data-bild] { min-height: 58px; }
+.wo .wo-antwort[data-bild] .wo-bild { width: 62px; background: none; border: 0; clip-path: none; }
+.wo .wo-antwort[data-bild] .wo-bild svg { width: 52px; height: 52px; }
+.wo .wo-antwort[data-bild="ware"] .wo-bild svg { width: 42px; height: 42px; }
+/* Am Telefon stehen drei und mehr davon in zwei Spalten, was übrig bleibt, in der Mitte. */
+.wo:not(.wo-quer) .wo-antworten:has([data-bild] ~ [data-bild] ~ [data-bild]) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 0 13px; }
+.wo:not(.wo-quer) .wo-antworten:has([data-bild] ~ [data-bild] ~ [data-bild]) .wo-antwort { gap: 5px; padding-right: 6px; font-size: 15.5px; line-height: 1.14; text-align: left; text-wrap: balance; }
+.wo:not(.wo-quer) .wo-antworten:has([data-bild] ~ [data-bild] ~ [data-bild]) .wo-antwort:last-child:nth-child(odd) { grid-column: 1 / -1; justify-self: center; gap: 8px; padding-right: 14px; }
+.wo:not(.wo-quer) .wo-antwort[data-bild] { min-height: 54px; } .wo:not(.wo-quer) .wo-antworten .wo-antwort[data-bild] .wo-bild { width: 48px; }
+.wo:not(.wo-quer) .wo-antwort[data-bild] .wo-bild svg { width: 42px; height: 42px; } .wo:not(.wo-quer) .wo-antwort[data-bild="ware"] .wo-bild svg { width: 34px; height: 34px; }
+
+/* Frisch aufgelegt: Die Karten fallen nacheinander aufs Holz. */
+.we-frisch :is(.we-woche, .we-ideen) > li { animation: we-faellt .3s cubic-bezier(.2, .8, .3, 1.1) backwards; }
+.we-frisch > li:nth-child(1) { animation-delay: 0s; }
+.we-frisch :is(.we-woche, .we-ideen) > li:nth-child(2) { animation-delay: .03s; } .we-frisch :is(.we-woche, .we-ideen) > li:nth-child(3) { animation-delay: .06s; } .we-frisch :is(.we-woche, .we-ideen) > li:nth-child(4) { animation-delay: .09s; } .we-frisch :is(.we-woche, .we-ideen) > li:nth-child(5) { animation-delay: .12s; } .we-frisch :is(.we-woche, .we-ideen) > li:nth-child(6) { animation-delay: .15s; } .we-frisch :is(.we-woche, .we-ideen) > li:nth-child(n + 7) { animation-delay: .18s; }
+.we-frisch .we-rezept { animation: we-hebt .26s cubic-bezier(.2, .8, .3, 1) backwards; }
+@keyframes we-faellt { from { opacity: 0; transform: translateY(-16px) scale(1.04); } }
+@keyframes we-hebt { from { opacity: 0; transform: translateY(34px); } }
+@media (prefers-reduced-motion: reduce) { .we-platte, .we-schrank { transition: none !important; } }

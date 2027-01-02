@@ -3,10 +3,15 @@ import "server-only";
 import { ideaById, settleIdea } from "@/lib/alltag";
 import type { ArticleInput } from "@/lib/artikel";
 import * as aufgaben from "@/lib/aufgaben";
+import type { Area } from "@/lib/bereich";
 import type { RoutineInput, TaskInput } from "@/lib/eingabe";
+import { rememberBought, takeBackMeal } from "@/lib/essen-handeln";
 import * as haushalt from "@/lib/haushalt";
 import { loadToday } from "@/lib/heute";
+import { takeBackHobby } from "@/lib/hobby";
 import type { PlanItem } from "@/lib/plan";
+import { changeMail } from "@/lib/post-ablage";
+import { recallReply, takeBackMail } from "@/lib/post-handeln";
 import { dismissals } from "@/lib/vorschlag";
 import { addDays, enumerate, isTime, nowLocal, postponeTime, relativeDay } from "@/lib/zeit";
 import type { Receipt, Undo } from "@/lib/zurueck";
@@ -38,7 +43,8 @@ const before = ({ id, title, day, time }: PlanItem): Undo => ({ was: "aufgabe", 
 
 // --- Aufgaben ----------------------------------------------------------------
 
-export function create(input: TaskInput): Outcome {
+/** `area` nur, wenn klar ist, wozu es gehört. Sonst wird vermutet (`bereich.ts`). */
+export function create(input: TaskInput & { area?: Area }): Outcome {
   const id = aufgaben.createTask(input);
   const { day: today } = nowLocal();
   const when = input.day ? `${relativeDay(input.day, today)}${input.time ? ` um ${input.time}` : ""}: ` : "";
@@ -126,6 +132,18 @@ export function edit(id: string, input: TaskInput): Outcome {
   return done(`${quote(input.title)} geändert`, before(item));
 }
 
+const BELONGS: Record<Area, string> = { work: "zur Arbeit", home: "nach Hause", hobby: "zu den Hobbys" };
+/** Wozu etwas gehört. Bei einer Routine gilt es für alle ihre Tage. */
+export function belong(source: string, id: string, area: Area): Outcome {
+  if (source === "haushalt") return failed("Was aus dem Haushalt kommt, gehört immer nach Hause.");
+  const routineId = source === "routine" ? id : aufgaben.routineOf(id);
+  const item = routineId === null ? aufgaben.taskById(id) : aufgaben.listRoutines().find((routine) => routine.id === routineId);
+  if (!item) return failed(GONE);
+  const of = routineId === null ? "task" : "routine";
+  aufgaben.setArea(of, item.id, area);
+  return done(`${quote(item.title)} gehört jetzt ${BELONGS[area]}`, { was: "bereich", of, id: item.id, area: item.area ?? null });
+}
+
 /** Feierabend: Bis morgen ist Ruhe. Oder doch noch einmal auf. */
 export function closeDay(closed: boolean): Outcome {
   aufgaben.setClosed(nowLocal().day, closed);
@@ -134,7 +152,7 @@ export function closeDay(closed: boolean): Outcome {
 
 // --- Routinen ----------------------------------------------------------------
 
-export function startRoutine(input: RoutineInput): Outcome {
+export function startRoutine(input: RoutineInput & { area?: Area }): Outcome {
   const id = aufgaben.createRoutine(input, nowLocal().day);
   return done(`Neue Routine: ${input.title}`, { was: "routine", id, active: false });
 }
@@ -199,11 +217,34 @@ export async function clearCart(): Promise<Outcome> {
   const cart = (await articles())?.cart ?? [];
   if (cart.length === 0) return failed("Im Wagen liegt nichts.");
   if (!(await haushalt.clearCart())) return failed(REFUSED);
+  rememberBought(cart.map(({ name }) => name));
   return done(cart.length === 1 ? `${cart[0].name} eingekauft` : `${cart.length} Dinge eingekauft`, {
     was: "artikel",
     items: cart.map(({ name, amount }) => ({ name, amount })),
     cart: true,
   });
+}
+
+// --- Essen -------------------------------------------------------------------
+
+/** Was mit dem Essensplan geschieht, steht in `essen-handeln.ts`. */
+export { allowFood, avoidFood, changeIngredient, clearDay, declineMeals, markStock, planLeftover, planMeal, planWeek, restMeals, swapDays } from "@/lib/essen-handeln";
+
+// --- Hobbys ------------------------------------------------------------------
+
+/** Was mit den Hobbys geschieht, steht in `hobby.ts`. */
+export { declineSport, didHobby, dropHobby, judgeIdea, passIdea, startSport, tryIdea, undoHobby } from "@/lib/hobby";
+
+// --- Post --------------------------------------------------------------------
+
+/** Was mit Mails geschieht, steht in `post-handeln.ts`. */
+export { always, answerFamily, answerQuestion, bringBack, forgetRule, later as laterMail, never, protect, protectSender, putIn, queueReply, saveDraft, setFamilyNames, settle, trash } from "@/lib/post-handeln";
+
+/** Aus einer Mail wird eine Aufgabe. Den Titel hat der Nutzer bestätigt; erst als Aufgabe ist er auch für Claude sichtbar. */
+export function taskFromMail(mailId: string, input: TaskInput): Outcome {
+  const outcome = create(input);
+  if (outcome.ok && outcome.undo?.was === "aufgabe-weg") changeMail(mailId, { taskId: outcome.undo.id });
+  return outcome;
 }
 
 // --- Zurücknehmen ------------------------------------------------------------
@@ -251,6 +292,17 @@ export async function takeBack(undo: Undo): Promise<Outcome> {
       if (undo.active) aufgaben.resumeRoutine(undo.id, day);
       else aufgaben.endRoutine(undo.id);
       break;
+    case "bereich":
+      aufgaben.setArea(undo.of, undo.id, undo.area);
+      break;
+    case "post":
+      return takeBackMail(undo);
+    case "post-versand":
+      return recallReply(undo.id);
+    case "essen":
+      return takeBackMeal(undo);
+    case "hobby":
+      return takeBackHobby(undo);
   }
   return ok ? done("Zurückgenommen") : failed(REFUSED);
 }

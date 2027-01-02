@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { shelves, wareFor } from "@/lib/ware";
+import { shelfFor, shelves, wareFor } from "@/lib/ware";
 
 describe("wareFor", () => {
   it("fällt nicht auf Wörter im Wort herein", () => {
@@ -30,4 +30,15 @@ it("ordnet die Fächer wie im Laden", () => {
   const article = (name: string, category: string) => ({ id: name, name, amount: null, category, since: null });
   const found = shelves([article("a", "Drogerie"), article("b", "Obst & Gemüse"), article("c", "Baumarkt"), article("d", "Drogerie")]);
   expect(found.map(({ name, articles }) => [name, articles.length])).toEqual([["Obst & Gemüse", 1], ["Drogerie", 2], ["Baumarkt", 1]]);
+});
+
+it("sortiert nach dem Namen, was ohne Fach auf der Liste steht", () => {
+  const expected: Record<string, string> = {
+    Kochschinken: "Kühlregal", Fischstäbchen: "Tiefkühl", Nudeln: "Trocken & Vorrat", Zwiebel: "Obst & Gemüse", Schnittlauch: "Obst & Gemüse", Kartoffeln: "Obst & Gemüse", Zitrone: "Obst & Gemüse",
+    Kidneybohnen: "Trocken & Vorrat", "Gehackte Tomaten": "Trocken & Vorrat", Mais: "Trocken & Vorrat", Reis: "Trocken & Vorrat", Semmelbrösel: "Trocken & Vorrat", Brot: "Trocken & Vorrat",
+    Leckerli: "Hundi", Klopapier: "Drogerie", Spülmittel: "Haushalt", Xyz: "Sonstiges",
+  };
+  expect(Object.fromEntries(Object.keys(expected).map((name) => [name, shelfFor(name, "Sonstiges")]))).toEqual(expected);
+  expect(shelfFor("Milch", "Baumarkt")).toBe("Baumarkt");
+  expect(shelfFor("Tomaten", "")).toBe("Obst & Gemüse");
 });

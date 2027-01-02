@@ -1,7 +1,10 @@
-import { addDays, formatDay, mondayOf, weekday } from "@/lib/zeit";
+import { addDays, formatDay, weekday } from "@/lib/zeit";
+import { weekOf } from "@/lib/zettel";
 import { canvas, type Atlas } from "@/wohnung/bilder";
 import { FONT, INK, note, PAPER, RED, wrap, write } from "@/wohnung/bogen";
 import { brush } from "@/wohnung/pinsel";
+import { paintLetterSign } from "@/wohnung/post-schilder";
+import { paintScreenSign } from "@/wohnung/projekt-schirme";
 import type { HomeState, RoomName, Slip } from "@/wohnung/vertrag";
 
 /**
@@ -149,12 +152,12 @@ export function paintWeek(sheet: HTMLCanvasElement, today: string, monday: strin
 }
 
 /** Der breite Schirm im Gaming-Zimmer: links die Serie als Zahl, rechts die letzten fünf Wochen als Feld, über das er läuft. */
-export function paintScreen(sheet: HTMLCanvasElement, { streak: { days, grid }, routines, now }: Pick<HomeState, "streak" | "routines" | "now">, time: number) {
-  const c = sheet.getContext("2d")!, w = 1024, h = 486, mine = routines.filter(({ day }) => day === now.day), due = mine.length, done = mine.filter((slip) => slip.done).length;
+export function paintScreen(sheet: HTMLCanvasElement, { streak: { weeks, grid }, routines, now }: Pick<HomeState, "streak" | "routines" | "now">, time: number) {
+  const c = sheet.getContext("2d")!, w = 1024, h = 486, mine = routines.filter(({ day, area }) => day === now.day && area === "hobby"), due = mine.length, done = mine.filter((slip) => slip.done).length;
   c.setTransform(sheet.width / w, 0, 0, sheet.height / h, 0, 0);
   c.fillStyle = "#1b1446"; c.fillRect(0, 0, w, h);
   c.fillStyle = "#2a1f6b"; for (let y = 0; y < h; y += 12) c.fillRect(0, y, w, 2);
-  write(c, String(days), 44, h - 108, { size: 200, weight: 850, color: "#ffffff", room: 350 }); write(c, days === 1 ? "Tag in Folge" : "Tage in Folge", 50, h - 46, { size: 46, weight: 700, color: "#4fe6ff" });
+  write(c, String(weeks), 44, h - 108, { size: 200, weight: 850, color: "#ffffff", room: 350 }); write(c, weeks === 1 ? "Woche in Folge" : "Wochen in Folge", 50, h - 46, { size: 44, weight: 700, color: "#4fe6ff", room: 370 });
   write(c, due === 0 ? "Heute frei" : `Heute ${done} von ${due}`, 50, 72, { size: 44, weight: 700, color: "#ff9edb" });
   const x0 = 436, y0 = 92, s = 66, gap = 10, last = grid.length - 1, at = (n: number): readonly [number, number] => [x0 + (n % 7) * (s + gap), y0 + Math.floor(n / 7) * (s + gap)];
   WEEKDAYS.forEach((name, n) => write(c, name.slice(0, 2), x0 + n * (s + gap) + 12, 70, { size: 34, weight: 700, color: "#9a86f0" }));
@@ -167,7 +170,7 @@ export function paintScreen(sheet: HTMLCanvasElement, { streak: { days, grid }, 
   const todayAt = Math.min(last, grid.reduce<number>((last, share, n) => (share === null ? last : n), -1));
   if (todayAt >= 0 && done < due) { const [x, y] = at(todayAt); c.strokeStyle = Math.sin(time * 5) > -0.3 ? "#ff5fc0" : "#b0418a"; c.lineWidth = 8; c.strokeRect(x + 4, y + 4, s - 8, s - 8); }
   // Er läuft seine Serie ab.
-  const long = Math.max(1, Math.min(days, last)), run = Math.max(0, todayAt - long + 1) + ((time * 2.2) % long), [x1, y1] = at(Math.min(last, Math.floor(run))), x = x1 + s / 2, y = y1 + 14 - Math.sin((run % 1) * Math.PI) * 24;
+  const long = Math.max(1, Math.min(weeks * 7, todayAt + 1)), run = Math.max(0, todayAt - long + 1) + ((time * 2.2) % long), [x1, y1] = at(Math.min(last, Math.floor(run))), x = x1 + s / 2, y = y1 + 14 - Math.sin((run % 1) * Math.PI) * 24;
   c.fillStyle = RED; c.fillRect(x - 17, y, 34, 36); c.fillStyle = INK; c.fillRect(x - 13, y + 5, 26, 15); c.fillStyle = "#ffe9df"; c.fillRect(x - 7, y + 8, 5, 8); c.fillRect(x + 4, y + 8, 5, 8); c.fillStyle = INK; c.fillRect(x - 17, y - 7, 6, 8); c.fillRect(x + 11, y - 7, 6, 8);
 }
 
@@ -189,20 +192,23 @@ export function paintPaper(sheet: HTMLCanvasElement, day: string, { title, sourc
 
 /** Was oben bei den Zimmern steht: gross eine Zahl, klein daneben in zwei Zeilen, was sie sagt. Ohne Zahl ist `big` leer. `spoken` ist der ganze Satz zum Vorlesen. */
 export type Title = { big: string; top: string; low: string; spoken: string };
-export function titleOf(room: RoomName, { now: { day }, shopping, calendar, streak }: Pick<HomeState, "now" | "shopping" | "calendar" | "streak">): Title {
+export function titleOf(room: RoomName, state: Pick<HomeState, "now" | "today" | "shopping" | "calendar" | "streak">): Title {
+  const { now: { day }, shopping, streak } = state;
   const title = (count: number, top: string, low: string): Title => ({ big: count > 0 ? String(count) : "", top, low, spoken: [count > 0 ? count : "", top, low].filter(Boolean).join(" ") });
   if (room === "heute") return { big: String(dayOf(day)), top: WEEKDAYS[weekday(day) - 1], low: MONTHS[Number(day.slice(5, 7)) - 1], spoken: formatDay(day) };
   if (room === "kueche") { const { length } = shopping.open; return shopping.status !== "da" ? title(0, "Einkauf", "") : length === 0 ? title(0, "Alles da", "") : length === 1 ? title(1, "Sache", "fehlt") : title(length, "Sachen", "fehlen"); }
-  if (room === "gaming") return streak.days === 0 ? title(0, "Routinen", "") : title(streak.days, streak.days === 1 ? "Tag" : "Tage", "in Folge");
-  // Was an der Wochentafel noch offen hängt.
-  const monday = mondayOf(day), sunday = addDays(monday, 6), open = calendar.filter((one) => one.day >= monday && one.day <= sunday).flatMap(({ slips }) => slips).filter(({ done, routine }) => !done && !routine).length;
+  if (room === "gaming") return streak.weeks === 0 ? title(0, "Hobbys", "") : title(streak.weeks, streak.weeks === 1 ? "Woche" : "Wochen", "in Folge");
+  if (room === "post" || room === "projekte") return title(0, room === "post" ? "Post" : "Projekte", "");
+  // Was von der Arbeitswoche noch offen ist, so wie es unten im Kasten steckt.
+  const open = weekOf(state).reduce((sum, one) => sum + one.open, 0);
   return title(open, open === 0 ? "Nichts offen" : "Zettel offen", "diese Woche");
 }
 
 /** Ein Zeichen für ein Zimmer: das Ding auf einem breiten Pinselzug in der Farbe des Zimmers. */
-export function paintSign(atlas: Atlas, name: "topf" | "sonne" | "laptop" | "pad", color: string, on: boolean) {
+export type RoomSign = "topf" | "sonne" | "laptop" | "pad" | "brief" | "schirm";
+export function paintSign(atlas: Atlas, name: RoomSign, color: string, on: boolean) {
   const sheet = canvas(192, 168), c = sheet.getContext("2d")!;
   if (on) brush(c, [[6, 104], [90, 92], [188, 98]], { width: 112, color, seed: 6, dry: 0.84 });
-  atlas.draw(c, name, 96, 84, on ? 140 : 128);
+  if (name === "brief") paintLetterSign(c, 96, 84, on ? 140 : 128); else if (name === "schirm") paintScreenSign(c, 96, 84, on ? 146 : 132); else atlas.draw(c, name, 96, 84, on ? 140 : 128);
   return sheet;
 }

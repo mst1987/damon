@@ -1,20 +1,19 @@
 import "server-only";
 
+import { LEAD, MAX_STORIES, NEARBY, orderSections, SECTIONS, sectionStories, type Choice, type Feed, type Paper } from "@/lib/zeitung-regeln";
 import type { Headline } from "@/wohnung/vertrag";
 
 /**
- * Was in der Zeitung steht, die Damon auf der Couch liest: die öffentlichen
- * Feeds von Tagesschau (RSS) und WDR (Atom). Gefragt wird nur vom Server aus und
- * ohne jede Angabe zur Person. Die Texte bleiben, wie die Redaktion sie schrieb;
- * weg kommt nur, was kein Text ist. Fällt alles aus, ist die Zeitung leer.
+ * Was in der Zeitung steht: die öffentlichen Feeds von Tagesschau, Sportschau,
+ * WDR, heise online und Golem. `loadNews` ist die kurze Auswahl, die Damon auf
+ * der Couch liest, `loadPaper` die ganze Zeitung mit ihren Rubriken
+ * (`zeitung-regeln.ts`). Gefragt wird nur vom Server aus und ohne jede Angabe
+ * zur Person. Die Texte bleiben, wie die Redaktion sie schrieb; weg kommt nur,
+ * was kein Text ist. Fällt alles aus, ist die Zeitung leer.
  */
 
-type Feed = { source: string; url: string };
-const FEEDS: readonly Feed[] = [
-  { source: "Tagesschau", url: "https://www.tagesschau.de/index~rss2.xml" },
-  // Köln, Bonn, Leverkusen und Umgebung. Einen eigenen Feed nur für Köln gibt es nicht.
-  { source: "WDR", url: "https://www1.wdr.de/nrw/rheinland/uebersicht-rheinland-100.feed" },
-];
+/** Was Damon auf der Couch liest. */
+const FEEDS: readonly Feed[] = [LEAD, NEARBY];
 
 export const MAX_NEWS = 12;
 /** Auf zwei Meldungen aus der Welt kommt eine von nebenan. */
@@ -25,6 +24,8 @@ const RETRY_MS = 60_000;
 /** Länger ist eine alte Zeitung nicht besser als keine. */
 const STALE_MS = 3 * 60 * 60_000;
 const TIMEOUT_MS = 6000;
+/** Liegt noch etwas von vorhin da, wartet niemand länger auf Neues. */
+const PATIENCE_MS = 2000;
 const MAX_BYTES = 2_000_000;
 const MAX_ENTRIES = 120;
 
@@ -49,6 +50,8 @@ export function plainText(raw: string): string {
   const cdata = /^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/.exec(raw);
   return decode(
     (cdata ? cdata[1] : decode(raw))
+      // Golem hängt seine Schlagworte an: eine Klammer, in der nur Verweise stehen.
+      .replace(/\((?:\s*<a\b[^>]*>[^<]*<\/a>\s*,?)+\)/gi, " ")
       .replace(/<(script|style)\b[\s\S]*?(?:<\/\1\s*>|$)/gi, " ")
       .replace(/<\/?[a-z!][^>]*>/gi, " ")
   )
@@ -118,34 +121,58 @@ export function mixNews(feeds: readonly (readonly Headline[])[], now: number): H
 
 // --- Holen -------------------------------------------------------------------
 
-async function fetchFeed({ source, url }: Feed): Promise<Headline[]> {
+/** Die meisten schreiben UTF-8, Golem nicht. Was gilt, sagt die Antwort oder die erste Zeile. */
+async function textOf(response: Response): Promise<string> {
+  const bytes = new Uint8Array(await response.arrayBuffer()).subarray(0, MAX_BYTES), head = new TextDecoder("latin1").decode(bytes.subarray(0, 200));
+  const name = /charset=["']?([\w-]+)/i.exec(response.headers.get("content-type") ?? "")?.[1] ?? /encoding=["']([\w-]+)/i.exec(head)?.[1] ?? "utf-8";
   try {
-    const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) });
-    if (!response.ok) throw new Error(`Antwort ${response.status}`);
-    return parseFeed(await response.text(), source);
-  } catch (error) {
-    console.error(`nachrichten (${source}):`, (error as Error).message);
-    return [];
+    return new TextDecoder(name).decode(bytes);
+  } catch {
+    return new TextDecoder().decode(bytes);
   }
 }
 
 type Shelf = { news: Headline[]; loaded: number; tried: number; loading: Promise<void> | null };
-const shared = globalThis as unknown as { damonNachrichten?: Shelf };
+/** Jeder Feed hat sein eigenes Fach: Die Couch und die grosse Zeitung holen ihn nur einmal. */
+const shared = globalThis as unknown as { damonFeeds?: Map<string, Shelf> };
 
-async function restock(shelf: Shelf): Promise<void> {
-  const news = mixNews(await Promise.all(FEEDS.map(fetchFeed)), Date.now());
-  if (news.length > 0) Object.assign(shelf, { news, loaded: Date.now() });
-  shelf.loading = null;
+async function restock(shelf: Shelf, { source, url }: Feed): Promise<void> {
+  try {
+    const response = await fetch(url, { cache: "no-store", headers: { "User-Agent": "news-reader" }, signal: AbortSignal.timeout(TIMEOUT_MS) });
+    if (!response.ok) throw new Error(`Antwort ${response.status}`);
+    const news = parseFeed(await textOf(response), source);
+    if (news.length > 0) Object.assign(shelf, { news, loaded: Date.now() });
+  } catch (error) {
+    console.error(`nachrichten (${source}):`, (error as Error).message);
+  } finally {
+    shelf.loading = null;
+  }
 }
 
-/** Höchstens zwölf Meldungen. Geholt wird erst, wenn jemand fragt, und dann für eine Viertelstunde. */
-export async function loadNews(): Promise<Headline[]> {
-  const shelf = (shared.damonNachrichten ??= { news: [], loaded: 0, tried: 0, loading: null });
-  const now = Date.now();
+/** Die Meldungen eines Feeds, gereiht wie von der Redaktion. Geholt wird erst, wenn jemand fragt, und dann für eine Viertelstunde. */
+async function loadFeed(feed: Feed): Promise<readonly Headline[]> {
+  const shelves = (shared.damonFeeds ??= new Map());
+  if (!shelves.has(feed.url)) shelves.set(feed.url, { news: [], loaded: 0, tried: 0, loading: null });
+  const shelf = shelves.get(feed.url)!, now = Date.now(), usable = () => Date.now() - shelf.loaded < STALE_MS;
   if (!shelf.loading && now - shelf.loaded > FRESH_MS && now - shelf.tried > RETRY_MS) {
     shelf.tried = now;
-    shelf.loading = restock(shelf);
+    shelf.loading = restock(shelf, feed);
   }
-  await shelf.loading;
-  return Date.now() - shelf.loaded < STALE_MS ? shelf.news : [];
+  if (shelf.loading) await (usable() ? Promise.race([shelf.loading, new Promise<void>((resolve) => setTimeout(resolve, PATIENCE_MS))]) : shelf.loading);
+  return usable() ? shelf.news : [];
+}
+
+/** Höchstens zwölf Meldungen für die Couch. */
+export async function loadNews(): Promise<Headline[]> {
+  return mixNews(await Promise.all(FEEDS.map(loadFeed)), Date.now());
+}
+
+/** Die ganze Zeitung, die Lieblingsrubriken vorn. Eine Rubrik ohne Meldungen fehlt. */
+export async function loadPaper(choice: Choice): Promise<Paper> {
+  const now = Date.now();
+  const [lead, ...sections] = await Promise.all([
+    loadFeed(LEAD),
+    ...orderSections(choice).map(async (key) => ({ key, label: SECTIONS[key].label, stories: sectionStories(key, await Promise.all(SECTIONS[key].feeds.map(loadFeed)), now) })),
+  ]);
+  return { lead: lead.filter(({ at }) => now - Date.parse(at) < MAX_AGE_MS).slice(0, MAX_STORIES), sections: sections.filter(({ stories }) => stories.length > 0), choice };
 }

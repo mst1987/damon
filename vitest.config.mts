@@ -11,5 +11,6 @@ export default defineConfig({
     },
   },
   // Tests gehen nie ins Netz, auch nicht für das Wetter.
-  test: { include: ["src/**/*.test.ts"], environment: "node", env: { WETTER_ORT: "aus" } },
+  // Ortszeit ist die deutsche, egal wo sie laufen: GitHub rechnet sonst in UTC.
+  test: { include: ["src/**/*.test.ts"], environment: "node", env: { WETTER_ORT: "aus", TZ: "Europe/Berlin" } },
 });

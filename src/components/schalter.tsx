@@ -7,7 +7,7 @@ import { perform } from "@/components/laeuft";
 import type { Frequency } from "@/lib/vorschlag";
 
 /** An oder aus. Der Schalter springt sofort um und zurück, wenn es nicht geklappt hat. */
-export function Toggle({ name, on, children }: { name: "karte" | "ideen"; on: boolean; children: React.ReactNode }) {
+export function Toggle({ name, on, children }: { name: "karte" | "ideen" | "essen"; on: boolean; children: React.ReactNode }) {
   const [shown, show] = useOptimistic(on);
   const [, start] = useTransition();
   return (

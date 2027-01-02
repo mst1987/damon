@@ -47,6 +47,16 @@ describe("Damon für die Claude-App", () => {
     }
   });
 
+  it("verschweigt die Arbeit, auch wenn der Stand sie kennt", async () => {
+    const id = aufgaben.createTask({ title: "Geheimplan", day: NOW.day, time: "09:05", area: "work" });
+    for (const day of ["2027-01-09", null]) aufgaben.createTask({ title: "Geheimes Meeting", day, time: null });
+    aufgaben.createTask({ title: "Lampe tauschen", day: NOW.day, time: null });
+    const said = JSON.stringify(await call("heute"));
+    expect(said).toContain("Lampe tauschen");
+    expect(said).not.toMatch(/geheim/i);
+    expect((await call("aufgabe_erledigt", { id })).isError).toBe(true);
+  });
+
   it("liefert den Stand und hakt ab", async () => {
     const id = aufgaben.createTask({ title: "Steuer", day: NOW.day, time: "09:05" });
     const { structuredContent, content } = await call("heute");

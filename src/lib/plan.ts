@@ -1,3 +1,4 @@
+import type { Area } from "@/lib/bereich";
 import { toMinutes, type Now } from "@/lib/zeit";
 
 /** Ein Eintrag im Tagesplan, egal woher er kommt. */
@@ -8,6 +9,8 @@ export type PlanItem = {
   day: string | null;
   time: string | null;
   routine: boolean;
+  /** Wozu es gehört, wenn der Nutzer das gesagt hat. Sonst vermutet es `areaOf`. */
+  area?: Area;
   /** Der Haushaltshilfer klingelt zur Uhrzeit schon selbst. */
   notified?: boolean;
 };

@@ -202,3 +202,24 @@ describe("Routinen", () => {
     expect(aufgaben.openTasks(TODAY)).toMatchObject([{ title: "Lesen", routine: true }]);
   });
 });
+
+describe("Wozu etwas gehört", () => {
+  it("lässt sich umstellen und zurücknehmen, auch zurück zur Vermutung", async () => {
+    const id = aufgaben.createTask({ title: "Angebot prüfen", day: TODAY, time: null });
+    const said = handeln.belong("damon", id, "work");
+    expect(said).toMatchObject({ ok: true, text: "„Angebot prüfen“ gehört jetzt zur Arbeit", undo: { was: "bereich", of: "task", id, area: null } });
+    expect(aufgaben.taskById(id)).toMatchObject({ area: "work" });
+    await handeln.takeBack(said.ok ? said.undo! : null!);
+    expect(aufgaben.taskById(id)).not.toHaveProperty("area");
+  });
+  it("gilt bei einer Routine für alle ihre Tage, auch wenn man den von heute umstellt", () => {
+    aufgaben.createRoutine({ title: "Dehnen", days: "1234567", time: null }, TODAY);
+    const [routine] = aufgaben.listRoutines(), [today] = aufgaben.openTasks(TODAY);
+    expect(handeln.belong("damon", today.id, "home")).toMatchObject({ ok: true, text: "„Dehnen“ gehört jetzt nach Hause", undo: { of: "routine", id: routine.id } });
+    expect([aufgaben.listRoutines()[0], aufgaben.openTasks(TODAY)[0]]).toMatchObject([{ area: "home" }, { area: "home" }]);
+  });
+  it("steht beim Haushalt fest, und was weg ist, lässt sich nicht umstellen", () => {
+    expect(handeln.belong("haushalt", "t", "work")).toMatchObject({ ok: false });
+    expect(handeln.belong("damon", "fremd", "work")).toMatchObject({ ok: false });
+  });
+});

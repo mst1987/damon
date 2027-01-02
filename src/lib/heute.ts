@@ -11,8 +11,11 @@ import {
   repeatedTasks,
   upcomingTasks,
 } from "@/lib/aufgaben";
+import { isWork } from "@/lib/bereich";
 import { hasClaude } from "@/lib/claude";
 import { HABIT_DAYS, habits } from "@/lib/gewohnheit";
+import { storedAvoided } from "@/lib/essen-ablage";
+import { mealsShown, noteMeals } from "@/lib/essen-laden";
 import { loadHousehold } from "@/lib/haushalt";
 import { sortPlan } from "@/lib/plan";
 import { linesFor } from "@/lib/tipps";
@@ -20,23 +23,27 @@ import { applyMarks, suggest } from "@/lib/vorschlag";
 import { loadWeather } from "@/lib/wetter";
 import { addDays, nowLocal, type Now } from "@/lib/zeit";
 
-/** Der Stand des Tages: für jede Seite, den Wecker, das Gespräch und die Claude-App derselbe. */
-export async function loadToday(now: Now = nowLocal()) {
+/** Der Stand des Tages: für jede Seite und den Wecker derselbe. Ohne `work` fehlt alles, was zur Arbeit gehört. */
+export async function loadToday(now: Now = nowLocal(), { work = true } = {}) {
+  const own = <T extends Parameters<typeof isWork>[0]>(items: T[]): T[] => (work ? items : items.filter((item) => !isWork(item)));
   ensureRoutines(now.day);
   const [household, weather] = await Promise.all([loadHousehold(), loadWeather()]);
   const home = household.status === "da" ? household.data : null;
   const marks = householdMarks(now.day);
   const shared = home ? applyMarks(home.tasks, marks, now.day) : [];
-  const open = sortPlan([...openTasks(now.day), ...shared], now.day);
-  const upcoming = upcomingTasks(now.day);
+  const open = sortPlan([...own(openTasks(now.day)), ...shared], now.day);
+  const upcoming = own(upcomingTasks(now.day));
   const closed = isClosed(now.day);
 
   const listed = home ? [...home.shopping, ...home.cart] : [];
   rememberArticles(listed, now.day);
   const usual = home ? habits(purchases(addDays(now.day, -HABIT_DAYS)), listed, now.day) : [];
 
+  if (home) noteMeals(home.meals, now);
+  const meals = mealsShown(home?.meals ?? [], now);
+
   const ahead = home?.upcoming ?? [];
-  const done = [...doneTasks(now.day), ...(home?.done ?? [])];
+  const done = [...own(doneTasks(now.day)), ...(home?.done ?? [])];
   const shopping = home?.shopping.length ?? 0;
   const ideas = closed ? [] : openIdeas(now.day);
   const suggestions = closed
@@ -46,7 +53,7 @@ export async function loadToday(now: Now = nowLocal()) {
         someday: upcoming,
         shopping,
         usual,
-        repeated: repeatedTasks(now.day),
+        repeated: own(repeatedTasks(now.day)),
         dismissed: dismissedKeys(now.day),
         now,
       });
@@ -65,6 +72,10 @@ export async function loadToday(now: Now = nowLocal()) {
     done,
     closed,
     usual,
+    /** Was es in den nächsten Tagen zu essen gibt. */
+    meals,
+    /** Was nicht auf den Tisch kommt, so wie Damon es zuletzt gelesen oder gelernt hat. */
+    avoid: storedAvoided(),
     ideas,
     suggestions,
     /** Was Damon sagt, solange nichts ansteht. */
@@ -76,7 +87,7 @@ export async function loadToday(now: Now = nowLocal()) {
           later: [...upcoming, ...ahead],
           doneCount: done.length,
           shopping,
-          meals: home?.meals ?? [],
+          meals,
           weather,
           suggestions,
           ideas,
@@ -86,3 +97,6 @@ export async function loadToday(now: Now = nowLocal()) {
 }
 
 export type Today = Awaited<ReturnType<typeof loadToday>>;
+
+/** Derselbe Stand für das Gespräch und die Claude-App: Arbeit kommt darin nicht vor (`bereich.ts`). */
+export const loadForClaude = (now: Now = nowLocal()): Promise<Today> => loadToday(now, { work: false });

@@ -2,10 +2,15 @@ import "server-only";
 
 import { parseArticles } from "@/lib/artikel";
 import * as aufgaben from "@/lib/aufgaben";
+import { isArea, type Area } from "@/lib/bereich";
 import { checkRoutine, checkTask } from "@/lib/eingabe";
+import { carryOutMeal } from "@/lib/essen-auftrag";
+import { parseMealStep } from "@/lib/essen-daten";
 import * as handeln from "@/lib/handeln";
 import type { Outcome } from "@/lib/handeln";
 import { loadToday } from "@/lib/heute";
+import { carryOutHobby, hobbyTitle } from "@/lib/hobby";
+import { parseHobbyStep } from "@/lib/hobby-regeln";
 import { isRoom } from "@/lib/raeume";
 import { understand } from "@/lib/verstehen";
 import { addDays, isDay, isTime, nowLocal, relativeDay } from "@/lib/zeit";
@@ -19,7 +24,7 @@ import type { Call, Reply, Said } from "@/wohnung/vertrag";
  * „remove“ ist eine Frage, und nur ihr „Ja“ trägt `sure`.
  */
 
-const SOURCES = ["damon", "haushalt", "ware", "routine"] as const;
+const SOURCES = ["damon", "haushalt", "ware", "routine", "hobby"] as const;
 type Target = { source: (typeof SOURCES)[number]; id: string };
 type Simple = "complete" | "reopen" | "skip";
 type Removal = { do: "remove"; id: string; sure?: boolean };
@@ -54,6 +59,8 @@ export function parseCall(value: unknown): Order | null {
       return text(id) && typeof time === "string" && isTime(time) ? { do: "schedule", id, time } : null;
     case "move":
       return text(id) && typeof day === "string" && isDay(day) ? { do: "move", id, day } : null;
+    case "area":
+      return text(id) && isArea(call.area) ? { do: "area", id, area: call.area } : null;
     case "write":
       if (!isRoom(room) || !text(call.text, MAX_TEXT)) return null;
       if (day === undefined || day === null) return { do: "write", room, text: call.text };
@@ -62,7 +69,7 @@ export function parseCall(value: unknown): Order | null {
       // Was daran fehlt, sagt `checkRoutine` beim Ausführen in einem Satz.
       const { title, days, time: at } = (call.fields ?? {}) as Record<string, unknown>;
       const word = (entry: unknown) => (typeof entry === "string" ? entry : "");
-      return { do: "routine", fields: { title: word(title), days: word(days), time: word(at) || null } };
+      return { do: "routine", fields: { title: word(title), days: word(days), time: word(at) || null }, ...(isArea(call.area) && { area: call.area }) };
     }
     case "cart":
       return text(id) && typeof call.cart === "boolean" ? { do: "cart", id, cart: call.cart } : null;
@@ -74,6 +81,14 @@ export function parseCall(value: unknown): Order | null {
       return Number.isInteger(id) && typeof yes === "boolean" ? { do: "idea", id: id as number, yes } : null;
     case "closeDay":
       return typeof call.closed === "boolean" ? { do: "closeDay", closed: call.closed } : null;
+    case "meal": {
+      const step = parseMealStep(call.step);
+      return step && { do: "meal", step };
+    }
+    case "hobby": {
+      const step = parseHobbyStep(call.step);
+      return step && { do: "hobby", step };
+    }
     case "undo": {
       const undo = parseUndo(call.undo);
       return undo && { do: "undo", undo };
@@ -118,6 +133,10 @@ async function wording({ source, id }: Target): Promise<[string | null, string]>
     const title = aufgaben.listRoutines().find((routine) => routine.id === id)?.title;
     return [title ? `Soll ich die Routine „${title}“ beenden? Was du geschafft hast, bleibt stehen.` : null, "Ja, beenden"];
   }
+  if (source === "hobby") {
+    const title = hobbyTitle(id);
+    return [title ? `Soll „${title}“ aus dem Regal? Was du geschafft hast, bleibt stehen.` : null, "Ja, herausnehmen"];
+  }
   const { household, shared } = await loadToday();
   if (source === "haushalt") {
     const title = shared.find((item) => item.id === id)?.title;
@@ -129,9 +148,12 @@ async function wording({ source, id }: Target): Promise<[string | null, string]>
 }
 
 const remove = ({ source, id }: Target) =>
-  source === "ware" ? handeln.removeArticles([id]) : source === "routine" ? handeln.endRoutine(id) : handeln.skip(source, id);
+  source === "hobby" ? handeln.dropHobby(id) : source === "ware" ? handeln.removeArticles([id]) : source === "routine" ? handeln.endRoutine(id) : handeln.skip(source, id);
 
 // --- Ausführen ---------------------------------------------------------------
+
+/** Was man hier aufschreibt, gehört auch hierher. Überall sonst wird vermutet. */
+const AREA_OF: Partial<Record<Extract<Call, { do: "write" }>["room"], Area>> = { arbeit: "work", gaming: "hobby" };
 
 /** Freier Text: in der Küche ein Einkaufszettel, überall sonst eine Aufgabe. */
 async function write({ room, text: words, day }: Extract<Call, { do: "write" }>): Promise<Said> {
@@ -146,7 +168,7 @@ async function write({ room, text: words, day }: Extract<Call, { do: "write" }>)
   const found = read.day !== null || read.time !== null;
   const checked = checkTask({ title: found ? read.title : words, day: read.day ?? now.day, time: read.time });
   if (!checked.ok) return no(checked.error);
-  const outcome = handeln.create(checked.value);
+  const area = AREA_OF[room], outcome = handeln.create({ ...checked.value, ...(area && { area }) });
   if (!outcome.ok) return say(outcome);
   const { title, day: when, time } = checked.value;
   const spoken = relativeDay(when!, now.day).replace(/^(Heute|Morgen)$/, (word) => word.toLowerCase());
@@ -173,6 +195,11 @@ async function carryOutAt(order: Extract<Order, { id: string }>): Promise<Said> 
     const cart = order.do === "cart" ? order.cart : order.do === "complete" ? true : order.do === "reopen" ? false : null;
     return cart === null ? no(UNKNOWN) : say(await handeln.moveArticles([target.id], cart));
   }
+
+  // Ein Hobby ohne feste Tage: Abhaken heisst heute gemacht, mehr gibt es dort nicht zu tun.
+  if (target.source === "hobby") return order.do === "complete" ? say(handeln.didHobby(target.id)) : order.do === "reopen" ? say(handeln.undoHobby(target.id)) : no(UNKNOWN);
+
+  if (order.do === "area") return say(handeln.belong(target.source, target.id, order.area));
 
   let { source, id } = target;
   if (source === "routine") {
@@ -207,7 +234,7 @@ export async function carryOut(value: unknown): Promise<Said> {
       return write(order);
     case "routine": {
       const checked = checkRoutine(order.fields);
-      return checked.ok ? say(handeln.startRoutine(checked.value)) : no(checked.error);
+      return checked.ok ? say(handeln.startRoutine({ ...checked.value, ...(order.area && { area: order.area }) })) : no(checked.error);
     }
     case "clearCart":
       return say(await handeln.clearCart());
@@ -217,6 +244,10 @@ export async function carryOut(value: unknown): Promise<Said> {
       return say(order.yes ? await handeln.acceptIdea(order.id) : handeln.declineIdea(order.id));
     case "closeDay":
       return say(handeln.closeDay(order.closed));
+    case "meal":
+      return carryOutMeal(order.step);
+    case "hobby":
+      return carryOutHobby(order.step);
     case "undo":
       return say(await handeln.takeBack(order.undo));
     default:

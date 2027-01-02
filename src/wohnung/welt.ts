@@ -1,10 +1,13 @@
 import { rgb, type Mesh, type Rgb } from "@/figur3d/formen";
 import { clamp, ease, multiply, stretch, type M4, type V3 } from "@/figur3d/mathe";
 import { compile, createFigure, load, type Figure, type Gl, type Loaded } from "@/figur3d/zeichnen";
+import type { Beam } from "@/wohnung/beamen";
 import { CREASE, type Leaf } from "@/wohnung/blatt";
 import { Repaint } from "@/wohnung/guete";
+import { HALF, HIGH, LOW, type WallLook } from "@/wohnung/huelle";
+import type { Pane, Rect } from "@/wohnung/lageplan";
 import { chance, paper } from "@/wohnung/pinsel";
-import { chunksOf, inView, nearFirst, visible } from "@/wohnung/sicht";
+import { ALL, chunksOf, facing, gazesAt, inView, nearFirst, PACK, packed, PACKED, visible, type Chunk, type Gaze, type Part } from "@/wohnung/sicht";
 
 /**
  * Zeichnet Damons Wohnung: draussen Köln in Tusche, drinnen Möbel mit
@@ -33,6 +36,7 @@ export const PALETTES = {
 } satisfies Record<string, Palette>;
 export type Hour = keyof typeof PALETTES;
 
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const mixNumbers = (a: readonly number[], b: readonly number[], t: number) => a.map((value, n) => value + (b[n] - value) * t);
 export function mixPalette(a: Palette, b: Palette, t: number): Palette {
   if (t <= 0) return a;
@@ -58,7 +62,8 @@ export function paletteAt(hour: number): Palette {
 /** `yaw` 0 schaut zur Fensterwand (-z), positiv nach rechts; `pitch` nach oben. */
 export type Camera = { eye: V3; yaw: number; pitch: number; fov: number };
 type Lens = { view: M4; field: [number, number]; right: V3; up: V3; ahead: V3; f: number };
-const NEAR = 0.15, FAR = 160;
+/** Die ganze Wohnung sieht man am Telefon aus gut 130 Metern; dahinter liegt noch eine Zimmertiefe. */
+const NEAR = 0.15, FAR = 280;
 export function lensOf({ eye, yaw, pitch, fov }: Camera, aspect: number): Lens {
   const [cy, sy, cp, sp] = [Math.cos(yaw), Math.sin(yaw), Math.cos(pitch), Math.sin(pitch)], f = 1 / Math.tan(fov / 2);
   const right: V3 = [cy, 0, sy], ahead: V3 = [sy * cp, sp, -cy * cp], up: V3 = [-sy * sp, cp, cy * sp];
@@ -138,14 +143,14 @@ vec3 floorTone(vec3 p, float sunlit, vec3 eye) {
 }
 `;
 const FLOOR_VERTEX = `#version 300 es
-layout(location=0) in vec2 corner; uniform mat4 view; uniform vec2 zone, reach; uniform float edge; out vec3 world;
-void main() { world = vec3(mix(zone.x, zone.y, corner.x * .5 + .5), 0., min(edge, mix(reach.x, reach.y, corner.y * .5 + .5))); gl_Position = view * vec4(world, 1.); }`;
+layout(location=0) in vec2 corner; uniform mat4 view; uniform vec4 piece; out vec3 world;
+void main() { world = vec3(mix(piece.x, piece.y, corner.x * .5 + .5), 0., mix(piece.z, piece.w, corner.y * .5 + .5)); gl_Position = view * vec4(world, 1.); }`;
 const FLOOR_FRAGMENT = `${TOP}
 in vec3 world; out vec4 color; uniform vec3 eye; uniform float sunny; uniform sampler2D umbra; uniform vec2 reach;
 ${FLOOR}
 void main() {
-  // Was im Schatten liegt, steht schon fertig auf einer Karte vom Boden. Ihre Kante wird hier wieder hart.
-  float s = texture(umbra, vec2((world.x - zone.x) / (zone.y - zone.x), (world.z - reach.x) / (reach.y - reach.x))).r, e = clamp(fwidth(s), .02, .5);
+  // Was im Schatten liegt, steht schon fertig auf einer Karte vom Boden. Ihre Kante wird hier wieder hart. Vor dem Zimmer, wo wir stehen, scheint keine Sonne.
+  float s = world.z > reach.y + .01 ? 1. : texture(umbra, vec2((world.x - zone.x) / (zone.y - zone.x), (world.z - reach.x) / (reach.y - reach.x))).r, e = clamp(fwidth(s), .02, .5);
   color = vec4(floorTone(world, sunny * (1. - smoothstep(.5 - e, .5 + e, s)), eye), 1.);
 }`;
 /** Schatten: dieselben Körper, von der Sonne platt auf den Boden gedrückt. Dort sieht der Boden so aus, als käme kein Licht hin. */
@@ -153,12 +158,12 @@ const SHADOW_VERTEX = `#version 300 es
 layout(location=0) in vec3 place; uniform mat4 view, model; uniform vec3 sun; uniform float lift; out vec3 world;
 void main() { vec4 p = model * vec4(place, 1.); world = p.xyz - sun * (max(p.y, 0.) / sun.y); world.y = lift; gl_Position = view * vec4(world, 1.); }`;
 const SHADOW_FRAGMENT = `${TOP}${HIDDEN}
-in vec3 world; out vec4 color; uniform vec3 eye;
+in vec3 world; out vec4 color; uniform vec3 eye; uniform vec2 reach;
 ${FLOOR}
-void main() { if (world.x < zone.x || world.x > zone.y || behind()) discard; color = vec4(floorTone(world, 0., eye), 1.); }`;
+void main() { if (world.x < zone.x || world.x > zone.y || world.z < reach.x || world.z > reach.y || behind()) discard; color = vec4(floorTone(world, 0., eye), 1.); }`;
 
 const MARK_FRAGMENT = `#version 300 es
-precision highp float; in vec3 world; out vec4 color; uniform vec2 zone; void main() { if (world.x < zone.x || world.x > zone.y) discard; color = vec4(1.); }`;
+precision highp float; in vec3 world; out vec4 color; uniform vec2 zone; uniform float fill; void main() { if (world.x < zone.x || world.x > zone.y) discard; color = vec4(fill); }`;
 
 const SOLID_VERTEX = `#version 300 es
 layout(location=0) in vec3 place; layout(location=1) in vec3 facing; layout(location=2) in vec3 rim; layout(location=3) in vec3 base; layout(location=4) in vec3 dark; layout(location=5) in float gloss;
@@ -175,7 +180,7 @@ void main() {
   }
 }`;
 const SOLID_FRAGMENT = `${TOP}
-in vec3 n, world, lit, shaded; in float own; out vec4 color; uniform float line, sunny, lamp; uniform vec3 eye, ink, bright, shade, sun; uniform vec4 panes[6]; uniform int count; uniform float wall;
+in vec3 n, world, lit, shaded; in float own; out vec4 color; uniform float line, sunny, lamp; uniform vec3 eye, ink, bright, shade, sun; uniform vec4 panes[12]; uniform vec2 planes[12]; uniform int count;
 const vec3 KEY = vec3(-.42, .74, .53);
 void main() {
   if (line > 0.) { color = vec4(ink, 1.); return; }
@@ -185,19 +190,23 @@ void main() {
   float soft = texture(grain, cloth * .14).g, fine = texture(grain, cloth * .9).b, streak = texture(grain, vec2(cloth.x * 1.3 + cloth.y * .4, cloth.y * .12)).b;
   float d = dot(N, KEY) + .1 * (soft - .5) + .04 * (fine - .5), e = max(fwidth(d), .004);
   vec3 c = mix(shaded, lit, smoothstep(-e, e, d - .12));
-  // Sonne durch die Scheiben: harte Flecken auf Wänden und Möbeln.
-  float hit = 0., t = (wall - world.z) / sun.z;
-  if (t > 0. && dot(N, sun) > .04) { vec2 q = world.xy + sun.xy * t; for (int i = 0; i < count; i++) { vec4 p = panes[i]; hit = max(hit, step(p.x, q.x) * step(q.x, p.y) * step(p.z, q.y) * step(q.y, p.w)); } }
+  // Sonne durch die Scheiben: harte Flecken auf Wänden und Möbeln. Eine Scheibe steht quer (planes.x ist 0, y ist ihr z) oder längs.
+  float hit = 0.;
+  if (sunny > .02 && dot(N, sun) > .04) for (int i = 0; i < count; i++) { vec4 p = panes[i]; vec2 w = planes[i]; bool side = w.x > .5; float t = side ? (w.y - world.x) / sun.x : (w.y - world.z) / sun.z; vec2 q = (side ? world.zy : world.xy) + (side ? sun.zy : sun.xy) * t; hit = max(hit, step(0., t) * step(p.x, q.x) * step(q.x, p.y) * step(p.z, q.y) * step(q.y, p.w)); }
   c *= mix(shade, bright, max(hit * sunny, lamp * .35)) * (1. + (streak - .5) * .07);
   color = vec4(c, 1.);
 }`;
+/** Eine Wand, die gerade fährt: Was über `cut` liegt, fehlt. Steht sie, gibt es dafür ein eigenes Netz. */
+const CUT_FRAGMENT = SOLID_FRAGMENT.replace("void main() {", `uniform float cut;
+void main() {
+  if (world.y > cut) discard;`);
 /** Was er in der Hand hält, auf seiner eigenen kleinen Fläche: Auch davor kann ein Möbel stehen. So steckt der Löffel im Topf und nicht davor. */
 const HELD_FRAGMENT = SOLID_FRAGMENT.replace("void main() {", `uniform highp sampler2D deep; uniform vec4 spot;
 void main() {
   if (gl_FragCoord.z > textureLod(deep, (gl_FragCoord.xy + spot.xy) * spot.zw, 0.).r) discard;`);
 
 const GLASS_VERTEX = `#version 300 es
-layout(location=0) in vec2 corner; uniform mat4 view; uniform vec4 pane; uniform float wall; out vec2 at; void main() { vec2 p = vec2(mix(pane.x, pane.y, corner.x * .5 + .5), mix(pane.z, pane.w, corner.y * .5 + .5)); at = p; gl_Position = view * vec4(p, wall, 1.); }`;
+layout(location=0) in vec2 corner; uniform mat4 view; uniform vec4 pane; uniform vec2 plane; out vec2 at; void main() { vec2 p = vec2(mix(pane.x, pane.y, corner.x * .5 + .5), mix(pane.z, pane.w, corner.y * .5 + .5)); at = p; gl_Position = view * (plane.x > .5 ? vec4(plane.y, p.y, p.x, 1.) : vec4(p, plane.y, 1.)); }`;
 const GLASS = `${TOP}
 in vec2 at; out vec4 color; uniform vec4 pane; uniform vec3 tint; uniform float slide;
 void main() {
@@ -258,11 +267,25 @@ void main() {
 /** Für die Tiefe allein braucht es keine Farbe. */
 const NOTHING = `#version 300 es
 precision lowp float; out vec4 color; void main() { color = vec4(0.); }`;
+const CUT_NOTHING = `#version 300 es
+precision highp float; in vec3 world; out vec4 color; uniform float cut; void main() { if (world.y > cut) discard; color = vec4(0.); }`;
 /** Setzt seine Malfläche an ihren Platz. */
 const PLACE_VERTEX = `#version 300 es
 layout(location=0) in vec2 corner; uniform vec4 spot; uniform vec2 whole, full; out vec2 uv; void main() { vec2 c = corner * .5 + .5; uv = c * spot.zw / full; gl_Position = vec4((spot.xy + c * spot.zw) / whole * 2. - 1., 0., 1.); }`;
 const PLACE = `#version 300 es
-precision highp float; in vec2 uv; out vec4 color; uniform sampler2D picture; void main() { color = texture(picture, uv); }`;
+precision highp float; in vec2 uv; out vec4 color; uniform sampler2D picture; uniform vec4 spot, beam, body; uniform vec2 full; uniform vec3 ink;
+const vec3 CREAM = vec3(1., .985, .94);
+void main() {
+  if (beam.x > .999) { color = texture(picture, uv); return; }
+  // Beim Beamen: sein Bild wird schmal und hell, übrig bleibt ein Pinselstrich mit Tusche an den Rändern.
+  float x = (gl_FragCoord.x - body.x) / max(beam.x, .02) + body.x - spot.x, up = (gl_FragCoord.y - body.y) / (body.z - body.y), off = abs(gl_FragCoord.x - body.x);
+  vec4 him = beam.x < .03 || x < 0. || x > spot.z ? vec4(0.) : texture(picture, vec2(x, gl_FragCoord.y - spot.y) / full);
+  him.rgb = mix(him.rgb, CREAM * him.a, beam.y * .92);
+  float rough = .86 + .1 * sin(up * 5. + .6) + .03 * sin(up * 27. + 2.), thin = smoothstep(beam.z, beam.z + .1, up) * (1. - smoothstep(beam.w - .12, beam.w, up)) * rough * body.w;
+  float shows = 1. - smoothstep(.1, .34, beam.x), core = (1. - smoothstep(thin - 1., thin, off)) * shows, rim = (1. - smoothstep(thin * 1.75 - 1., thin * 1.75, off)) * shows * step(1., thin);
+  vec4 stroke = vec4(mix(ink, CREAM, core) * rim, rim);
+  color = stroke + him * (1. - stroke.a);
+}`;
 /** Der Raum, wie er zuletzt gemalt wurde, darüber das Papierkorn. Nach einer Bewegung blendet das scharfe Bild über das grobe. */
 const COPY = `#version 300 es
 precision highp float; in vec2 at; out vec4 color; uniform sampler2D scene, before, sheet; uniform vec2 repeat; uniform float turn;
@@ -272,7 +295,7 @@ void main() {
 }`;
 
 /** So fein ist die Karte der Schatten am Boden eines Zimmers. */
-const CAST = { wide: 1024, high: 2048 };
+const CAST = { wide: 1024, high: 1024 };
 
 // --- Was in der Wohnung steht -----------------------------------------------------------------------------
 export type Sheet = {
@@ -283,12 +306,24 @@ export type Sheet = {
   /** Eine Zeitung: lauter Blätter an einem Falz (`blatt.ts`), der Reihe nach gezeichnet. Breite und Höhe gelten dann für ein Blatt, der Ursprung ist unten am Falz. */ leaves?: readonly Leaf[];
 };
 export type Speck = { x: number; y: number; z: number; size: number; spin: number; tip: number; type: 0 | 1 | 2 | 3 | 4; shade: number; tone: Rgb };
-export type RoomLook = { mesh: Mesh; /** Was von oben gesehen aufgeht, siehe `moebel.ts`. */ shell?: Partial<Record<"lid" | "left" | "right" | "outer" | "cut", Mesh>>; x: number; floor: readonly [Rgb, Rgb]; tiles: number; panes: readonly (readonly [number, number, number, number])[]; /** Eigenes Licht im Zimmer, auch am Tag gedämpft. */ dim?: number };
+export type RoomLook = {
+  /** Was im Zimmer steht. */ mesh: Mesh | null; floor: readonly [Rgb, Rgb]; tiles: number; panes: readonly Pane[]; /** Eigenes Licht im Zimmer, auch am Tag gedämpft. */ dim?: number;
+  /** Ein einzelner Raum ohne Hausplan steht um `x` und ist so gross, wie `Plan` sagt. */ x?: number;
+  /** Ein Zimmer aus dem Hausplan: wo es liegt, und seine Hülle (`huelle.ts`). */ name?: string; storey?: number; rect?: Rect; floors?: readonly Rect[]; walls?: readonly WallLook[]; lid?: Mesh | null; canopy?: Mesh | null; facade?: Mesh | null;
+  /** Aus diesen Richtungen sieht man es von oben (`GAZES` in `oben.ts`). */ gazes?: readonly Gaze[];
+  /** Wohin die Scheiben Licht werfen. Mit `null` ist es im ganzen Zimmer schattig, ohne Angabe überall hell. */ light?: Mesh | null; base?: Mesh | null; balcony?: Mesh | null;
+};
 export type Frame = {
   /** Wie fein der Raum gemalt wird, solange wir unterwegs sind: 1 ist so fein wie im Stand. */ motion?: number; /** Nur zum Messen: was diesmal wegbleibt. */ skip?: Set<string>;
-  /** Von oben gesehen: wie weit das Haus offen ist (0 bis 1), wie hoch die fünf Trennwände stehen und wo der Boden vorn aufhört. */ open?: { share: number; walls: readonly number[]; edge: number };
-  camera: Camera; palette: Palette; time: number; drawn: number; /** Wie hell jedes Zimmer gerade ist; 1 ist so, wie es gebaut wurde. */ light?: readonly number[]; /** Was sich im Raum bewegt, etwa eine Tür: welches Zimmer, welches Teil, wo. */ parts?: readonly { room: number; name: string; model: M4 }[]; sheets: readonly Sheet[]; specks: readonly Speck[];
-  figure?: { at: V3; size: number; scene: Parameters<Figure["draw"]>[0]; /** Was er in den Händen hält, in seinen Massen. */ props?: readonly { name: string; model: M4 }[]; /** So weit reicht er zur Seite, in seinen Massen. */ half?: number };
+  /** Was man vom Haus sieht: welche Etage, und wie weit es offen ist (0 im Zimmer, 1 von oben). */
+  home?: {
+    storey: number; share: number; /** So hoch steht jede Wand, 1 ist ganz. */ height: (id: string) => number;
+    /** In welche Zimmer man von hier aus sieht, und durch welchen Ausschnitt. Von oben sieht man alle. */ seen: ReadonlyMap<string, Part>; /** Vor diesen stehen wir; hier hören sie auf. */ row: readonly string[]; front: number;
+  };
+  /** Wechselt das, steht plötzlich etwas anderes da: Dann blendet das neue Bild weich über das alte. */ scene?: string;
+  /** Wo die Stadt steht, wenn man sie nicht von der Wohnung aus sieht. */ town?: { x: number; y: number; half: number; z: number; /** Nur hier im Bild ist draussen zu sehen: links, unten, rechts, oben, je von 0 bis 1. */ spot?: readonly [number, number, number, number] };
+  camera: Camera; palette: Palette; time: number; drawn: number; /** Wie hell jedes Zimmer gerade ist; 1 ist so, wie es gebaut wurde. */ light?: Readonly<Record<string, number>>; /** Was sich im Raum bewegt, etwa eine Tür: welches Zimmer, welches Teil, wo. */ parts?: readonly { room: number | string; name: string; model: M4 }[]; sheets: readonly Sheet[]; specks: readonly Speck[];
+  figure?: { at: V3; size: number; scene: Parameters<Figure["draw"]>[0]; /** Was er in den Händen hält, in seinen Massen. */ props?: readonly { name: string; model: M4 }[]; /** So weit reicht er zur Seite, in seinen Massen. */ half?: number; /** Er beamt sich gerade. */ beam?: Beam | null };
 };
 export type World = {
   /** Lädt Bilder schon einmal hoch, damit es beim ersten Blick nicht stockt. */
@@ -346,8 +381,10 @@ function swarm(gl: Gl, sizes: readonly number[], most: number) {
     gl.bindVertexArray(array); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count); gl.bindVertexArray(null);
   };
 }
-/** So steht das Haus, wenn wir im Zimmer sind. */
-const CLOSED = { share: 0, walls: [1, 1, 1, 1, 1], edge: 99 };
+type Side = Loaded & { chunks: readonly Chunk[] };
+type Stock = { all: Side; front: Side; back: Side };
+/** So weit reicht der Boden unter uns hindurch, wenn wir vor einem Zimmer stehen. */
+const AHEAD = 17;
 const SAME: M4 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
 
 /** Ein Bogen hängt an seiner Oberkante: drehen, kippen, rollen um den Punkt oben in der Mitte. */
@@ -357,10 +394,10 @@ export function modelOf({ at, yaw, tip, roll = 0, high, model }: Sheet): M4 {
   const r = [cy * cz + sy * sx * sz, cx * sz, -sy * cz + cy * sx * sz, -cy * sz + sy * sx * cz, cx * cz, sy * sz + cy * sx * cz, sy * cx, -sx, cy * cx];
   return new Float32Array([r[0], r[1], r[2], 0, r[3], r[4], r[5], 0, r[6], r[7], r[8], 0, at[0] - r[3] * high, at[1] + high - r[4] * high, at[2] - r[5] * high, 1]);
 }
-export function createWorld(canvas: HTMLCanvasElement, skyline: TexImageSource, rooms: readonly RoomLook[], { half, wall, front }: Plan, props: Record<string, Mesh> = {}): World | null {
+export function createWorld(canvas: HTMLCanvasElement, skyline: TexImageSource, rooms: readonly RoomLook[], { half, wall, front }: Plan = { half: 0, wall: 0, front: 0 }, props: Record<string, Mesh> = {}): World | null {
   const gl = canvas.getContext("webgl2", { alpha: false, antialias: false, powerPreference: "high-performance" });
   if (!gl) return null;
-  const sky = compile(gl, FULL_VERTEX, SKY), city = compile(gl, CITY_VERTEX, CITY), floor = compile(gl, FLOOR_VERTEX, FLOOR_FRAGMENT), shadow = compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT), solid = compile(gl, SOLID_VERTEX, SOLID_FRAGMENT), solidDeep = compile(gl, SOLID_VERTEX, NOTHING), solidHeld = compile(gl, SOLID_VERTEX, HELD_FRAGMENT), floorDeep = compile(gl, FLOOR_VERTEX, NOTHING), glass = compile(gl, GLASS_VERTEX, GLASS), sheets = compile(gl, SHEET_VERTEX, SHEET_FRAGMENT), specks = compile(gl, SPECK_VERTEX, SPECK_FRAGMENT), mark = compile(gl, SHADOW_VERTEX, MARK_FRAGMENT), copy = compile(gl, FULL_VERTEX, COPY), stamp = compile(gl, PLACE_VERTEX, PLACE);
+  const sky = compile(gl, FULL_VERTEX, SKY), city = compile(gl, CITY_VERTEX, CITY), floor = compile(gl, FLOOR_VERTEX, FLOOR_FRAGMENT), shadow = compile(gl, SHADOW_VERTEX, SHADOW_FRAGMENT), solid = compile(gl, SOLID_VERTEX, SOLID_FRAGMENT), solidDeep = compile(gl, SOLID_VERTEX, NOTHING), solidHeld = compile(gl, SOLID_VERTEX, HELD_FRAGMENT), solidCut = compile(gl, SOLID_VERTEX, CUT_FRAGMENT), solidCutDeep = compile(gl, SOLID_VERTEX, CUT_NOTHING), floorDeep = compile(gl, FLOOR_VERTEX, NOTHING), glass = compile(gl, GLASS_VERTEX, GLASS), sheets = compile(gl, SHEET_VERTEX, SHEET_FRAGMENT), specks = compile(gl, SPECK_VERTEX, SPECK_FRAGMENT), mark = compile(gl, SHADOW_VERTEX, MARK_FRAGMENT), copy = compile(gl, FULL_VERTEX, COPY), stamp = compile(gl, PLACE_VERTEX, PLACE);
   type Program = ReturnType<typeof compile>;
   const figure = createFigure(gl), grain = grainTexture(gl), cityTexture = pictureTexture(gl, skyline), sheetGrain = pictureTexture(gl, paper(512, 512, 0.55), true);
   const full = load(gl, { data: new Float32Array([-1, -1, 1, -1, 1, 1, -1, 1]), index: new Uint16Array([0, 1, 2, 0, 2, 3]) }, [2], gl.STATIC_DRAW);
@@ -373,13 +410,32 @@ export function createWorld(canvas: HTMLCanvasElement, skyline: TexImageSource, 
     for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
     gl.bindFramebuffer(gl.FRAMEBUFFER, flat); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, picture, 0); return { picture, flat, key: "" };
   };
-  const homes = rooms.map((room, number) => { const mesh = nearFirst(room.mesh); return { ...room, number, loaded: load(gl, mesh, [3, 3, 3, 3, 3, 1], gl.STATIC_DRAW), hull: Object.entries(room.shell ?? {}).map(([part, shell]) => ({ part, loaded: load(gl, shell, [3, 3, 3, 3, 3, 1], gl.STATIC_DRAW) })), chunks: chunksOf(mesh), cast: shadowMap(), zone: [room.x - half, room.x + half] as const }; });
+  const put = (mesh: Mesh | null | undefined) => (mesh ? load(gl, mesh, [3, 3, 3, 3, 3, 1], gl.STATIC_DRAW) : null);
+  /** Ein festes Netz in Häppchen, die Ecken klein gepackt. Von oben kommt es auf die Hälfte an: `front` schaut uns an, `back` schaut weg. Die Ecken sind dieselben. */
+  const stock = (mesh: Mesh | null | undefined, gazes?: readonly Gaze[]): Stock | null => {
+    if (!mesh) return null; const buffer = gl.createBuffer()!; gl.bindBuffer(gl.ARRAY_BUFFER, buffer); gl.bufferData(gl.ARRAY_BUFFER, packed(mesh.data), gl.STATIC_DRAW);
+    const from = (index: Uint16Array): Side => {
+      const array = gl.createVertexArray()!; gl.bindVertexArray(array); gl.bindBuffer(gl.ARRAY_BUFFER, buffer); PACK.forEach(({ size, kind, at }, place) => { gl.enableVertexAttribArray(place); gl.vertexAttribPointer(place, size, gl[kind], kind !== "FLOAT", PACKED, at); });
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, index, gl.STATIC_DRAW); gl.bindVertexArray(null); return { array, buffer, count: index.length, chunks: chunksOf({ data: mesh.data, index }) };
+    };
+    const all = from(mesh.index); if (!gazes) return { all, front: all, back: all }; const { front, back } = facing(mesh, gazes); return { all, front: from(front), back: from(back) };
+  };
+  const homes = rooms.map((room, number) => {
+    const mesh = room.mesh && nearFirst(room.mesh), { gazes } = room, rect: Rect = room.rect ?? [(room.x ?? 0) - half, (room.x ?? 0) + half, wall, front], [x0, x1, z0, z1] = rect;
+    return {
+      ...room, number, rect, floors: room.floors ?? [rect], loaded: stock(mesh, gazes), cast: shadowMap(), zone: [x0, x1] as const, reach: [z0, z1] as const, rays: put(room.light), sunlit: room.light === undefined,
+      /** Wo die Reihe zu Ende ist, geht der Boden vor uns noch ein Stück zur Seite weiter. */ ends: [room.walls?.some(({ dir, outer }) => outer && dir === "W") ? 9 : 0, room.walls?.some(({ dir, outer }) => outer && dir === "E") ? 9 : 0] as const,
+      hull: (room.walls ?? []).map(({ id, dir, full, half, low, hangs }) => ({ id, dir, full: stock(full, gazes)!, half: stock(half, gazes)!, low: stock(low, gazes)!, hangs: stock(hangs, gazes) })), roof: put(room.lid), awning: put(room.canopy), flank: put(room.facade), ground: put(room.base), terrace: stock(room.balcony, gazes),
+      boxes: new Float32Array(Array.from({ length: 12 }, (_, n) => room.panes[n]?.box ?? [0, 0, 0, 0]).flat()), planes: new Float32Array(Array.from({ length: 12 }, (_, n) => (room.panes[n] ? [room.panes[n].axis, room.panes[n].at] : [0, 0])).flat()), count: Math.min(12, room.panes.length), own: room.walls ? room.panes.filter(({ wall: id }) => room.walls!.some((one) => one.id === id)) : room.panes,
+    };
+  });
+  type Home = (typeof homes)[number];
   const held = Object.fromEntries(Object.entries(props).map(([name, mesh]) => [name, load(gl, mesh, [3, 3, 3, 3, 3, 1], gl.STATIC_DRAW)]));
   const dust = swarm(gl, [4, 4, 3], 420), pictures = new Map<HTMLCanvasElement, { texture: WebGLTexture; version: number }>();
   /** Der fertige Raum. Wann er neu gemalt wird und wie fein, sagt `guete.ts`. Es gibt zwei feste Flächen: eine scharfe für den Stand und eine leichte für unterwegs. Nach einer Bewegung blendet die eine über die andere. */
   const surface = () => ({ fine: gl.createFramebuffer()!, flat: gl.createFramebuffer()!, paint: gl.createRenderbuffer()!, depth: gl.createRenderbuffer()!, picture: gl.createTexture()!, deep: gl.createTexture()!, width: 0, height: 0 });
   type Surface = ReturnType<typeof surface>;
-  const still = surface(), moving = surface(), repaint = new Repaint(), room = { now: still, past: still, turn: 1, clock: 0, seen: 0, moved: 0 };
+  const still = surface(), moving = surface(), repaint = new Repaint(), room = { now: still, past: still, turn: 1, clock: 0, seen: 0, moved: 0, scene: undefined as string | undefined };
   const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number);
   /** Damon bekommt eine eigene kleine Fläche mit glatten Kanten, gerade so gross wie er. Der Rest braucht das nicht. */
   const hero = { fine: gl.createFramebuffer()!, flat: gl.createFramebuffer()!, paint: gl.createRenderbuffer()!, depth: gl.createRenderbuffer()!, picture: gl.createTexture()!, width: 0, height: 0 };
@@ -405,6 +461,8 @@ export function createWorld(canvas: HTMLCanvasElement, skyline: TexImageSource, 
   let size = { width: 1, height: 1, sharp: 1 }, last: Camera = { eye: [0, 1, 0], yaw: 0, pitch: 0, fov: 1 }, lens: Lens = lensOf(last, 1);
 
   const wears = (program: Program) => { gl.useProgram(program.program); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, grain); gl.uniform1i(program.at("grain"), 1); gl.activeTexture(gl.TEXTURE0); };
+  /** Legt das Bild der einen Fläche auf die andere: So kann es noch stehen bleiben, während auf die erste schon das nächste kommt. */
+  function keep(from: Surface, to: Surface) { if (from === to) return; if (to.width === 0) measure(to, from.width, from.height, to === still ? samples : Math.min(2, samples)); gl!.bindFramebuffer(gl!.READ_FRAMEBUFFER, from.flat); gl!.bindFramebuffer(gl!.DRAW_FRAMEBUFFER, to.flat); gl!.blitFramebuffer(0, 0, from.width, from.height, 0, 0, to.width, to.height, gl!.COLOR_BUFFER_BIT, gl!.LINEAR); }
   const number = (program: Program, values: Record<string, number>) => { for (const [name, value] of Object.entries(values)) gl.uniform1f(program.at(name), value); };
   const vector = (program: Program, values: Record<string, V3 | readonly V3[]>) => { for (const [name, value] of Object.entries(values)) gl.uniform3fv(program.at(name), typeof value[0] === "number" ? (value as V3) : (value as readonly V3[]).flat()); };
   const shape = ({ array, count }: Loaded) => { gl.bindVertexArray(array); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0); };
@@ -421,22 +479,43 @@ export function createWorld(canvas: HTMLCanvasElement, skyline: TexImageSource, 
       const a = ((x / size.width) * 2 - 1) * lens.field[0], b = (1 - (y / size.height) * 2) * lens.field[1], { right, up, ahead } = lens, way: V3 = [right[0] * a + up[0] * b + ahead[0], right[1] * a + up[1] * b + ahead[1], right[2] * a + up[2] * b + ahead[2]], l = Math.hypot(...way);
       return { from: last.eye, way: [way[0] / l, way[1] / l, way[2] / l] };
     },
-    draw({ camera, palette: p, time, drawn, sheets: hung, specks: flying, figure: him, motion = 1, skip, light = [], parts = [], open = CLOSED }) {
+    draw({ camera, palette: p, time, drawn, sheets: hung, specks: flying, figure: him, motion = 1, skip, light = {}, parts = [], home, scene = "", town = { ...CITY_AT, z: -60 } }) {
       last = camera; lens = lensOf(camera, canvas.width / canvas.height);
       const { view, right, up, ahead } = lens, { eye } = camera, [sx, sy, sz] = p.sun, l = Math.hypot(sx, sy, sz), sun: V3 = [sx / l, sy / l, sz / l];
       /** Ein Zimmer, von dem man nichts sieht, kostet auch nichts. */
-      const seen = open.share > 0 ? homes.filter(({ zone }) => inView(view, [zone[0], -0.4, wall, zone[1], 5, open.edge])) : homes.filter(({ zone }) => { const reach = (Math.abs(wall - eye[2]) + 0.5) * (Math.tan(Math.atan(lens.field[0]) + Math.abs(camera.yaw))) + 0.3; return zone[0] < eye[0] + reach && zone[1] > eye[0] - reach; });
-      const look = (one: (typeof homes)[number]) => { const dim = (one.dim ?? 1) * (light[one.number] ?? 1); return { bright: p.bright.map((v) => v * dim) as unknown as V3, shade: p.shade.map((v) => v * dim) as unknown as V3 }; };
-      const tell = (program: Program, one: (typeof homes)[number]) => { vector(program, { floorA: one.floor[0], floorB: one.floor[1], ink: p.ink, eye, ...look(one) }); number(program, { tiles: one.tiles, lamp: p.lamp }); gl.uniform2f(program.at("zone"), one.zone[0], one.zone[1]); gl.uniformMatrix4fv(program.at("view"), false, view); };
+      const share = home?.share ?? 0, rises = ease(share, 0.35, 1), floors = homes.filter(({ storey = 0 }) => storey === (home?.storey ?? storey)), ends = Math.max(...floors.map(({ reach }) => reach[1]));
+      /** Was vor uns liegt, steht uns im Zimmer im Weg und fehlt. Gehen wir nach oben, wächst es aus dem Boden. `front`: davor stehen wir. */
+      const seen = floors.flatMap((one): { one: Home; part: Part; up: number; front: boolean }[] => {
+        // Ein Raum ohne Hausplan, der Laden, weiss selbst, was von ihm im Bild ist.
+        if (!home) return [{ one, part: ALL, up: 1, front: false }];
+        const before = home !== undefined && one.reach[1] > home.front + 0.01, lies = home ? home.row.includes(one.name ?? "") : true, up = before ? rises : 1, part = home && share <= 0 ? (before ? undefined : home.seen.get(one.name ?? "")) : ALL;
+        return part && up > 0.01 && inView(view, [one.zone[0], -0.4, one.reach[0], one.zone[1], 5, one.reach[1] + (home && lies && share < 0.35 ? AHEAD : 0)], 0.03, part) ? [{ one, part, up, front: home !== undefined && lies }] : [];
+      }).sort((a, b) => Number(b.front) - Number(a.front));
+      const look = (one: Home) => { const dim = (one.dim ?? 1) * (light[one.name ?? ""] ?? 1); return { bright: p.bright.map((v) => v * dim) as unknown as V3, shade: p.shade.map((v) => v * dim) as unknown as V3 }; };
+      const tell = (program: Program, one: Home) => { vector(program, { floorA: one.floor[0], floorB: one.floor[1], ink: p.ink, eye, ...look(one) }); number(program, { tiles: one.tiles, lamp: p.lamp }); gl.uniform2f(program.at("zone"), one.zone[0], one.zone[1]); gl.uniform2f(program.at("reach"), one.reach[0], one.reach[1]); gl.uniformMatrix4fv(program.at("view"), false, view); };
+      /** Die Stücke vom Boden eines Zimmers. Stehen wir davor, geht er unter uns weiter; von oben hört er am Zimmer auf, und was davor liegt, rollt sich aus. */
+      const grounds = ({ one: { floors: own, rect, ends: [left, right] }, front }: (typeof seen)[number]): Rect[] => {
+        if (!home) return own.slice(); const till = share > 0 ? mix(home.front, ends, ease(share, 0.35, 0.9)) : ends, list = own.map(([a, b, c, d]): Rect => [a, b, c, Math.min(d, Math.max(till, home.front))]).filter(([, , c, d]) => d - c > 0.01), ahead = front ? AHEAD * (1 - ease(share, 0, 0.35)) : 0;
+        return ahead > 0.01 ? [...list, [rect[0] - left, rect[1] + right, rect[3], rect[3] + ahead]] : list;
+      };
+      const heightIn = ({ one: { name = "" }, up }: (typeof seen)[number], { id, dir }: Home["hull"][number]) => { if (!home) return 1; const full = share > 0 ? home.height(id) : 1; 
+        // Die Wand, durch die wir ins Zimmer schauen, gibt es nicht. Auf dem Weg nach oben kommt sie erst als Sockel, dann so hoch, wie sie dort steht.
+        return dir === "S" && home.row.includes(name) ? mix(Math.min(full, LOW / HIGH) * rises, full, ease(share, 0.6, 1)) : full * up;
+      };
 
       // --- Der Raum: nur wenn sich etwas geändert hat ---
-      const key = [...eye, camera.yaw, camera.pitch, camera.fov, drawn, ...p.sky, ...p.bright, p.sunny, ...sun, canvas.width, canvas.height, open.share, ...open.walls, open.edge, ...light, ...parts.flatMap(({ model }) => [...model])].map((v) => v.toFixed(4)).join();
+      const key = [...eye, camera.yaw, camera.pitch, camera.fov, drawn, ...p.sky, ...p.bright, p.sunny, ...sun, canvas.width, canvas.height, share, ...(share > 0 ? floors.flatMap(({ hull }) => hull.map(({ id }) => home!.height(id))) : []), ...Object.values(light), ...parts.flatMap(({ model }) => [...model])].map((v) => v.toFixed(4)).join() + parts.map(({ name }) => name).join() + scene;
       const passed = clamp(time - room.seen, 0, 0.05), fresh = repaint.next(key, motion); room.seen = time; room.turn = Math.min(1, room.turn + passed / 0.35); room.moved = fresh && !fresh.soft ? room.moved + 1 : 0;
       if (fresh) {
-        const to = fresh.part < 1 ? moving : still; room.past = room.now; room.now = to; room.turn = fresh.soft ? 0 : 1;
+        const to = fresh.part < 1 ? moving : still, turned = room.scene !== undefined && room.scene !== scene && room.now.width > 0; room.scene = scene;
+        if (turned) { const old = to === moving ? still : moving; keep(room.now, old); room.past = old; room.now = to; room.turn = 0; }
+        // Läuft noch eine Blende, und wir bewegen uns weiter, läuft sie zu Ende.
+        else if (fresh.soft || room.now !== to) { room.past = room.now; room.now = to; room.turn = fresh.soft ? 0 : 1; }
         // Wolken und Wasser ziehen nur weiter, solange gemalt wird: Sonst sprängen sie beim nächsten Mal.
         room.clock += passed; measure(to, Math.round(canvas.width * fresh.part), Math.round(canvas.height * fresh.part), fresh.part < 1 ? Math.min(2, samples) : samples); paintRoom(to, fresh.part, room.clock);
       }
+      // Steht das Bild, malen wir schon die Schatten nebenan, je Bild ein Zimmer: Gehen wir nach oben, sind sie fertig.
+      else if (p.sunny > 0.02) floors.some((one) => castOf(one));
       const { now, past } = room;
 
       const { width, height } = canvas, pixel = [2 / width, 2 / height] as const, focal = (lens.f * height) / 2;
@@ -447,72 +526,88 @@ export function createWorld(canvas: HTMLCanvasElement, skyline: TexImageSource, 
       gl.activeTexture(gl.TEXTURE0);
 
       /** Die Karte vom Boden eines Zimmers, von oben gesehen: weiss, wo Schatten liegt. Neu nur, wenn die Sonne weiterrückt oder sich etwas bewegt. */
-      function castOf({ cast, loaded, hull, zone, number: mine }: (typeof homes)[number]) {
-        const things = parts.filter((one) => one.room === mine), at = [...sun, ...things.flatMap(({ model }) => [...model])].map((v) => v.toFixed(4)).join(); if (at === cast.key) return; cast.key = at;
-        const [x, z, w, h] = [(zone[0] + zone[1]) / 2, (wall + front) / 2, (zone[1] - zone[0]) / 2, (front - wall) / 2], above = new Float32Array([1 / w, 0, 0, 0, 0, 0, 0, 0, 0, 1 / h, 0, 0, -x / w, -z / h, 0, 1]);
-        gl!.bindFramebuffer(gl!.FRAMEBUFFER, cast.flat); gl!.viewport(0, 0, CAST.wide, CAST.high); gl!.disable(gl!.DEPTH_TEST); gl!.disable(gl!.CULL_FACE); gl!.disable(gl!.BLEND); gl!.clearColor(0, 0, 0, 1); gl!.clear(gl!.COLOR_BUFFER_BIT);
-        wears(mark); gl!.uniformMatrix4fv(mark.at("view"), false, above); gl!.uniformMatrix4fv(mark.at("model"), false, SAME); gl!.uniform2f(mark.at("zone"), ...zone); vector(mark, { sun }); number(mark, { lift: 0 });
-        shape(loaded); for (const { part, loaded } of hull) if (part === "left" || part === "right") shape(loaded);
+      function partsOf({ number, name }: Home) { return parts.filter(({ room }) => room === number || room === name); }
+      function castOf(one: Home): boolean {
+        const { cast, loaded, rays, sunlit, zone, reach } = one, things = partsOf(one), at = [...sun, ...things.flatMap(({ model }) => [...model])].map((v) => v.toFixed(4)).join() + things.map(({ name }) => name).join(); if (at === cast.key) return false; cast.key = at;
+        const [x, z, w, h] = [(zone[0] + zone[1]) / 2, (reach[0] + reach[1]) / 2, (zone[1] - zone[0]) / 2, (reach[1] - reach[0]) / 2], above = new Float32Array([1 / w, 0, 0, 0, 0, 0, 0, 0, 0, 1 / h, 0, 0, -x / w, -z / h, 0, 1]);
+        gl!.bindFramebuffer(gl!.FRAMEBUFFER, cast.flat); gl!.viewport(0, 0, CAST.wide, CAST.high); gl!.disable(gl!.DEPTH_TEST); gl!.disable(gl!.CULL_FACE); gl!.disable(gl!.BLEND); gl!.clearColor(sunlit ? 0 : 1, 0, 0, 1); gl!.clear(gl!.COLOR_BUFFER_BIT);
+        wears(mark); gl!.uniformMatrix4fv(mark.at("view"), false, above); gl!.uniformMatrix4fv(mark.at("model"), false, SAME); gl!.uniform2f(mark.at("zone"), ...zone); vector(mark, { sun }); number(mark, { lift: 0, fill: 0 });
+        // Drinnen ist Schatten. Hell ist nur, wohin die Scheiben Licht werfen, und davon nimmt jedes Möbel etwas weg.
+        if (rays) shape(rays); number(mark, { fill: 1 }); if (loaded) shape(loaded.all);
         for (const { name, model } of things) { gl!.uniformMatrix4fv(mark.at("model"), false, model); shape(held[name]); }
-        gl!.bindTexture(gl!.TEXTURE_2D, cast.picture); gl!.generateMipmap(gl!.TEXTURE_2D);
+        gl!.bindTexture(gl!.TEXTURE_2D, cast.picture); gl!.generateMipmap(gl!.TEXTURE_2D); return true;
       }
       function paintRoom(to: Surface, part: number, time: number) {
-        const moving = (program: Program, number: number) => { const mine = parts.filter((one) => one.room === number); for (const { name, model } of mine) { gl!.uniformMatrix4fv(program.at("model"), false, model); shape(held[name]); } if (mine.length) gl!.uniformMatrix4fv(program.at("model"), false, SAME); };
-        /** Die Hülle: Die Decke ist weg, sobald wir über ihr stehen, und was im Weg steht, ist heruntergefahren. */
-        const shell = (program: Program, { hull, number }: (typeof homes)[number]) => {
-          for (const { part, loaded } of hull) {
-            if (part === "lid" ? eye[1] > 4.87 : part === "cut" ? open.share < 0.01 : part === "outer" && open.share > 0.6) continue;
-            const tall = part === "left" ? open.walls[number] : part === "right" ? open.walls[number + 1] : 1;
-            if (tall !== 1) gl!.uniformMatrix4fv(program.at("model"), false, stretch(1, tall, 1)); shape(loaded); if (tall !== 1) gl!.uniformMatrix4fv(program.at("model"), false, SAME);
-          }
+        /** Stehen wir oben, schauen wir aus einer der bekannten Richtungen: Dann reicht je Strich die Hälfte. */
+        const above = share > 0 && gazesAt(rooms[0]?.gazes ?? [], ahead, Math.atan(Math.hypot(...lens.field))), side = ({ all, front, back }: Stock, outline: boolean) => (above ? (outline ? back : front) : all);
+        const block = (what: Stock, outline: boolean, part: Part = ALL) => { const one = side(what, outline); pieces(one, visible(view, one.chunks, part)); };
+        /** Die Möbel eines Zimmers und was sich darin bewegt. */
+        const furniture = (program: Program, { one, up, part }: (typeof seen)[number], outline: boolean) => {
+          const grows = up < 1 ? stretch(1, up, 1) : SAME; if (up < 1) gl!.uniformMatrix4fv(program.at("model"), false, grows); if (one.loaded) { if (up < 1) shape(one.loaded.all); else block(one.loaded, outline, part); }
+          const mine = partsOf(one); for (const { name, model } of mine) { gl!.uniformMatrix4fv(program.at("model"), false, up < 1 ? multiply(grows, model) : model); shape(held[name]); } if (mine.length || up < 1) gl!.uniformMatrix4fv(program.at("model"), false, SAME);
         };
+        /** Die Hülle, soweit sie ruhig steht. Die Decke ist weg, sobald wir über ihr stehen. Was gerade fährt, kommt danach, mit eigener Schnittkante. */
+        const near = (a: number, b: number) => Math.abs(a - b) < 0.0012, drives: { one: Home; cut: number; what: readonly (Loaded | null)[] }[] = [];
+        for (const each of seen) for (const wall of each.one.hull) { const h = heightIn(each, wall); if (h > 0.002 && !near(h, 1) && !near(h, HALF / HIGH) && !near(h, LOW / HIGH)) drives.push({ one: each.one, cut: (h * HIGH) / 100, what: [wall.full.all, wall.hangs?.all ?? null] }); }
+        const flank = share < 0.5 ? 1 - ease(share, 0, 0.5) : 0; if (flank > 0 && flank < 1) for (const { one, front } of seen) if (front && one.flank) drives.push({ one, cut: (flank * HIGH) / 100, what: [one.flank] });
+        const shell = (each: (typeof seen)[number], outline: boolean) => {
+          const { one, front } = each; if (eye[1] < 4.87) { if (one.roof) shape(one.roof); if (front && one.awning) shape(one.awning); } if (front && flank === 1 && one.flank) shape(one.flank);
+          for (const wall of one.hull) { const h = heightIn(each, wall); if (near(h, 1)) { block(wall.full, outline); if (wall.hangs) block(wall.hangs, outline); } else if (near(h, HALF / HIGH)) block(wall.half, outline); else if (near(h, LOW / HIGH)) block(wall.low, outline); }
+        };
+        const around = (outline: boolean) => { for (const { terrace, ground } of floors) { if (terrace) block(terrace, outline); if (ground && share > 0) shape(ground); } };
         const { width, height } = to, sharp = size.sharp * part, pixel = [2 / width, 2 / height] as const, focal = (lens.f * height) / 2;
-        if (p.sunny > 0.02) for (const one of seen) castOf(one);
-        const shows = new Map(seen.map((one) => [one.number, visible(view, one.chunks)]));
+        if (p.sunny > 0.02) for (const { one } of seen) castOf(one);
         gl!.bindFramebuffer(gl!.FRAMEBUFFER, to.fine); gl!.viewport(0, 0, width, height);
         gl!.depthMask(true); gl!.clearColor(...p.water[0], 1); gl!.clear(gl!.COLOR_BUFFER_BIT | gl!.DEPTH_BUFFER_BIT);
         gl!.disable(gl!.BLEND);
         // Erst alles Feste: Was dahinter liegt, wird gar nicht erst gemalt.
         gl!.enable(gl!.DEPTH_TEST); gl!.depthFunc(gl!.LEQUAL); gl!.enable(gl!.CULL_FACE);
-        wears(solid); gl!.uniformMatrix4fv(solid.at("view"), false, view); gl!.uniformMatrix4fv(solid.at("model"), false, SAME); gl!.uniform2f(solid.at("pixel"), ...pixel); vector(solid, { eye, ink: p.ink, sun });
-        number(solid, { focal, low: sharp * 0.75, high: sharp * 7, sunny: p.sunny, lamp: p.lamp, wall });
+        const begins = (program: Program) => { wears(program); gl!.uniformMatrix4fv(program.at("view"), false, view); gl!.uniformMatrix4fv(program.at("model"), false, SAME); gl!.uniform2f(program.at("pixel"), ...pixel); vector(program, { eye, ink: p.ink, sun }); number(program, { focal, low: sharp * 0.75, high: sharp * 7, sunny: p.sunny, lamp: p.lamp }); };
+        const lights = (program: Program, one: Home) => { vector(program, look(one)); gl!.uniform4fv(program.at("panes"), one.boxes); gl!.uniform2fv(program.at("planes"), one.planes); gl!.uniform1i(program.at("count"), one.count); }, sides = (program: Program, outline: boolean) => { gl!.cullFace(outline ? gl!.FRONT : gl!.BACK); number(program, { line: outline ? 0.024 : 0 }); };
+        begins(solid);
         for (const outline of skip?.has("kontur") ? [false] : [false, true]) {
-          gl!.cullFace(outline ? gl!.FRONT : gl!.BACK); number(solid, { line: outline ? 0.024 : 0 });
-          for (const one of seen) { vector(solid, look(one)); gl!.uniform4fv(solid.at("panes"), new Float32Array(Array.from({ length: 6 }, (_, n) => one.panes[n] ?? [0, 0, 0, 0]).flat())); gl!.uniform1i(solid.at("count"), one.panes.length); pieces(one.loaded, shows.get(one.number)!); shell(solid, one); moving(solid, one.number); }
+          sides(solid, outline); for (const each of seen) { lights(solid, each.one); furniture(solid, each, outline); shell(each, outline); }
+          if (home) { vector(solid, { bright: p.bright, shade: p.shade }); gl!.uniform1i(solid.at("count"), 0); around(outline); }
         }
+        if (drives.length) { begins(solidCut); for (const outline of [false, true]) { sides(solidCut, outline); for (const { one, cut, what } of drives) { lights(solidCut, one); number(solidCut, { cut }); for (const each of what) if (each) shape(each); } } }
         gl!.cullFace(gl!.BACK); gl!.disable(gl!.CULL_FACE);
 
         // Dann der Boden. Wo Schatten liegt, steht auf seiner Karte.
         wears(floor);
-        for (const one of seen) { tell(floor, one); gl!.uniform2f(floor.at("reach"), wall, front); number(floor, { edge: open.edge }); gl!.activeTexture(gl!.TEXTURE3); gl!.bindTexture(gl!.TEXTURE_2D, one.cast.picture); gl!.uniform1i(floor.at("umbra"), 3); gl!.activeTexture(gl!.TEXTURE0); number(floor, { sunny: p.sunny }); shape(full); }
+        for (const each of seen) { tell(floor, each.one); gl!.activeTexture(gl!.TEXTURE3); gl!.bindTexture(gl!.TEXTURE_2D, each.one.cast.picture); gl!.uniform1i(floor.at("umbra"), 3); gl!.activeTexture(gl!.TEXTURE0); number(floor, { sunny: p.sunny }); for (const piece of grounds(each)) { gl!.uniform4f(floor.at("piece"), ...piece); shape(full); } }
 
         // Draussen: Himmel und Stadt, nur dort, wo noch nichts ist
         if (skip?.has("draussen")) { gl!.enable(gl!.BLEND); gl!.depthMask(true); } else {
+        if (town.spot) { const [l, b, r, t] = town.spot, x = Math.floor(l * width) - 2, y = Math.floor(b * height) - 2; gl!.enable(gl!.SCISSOR_TEST); gl!.scissor(x, y, Math.max(1, Math.ceil(r * width) + 2 - x), Math.max(1, Math.ceil(t * height) + 2 - y)); }
         wears(sky); vector(sky, { right, up, ahead, sky: p.sky, haze: p.haze, disc: p.disc, cloud: p.cloud, sunAt: p.at }); gl!.uniform2fv(sky.at("field"), lens.field); number(sky, { pixel: (camera.fov / height) * 1.1, time, night: p.lamp > 0.85 ? (p.lamp - 0.85) / 0.15 : 0 }); shape(full);
         gl!.enable(gl!.BLEND); gl!.blendFunc(gl!.ONE, gl!.ONE_MINUS_SRC_ALPHA);
-        wears(city); gl!.bindTexture(gl!.TEXTURE_2D, cityTexture); gl!.uniform1i(city.at("picture"), 0); gl!.uniformMatrix4fv(city.at("view"), false, view);
-        gl!.uniform4f(city.at("frame"), CITY_AT.x, CITY_AT.y, CITY_AT.half, CITY_AT.half * 0.42413); number(city, { depth: -60, lamp: p.lamp, drawn, time }); vector(city, { city: p.city, water: p.water, ink: p.ink, haze: p.haze }); shape(full); }
+        // Von oben schaut man nicht auf die Stadt: Auf dem Weg hinauf löst sie sich auf.
+        const shown = drawn * (1 - ease(share, 0.1, 0.6)); if (shown > 0.001) { wears(city); gl!.bindTexture(gl!.TEXTURE_2D, cityTexture); gl!.uniform1i(city.at("picture"), 0); gl!.uniformMatrix4fv(city.at("view"), false, view);
+        number(city, { depth: town.z, lamp: p.lamp, drawn: shown, time }); vector(city, { city: p.city, water: p.water, ink: p.ink, haze: p.haze });
+        // Rechts geht sie gespiegelt weiter: Dorthin schaut man durch die Fenster an der Seite.
+        for (const [x, half] of home ? [[town.x, town.half], [town.x + 2 * town.half, -town.half]] : [[town.x, town.half]]) { gl!.uniform4f(city.at("frame"), x, town.y, half, town.half * 0.42413); shape(full); } }
+        gl!.disable(gl!.SCISSOR_TEST); }
         // Glas
-        gl!.depthMask(false); wears(glass); gl!.uniformMatrix4fv(glass.at("view"), false, view); number(glass, { wall: wall + 0.02, slide: (eye[0] % 6.2) * 0.12 }); vector(glass, { tint: p.disc });
-        for (const one of seen) for (const pane of one.panes) { gl!.uniform4f(glass.at("pane"), ...pane); shape(full); }
+        gl!.depthMask(false); wears(glass); gl!.uniformMatrix4fv(glass.at("view"), false, view); number(glass, { slide: (eye[0] % 6.2) * 0.12 }); vector(glass, { tint: p.disc });
+        for (const each of seen) for (const pane of each.one.own) { const wall = each.one.hull.find(({ id }) => id === pane.wall); if (wall && !near(heightIn(each, wall), 1)) continue; gl!.uniform4f(glass.at("pane"), ...pane.box); gl!.uniform2f(glass.at("plane"), pane.axis, pane.at); shape(full); }
         gl!.depthMask(true); gl!.disable(gl!.BLEND);
 
         gl!.bindFramebuffer(gl!.READ_FRAMEBUFFER, to.fine); gl!.bindFramebuffer(gl!.DRAW_FRAMEBUFFER, to.flat);
         gl!.blitFramebuffer(0, 0, width, height, 0, 0, width, height, gl!.COLOR_BUFFER_BIT, gl!.NEAREST);
         // Die Tiefe wird nicht mitkopiert, das wäre das Teuerste am ganzen Bild. Sie wird ohne Farbe noch einmal gezeichnet.
         gl!.bindFramebuffer(gl!.FRAMEBUFFER, to.flat); gl!.viewport(0, 0, width, height); gl!.clear(gl!.DEPTH_BUFFER_BIT); gl!.colorMask(false, false, false, false); gl!.enable(gl!.CULL_FACE);
-        wears(solidDeep); gl!.uniformMatrix4fv(solidDeep.at("view"), false, view); gl!.uniformMatrix4fv(solidDeep.at("model"), false, SAME); gl!.uniform2f(solidDeep.at("pixel"), ...pixel); vector(solidDeep, { eye }); number(solidDeep, { focal, low: sharp * 0.75, high: sharp * 7 });
-        for (const outline of [false, true]) { gl!.cullFace(outline ? gl!.FRONT : gl!.BACK); number(solidDeep, { line: outline ? 0.024 : 0 }); for (const one of seen) { pieces(one.loaded, shows.get(one.number)!); shell(solidDeep, one); moving(solidDeep, one.number); } }
-        gl!.cullFace(gl!.BACK); gl!.disable(gl!.CULL_FACE); wears(floorDeep); gl!.uniformMatrix4fv(floorDeep.at("view"), false, view); gl!.uniform2f(floorDeep.at("reach"), wall, front); number(floorDeep, { edge: open.edge });
-        for (const one of seen) { gl!.uniform2f(floorDeep.at("zone"), one.zone[0], one.zone[1]); shape(full); }
+        begins(solidDeep); for (const outline of [false, true]) { sides(solidDeep, outline); for (const each of seen) { furniture(solidDeep, each, outline); shell(each, outline); } if (home) around(outline); }
+        if (drives.length) { begins(solidCutDeep); for (const outline of [false, true]) { sides(solidCutDeep, outline); for (const { cut, what } of drives) { number(solidCutDeep, { cut }); for (const each of what) if (each) shape(each); } } }
+        gl!.cullFace(gl!.BACK); gl!.disable(gl!.CULL_FACE); wears(floorDeep); gl!.uniformMatrix4fv(floorDeep.at("view"), false, view);
+        for (const each of seen) for (const piece of grounds(each)) { gl!.uniform4f(floorDeep.at("piece"), ...piece); shape(full); }
         gl!.colorMask(true, true, true, true);
       }
 
       // --- Was sich bewegt ---
-      const cast = (list: readonly { thing: Loaded; model: M4 }[], of: readonly (typeof homes)[number][], lift: number) => {
+      const cast = (list: readonly { thing: Loaded; model: M4 }[], of: readonly (typeof seen)[number][], lift: number) => {
         if (p.sunny < 0.02) return;
         gl.depthFunc(gl.LESS);
-        for (const one of of) { wears(shadow); veiled(shadow); tell(shadow, one); vector(shadow, { sun }); number(shadow, { lift }); for (const { thing, model } of list) { gl.uniformMatrix4fv(shadow.at("model"), false, model); shape(thing); } }
+        for (const { one, front } of of) { wears(shadow); veiled(shadow); tell(shadow, one); if (front && share < 0.35) gl.uniform2f(shadow.at("reach"), one.reach[0], one.reach[1] + AHEAD); vector(shadow, { sun }); number(shadow, { lift }); for (const { thing, model } of list) { gl.uniformMatrix4fv(shadow.at("model"), false, model); shape(thing); } }
         gl.depthFunc(gl.LEQUAL);
       };
       const speck = (list: readonly Speck[]) => {
@@ -540,12 +635,12 @@ export function createWorld(canvas: HTMLCanvasElement, skyline: TexImageSource, 
         }
         gl.disable(gl.BLEND);
       };
-      const shown = skip?.has("boegen") ? [] : hung.filter(({ fade, at }) => fade > 0.01 && away(at) > 0.2), depthOf = him ? away(him.at) : 0;
+      const shown = skip?.has("boegen") ? [] : hung.filter(({ fade, at }) => fade > 0.01 && away(at) > 0.2), depthOf = him ? away(him.at) : Infinity;
       if (him && !skip?.has("damon")) {
-        const { at, size: k, scene, props: things = [], half = 122 } = him, place = new Float32Array([k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, at[0], at[1], at[2], 1]), far = Math.hypot(at[0] - eye[0], at[1] + k * 90 - eye[1], at[2] - eye[2]);
+        const { at, size: k, scene, props: things = [], half = 122, beam = null } = him, place = new Float32Array([k, 0, 0, 0, 0, k, 0, 0, 0, 0, k, 0, at[0], at[1], at[2], 1]), far = Math.hypot(at[0] - eye[0], at[1] + k * 90 - eye[1], at[2] - eye[2]);
         // Wie viel vom Bild er einnimmt, mit Platz für Arme, Hörner und einen Sprung.
         const at2 = this.project([at[0] + k * scene.pose.x, at[1] + k * (90 + scene.pose.y), at[2] + k * scene.pose.z]), wide = at2.scale * k * half * size.sharp, tall = at2.scale * k * 166 * size.sharp, x0 = Math.max(0, Math.floor(at2.x * size.sharp - wide)), y0 = Math.max(0, Math.floor(height - at2.y * size.sharp - tall)), x1 = Math.min(width, Math.ceil(at2.x * size.sharp + wide)), y1 = Math.min(height, Math.ceil(height - at2.y * size.sharp + tall)), w = x1 - x0, h = y1 - y0;
-        if (w > 4 && h > 4 && at2.depth > 0.3) {
+        if (w > 4 && h > 4 && at2.depth > 0.3 && !(beam && beam.low >= beam.high)) {
           fit(w, h);
           figure.light({ air: p.figure, seam: p.disc, strength: 0 });
           figure.draw(scene, {
@@ -553,19 +648,19 @@ export function createWorld(canvas: HTMLCanvasElement, skyline: TexImageSource, 
             before: (parts) => {
               // Auf dem Bild selbst: sein Schatten und alles, was hinter ihm hängt. Dann erst er.
               gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, width, height);
-              cast(parts.map(({ thing, model }) => ({ thing, model: multiply(place, model) })), seen.filter(({ zone }) => at[0] > zone[0] - 1.5 && at[0] < zone[1] + 1.5), 0.008);
+              const stands = beam ? multiply(place, stretch(Math.max(0.03, beam.wide), 1, Math.max(0.03, beam.wide))) : place; cast(parts.map(({ thing, model }) => ({ thing, model: multiply(stands, model) })), seen.filter(({ one: { zone, reach }, front }) => at[0] > zone[0] - 1.5 && at[0] < zone[1] + 1.5 && at[2] > reach[0] - 1.5 && at[2] < reach[1] + (front ? AHEAD : 1.5)), 0.008);
               hang(shown.filter((one) => away(one.at) > depthOf));
               gl.bindFramebuffer(gl.FRAMEBUFFER, hero.fine); gl.viewport(-x0, -y0, width, height); gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
             },
           });
           if (things.length > 0) {
-            wears(solidHeld); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, now.deep); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(solidHeld.at("deep"), 2); gl.uniform4f(solidHeld.at("spot"), x0, y0, 1 / width, 1 / height); gl.enable(gl.CULL_FACE); gl.uniformMatrix4fv(solidHeld.at("view"), false, view); gl.uniform2f(solidHeld.at("pixel"), ...pixel); vector(solidHeld, { eye, ink: p.ink, sun, bright: p.figure, shade: p.figure }); gl.uniform1i(solidHeld.at("count"), 0); number(solidHeld, { focal, low: size.sharp * 0.75, high: size.sharp * 7, sunny: 0, lamp: 0, wall });
+            wears(solidHeld); gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, now.deep); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(solidHeld.at("deep"), 2); gl.uniform4f(solidHeld.at("spot"), x0, y0, 1 / width, 1 / height); gl.enable(gl.CULL_FACE); gl.uniformMatrix4fv(solidHeld.at("view"), false, view); gl.uniform2f(solidHeld.at("pixel"), ...pixel); vector(solidHeld, { eye, ink: p.ink, sun, bright: p.figure, shade: p.figure }); gl.uniform1i(solidHeld.at("count"), 0); number(solidHeld, { focal, low: size.sharp * 0.75, high: size.sharp * 7, sunny: 0, lamp: 0 });
             for (const outline of [false, true]) { gl.cullFace(outline ? gl.FRONT : gl.BACK); number(solidHeld, { line: outline ? 0.03 : 0 }); for (const { name, model } of things) { gl.uniformMatrix4fv(solidHeld.at("model"), false, multiply(place, model)); shape(held[name]); } }
           }
           gl.cullFace(gl.BACK); gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST);
           gl.bindFramebuffer(gl.READ_FRAMEBUFFER, hero.fine); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, hero.flat); gl.blitFramebuffer(0, 0, hero.width, hero.height, 0, 0, hero.width, hero.height, gl.COLOR_BUFFER_BIT, gl.NEAREST);
           gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, width, height);
-          gl.disable(gl.DEPTH_TEST); over(); gl.useProgram(stamp.program); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hero.picture); gl.uniform1i(stamp.at("picture"), 0); gl.uniform4f(stamp.at("spot"), x0, y0, w, h); gl.uniform2f(stamp.at("whole"), width, height); gl.uniform2f(stamp.at("full"), hero.width, hero.height); shape(full);
+          gl.disable(gl.DEPTH_TEST); over(); gl.useProgram(stamp.program); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, hero.picture); gl.uniform1i(stamp.at("picture"), 0); gl.uniform4f(stamp.at("spot"), x0, y0, w, h); gl.uniform2f(stamp.at("whole"), width, height); gl.uniform2f(stamp.at("full"), hero.width, hero.height); { const foot = height - this.project(at).y * size.sharp, tall = at2.scale * k * size.sharp; gl.uniform4f(stamp.at("beam"), beam?.wide ?? 1, beam?.white ?? 0, beam?.low ?? 0, beam?.high ?? 1); gl.uniform4f(stamp.at("body"), at2.x * size.sharp, foot, foot + tall * 250, tall * 5.5); vector(stamp, { ink: p.ink }); } shape(full);
           gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST);
         } else hang(shown.filter((one) => away(one.at) > depthOf));
       }

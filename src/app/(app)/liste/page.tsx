@@ -13,6 +13,7 @@ import { Act } from "@/components/tun";
 import { Proposals, Sayings } from "@/components/vorschlaege";
 import { Tile } from "@/components/zeichen";
 import { requireLogin } from "@/lib/auth";
+import { isWork } from "@/lib/bereich";
 import { greetingFor, phaseOf, pinsFor } from "@/lib/buehne";
 import { loadToday } from "@/lib/heute";
 import { dayLine, dueNow, moodFor, sortPlan, type PlanItem } from "@/lib/plan";
@@ -66,7 +67,7 @@ export default async function TodayPage({ searchParams }: { searchParams: Promis
             <div className="reihe">
               <Act key={due.id} action={completeTask.bind(null, due.source, due.id)} className="knopf haupt" celebrate>Erledigt</Act>
               <Act key={`${due.id}-spaeter`} action={laterTask.bind(null, due.source, due.id, 30)} className="knopf glas">30 Min. später</Act>
-              <Link href={`/chat?hilfe=${encodeURIComponent(`${due.source}:${due.id}`)}`} className="knopf glas nur-zeichen" aria-label="Hilf mir dabei"><Icon name="hilfe" /></Link>
+              {!isWork(due) && <Link href={`/chat?hilfe=${encodeURIComponent(`${due.source}:${due.id}`)}`} className="knopf glas nur-zeichen" aria-label="Hilf mir dabei"><Icon name="hilfe" /></Link>}
             </div>
           </>
         ) : closed ? (

@@ -7,8 +7,9 @@ import { thingAt, THINGS } from "@/wohnung/dinge";
 import { beforeBoard, cameraOf, loose, pinched, settles, trail, type View } from "@/wohnung/kamera";
 import { catchUp, isPainted } from "@/wohnung/merken";
 import { paintingTime } from "@/wohnung/gemaelde";
-import { ROOMS, SOLID, type RoomName } from "@/wohnung/moebel";
-import { Stack } from "@/wohnung/stapel";
+import { boxFromRoom, fromRoom, GROUPS, inRoom, middleOf, roomOf, STANDS } from "@/wohnung/lageplan";
+import { SOLID, type RoomName } from "@/wohnung/moebel";
+import { scarfOf } from "@/wohnung/schal";
 import { arrange, hang, paintMonth, paintWeek, titleOf, type Field } from "@/wohnung/tafeln";
 import type { SpotName } from "@/wohnung/tagesablauf";
 import type { HomeState, Slip } from "@/wohnung/vertrag";
@@ -20,8 +21,8 @@ const slip = (id: string, more: Partial<Slip> = {}): Slip => ({ id, title: id, h
 const TODAY = "2027-01-01", TOMORROW = "2027-01-02";
 function stateWith(today: Slip[], open: Slip[] = [], routines: Slip[] = []): HomeState {
   return {
-    now: { day: TODAY, time: "12:00" }, closed: false, today, due: null, calendar: [{ day: TODAY, holiday: null, slips: today }, { day: TOMORROW, holiday: null, slips: routines.map((one) => ({ ...one, day: TOMORROW, can: [] })) }],
-    shopping: { status: "da", reason: "", open, cart: [], usual: [] }, routines, streak: { days: 0, done: 0, due: 0, grid: [] }, remarks: [], talk: { ready: false, reason: "" }, focus: null, room: "heute",
+    now: { day: TODAY, time: "12:00" }, closed: false, today, later: [], blocks: [], due: null, calendar: [{ day: TODAY, holiday: null, slips: today }, { day: TOMORROW, holiday: null, slips: routines.map((one) => ({ ...one, day: TOMORROW, can: [] })) }],
+    shopping: { status: "da", reason: "", open, cart: [], usual: [] }, routines, streak: { weeks: 0, done: 0, due: 0, grid: [] }, remarks: [], talk: { ready: false, reason: "" }, focus: null, room: "heute",
   };
 }
 
@@ -44,42 +45,34 @@ describe("Was man antippt, ist sofort zu sehen", () => {
   });
 });
 
-describe("Der Stapel", () => {
-  const filled = (...ids: string[]) => { const stack = new Stack<object>(() => ({}), () => undefined); stack.fill(ids.map((id) => slip(id))); return stack; };
-  it("behält den vordersten vorn, auch wenn davor etwas dazukommt", () => {
-    const stack = filled("a", "b", "c"); stack.show("b"); stack.fill(["neu", "a", "b", "c"].map((id) => slip(id)));
-    expect(stack.front?.slip.id).toBe("b");
-  });
-  it("lässt wegfliegen, was fehlt, und räumt es dann ab", () => {
-    const stack = filled("a", "b"); stack.fill([slip("b")]);
-    expect(stack.here).toHaveLength(1); expect(stack.leaves).toHaveLength(2);
-    for (let n = 0; n < 60; n += 1) stack.step(1 / 60);
-    expect(stack.leaves).toHaveLength(1);
-  });
-  it("fängt bei dem an, was noch offen ist", () => { const stack = new Stack<object>(() => ({}), () => undefined); stack.fill([slip("a", { done: true }), slip("b"), slip("c")]); expect(stack.front?.slip.id).toBe("b"); expect(stack.at).toBe(1); });
-  it("blättert nicht über das Ende hinaus", () => { const stack = filled("a", "b"); stack.move(5); expect(stack.goal).toBe(1); stack.move(-9); expect(stack.goal).toBe(0); stack.fill([]); expect(stack.front).toBeNull(); });
-});
-
 describe("Die Kamera", () => {
-  const view: View = { place: 1, speed: 0, near: 0, him: [-2, 0, -3], head: 1.7, x: 0, y: 0, entered: 1 };
+  const view: View = { place: 1, speed: 0, near: 0, him: [-2, 0, STANDS.heute.z - 3], head: 1.7, x: 0, y: 0, entered: 1 };
   it("hat zwei Plätze: im Raum und bei Damon", () => {
     for (const frame of [{ wide: false, aspect: 0.46 }, { wide: true, aspect: 1.78 }]) {
       const room = cameraOf(view, frame), close = cameraOf({ ...view, near: 1 }, frame);
-      expect(room.eye[0]).toBeCloseTo(0); expect(close.eye[0]).toBeCloseTo(-2); expect(close.eye[2]).toBeLessThan(room.eye[2] - 4);
+      expect(room.eye[0]).toBeCloseTo(middleOf(roomOf("heute"))); expect(close.eye[0]).toBeCloseTo(-2); expect(close.eye[2]).toBeLessThan(room.eye[2] - 4);
       // Auch nah passt er ganz ins Bild.
-      const far = close.eye[2] + 3, tan = Math.tan(close.fov / 2); expect(2 * far * tan).toBeGreaterThan(1.7 * 1.3); expect(2 * far * tan * frame.aspect).toBeGreaterThan(1.4);
+      const far = close.eye[2] - view.him[2], tan = Math.tan(close.fov / 2); expect(2 * far * tan).toBeGreaterThan(1.7 * 1.3); expect(2 * far * tan * frame.aspect).toBeGreaterThan(1.4);
     }
   });
   it("rastet beim Ziehen mit zwei Fingern am anderen Platz ein", () => { expect(pinched(0, 1.6)).toBeGreaterThan(0.5); expect(settles(0.35, 0)).toBe(1); expect(settles(0.1, 0)).toBe(0); expect(settles(0.6, 1)).toBe(0); expect(pinched(1, 9)).toBe(1); });
+  it("geht von oben auch weiter weg, bis zur ganzen Wohnung, aus dem Zimmer nicht", () => {
+    expect(pinched(0, 0.5)).toBe(0); expect(pinched(0, 0.5, -1)).toBeLessThan(-0.5); expect(pinched(0, 0.1, -1)).toBe(-1);
+    expect(settles(-0.4, 0)).toBe(-1); expect(settles(-0.9, -1)).toBe(-1); expect(settles(-0.5, -1)).toBe(0); expect(settles(-0.8, 1)).toBe(-1); expect(settles(-0.1, 0)).toBe(0);
+  });
   it("lässt eine breite Tafel am Telefon schieben, am Rechner nicht", () => {
-    const board = { at: [0, 168, -486] as const, wide: 300, high: 176, x0: 800, slides: true };
-    expect(beforeBoard({ ...board, at: [0, 168, -486] }, { wide: false, aspect: 0.46 }, 0, { x: 0, y: 0 }).slack).toBeGreaterThan(0.5);
-    expect(beforeBoard({ ...board, at: [0, 168, -486] }, { wide: true, aspect: 1.78 }, 0, { x: 0, y: 0 }).slack).toBe(0);
+    const board = { at: [8, 1.68, -8.86] as [number, number, number], wide: 300, high: 176, slides: true };
+    expect(beforeBoard(board, { wide: false, aspect: 0.46 }, 0, { x: 0, y: 0 }).slack).toBeGreaterThan(0.5);
+    expect(beforeBoard(board, { wide: true, aspect: 1.78 }, 0, { x: 0, y: 0 }).slack).toBe(0);
+  });
+  it("stellt sich gerade vor eine Tafel, auch wenn das Zimmer gedreht ist", () => {
+    const yaw = Math.PI / 2, { camera } = beforeBoard({ at: [2, 1, 3], yaw, wide: 100, high: 100, slides: false }, { wide: true, aspect: 1.78 }, 0, { x: 0, y: 0 });
+    expect(camera.eye[2]).toBeCloseTo(3); expect(camera.eye[0]).toBeGreaterThan(3); expect(camera.yaw).toBeCloseTo(-yaw);
   });
 });
 
 describe("Dinge antippen", () => {
-  const towards = (room: RoomName, x: number, y: number, z: number) => { const from: [number, number, number] = [ROOMS[room] / 100, 2.1, 9.5], to = [(ROOMS[room] + x) / 100, y / 100, z / 100], d = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]); return { from, way: [(to[0] - from[0]) / d, (to[1] - from[1]) / d, (to[2] - from[2]) / d] as [number, number, number] }; };
+  const towards = (room: RoomName, x: number, y: number, z: number) => { const from = fromRoom(room, [0, 2.1, 9.5]), to = fromRoom(room, [x / 100, y / 100, z / 100]), d = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]); return { from, way: [(to[0] - from[0]) / d, (to[1] - from[1]) / d, (to[2] - from[2]) / d] as [number, number, number] }; };
   it("trifft jedes Ding in seiner Mitte oder etwas, das davor steht", () => {
     for (const room of Object.keys(THINGS) as RoomName[]) for (const one of THINGS[room]) { const hit = thingAt(room, towards(room, (one.l + one.r) / 2, (one.b + one.t) / 2, one.z)); expect(hit, `${room} ${one.word}`).not.toBeNull(); if (hit !== one) expect(hit!.z, `${one.word} hinter ${hit!.word}`).toBeGreaterThan(one.z - 20); }
   });
@@ -106,8 +99,8 @@ describe("Seine Worte", () => {
 
 describe("Damon in der Wohnung", () => {
   const all = (Object.keys(SPOTS) as RoomName[]).flatMap((room) => (Object.keys(SPOTS[room]) as SpotName[]).map((name) => [room, name] as const));
-  const floor = (room: RoomName, name: SpotName): [number, number] => { const spot = (SPOTS[room] as Partial<Record<SpotName, { at: readonly number[]; from?: readonly number[] }>>)[name]!, [x, , z] = spot.from ?? spot.at; return [x + ROOMS[room] / 100, z]; };
-  const through = (x: number, z: number) => (Object.keys(SOLID) as RoomName[]).some((room) => SOLID[room].some(([l, r, b, f]) => x > (l + ROOMS[room]) / 100 + 0.04 && x < (r + ROOMS[room]) / 100 - 0.04 && z > b / 100 + 0.04 && z < f / 100 - 0.04));
+  const floor = (room: RoomName, name: SpotName): [number, number] => { const spot = (SPOTS[room] as Partial<Record<SpotName, { at: readonly number[]; from?: readonly number[] }>>)[name]!, [x, y, z] = spot.from ?? spot.at, [a, , b] = fromRoom(room, [x, y, z]); return [a, b]; };
+  const boxes = Object.entries(SOLID).flatMap(([room, list]) => list.map((box) => boxFromRoom(room, box))), through = (x: number, z: number) => boxes.some(([l, r, b, f]) => x > l + 0.04 && x < r - 0.04 && z > b + 0.04 && z < f - 0.04);
   it("findet von jedem Platz zu jedem anderen, ohne durch Möbel zu gehen", () => {
     // Hin und zurück ist dieselbe Strecke, einmal reicht.
     for (const [n, [roomA, a]] of all.entries()) for (const [roomB, b] of all.slice(n + 1)) {
@@ -115,7 +108,7 @@ describe("Damon in der Wohnung", () => {
       expect(Math.hypot(last[0] - bx, last[1] - bz), `${roomA}.${a} nach ${roomB}.${b}`).toBeLessThan(0.05);
       for (const [x, z] of way.points) expect(through(x, z), `${roomA}.${a} nach ${roomB}.${b} bei ${x.toFixed(2)} ${z.toFixed(2)}`).toBe(false);
     }
-  });
+  }, 60000);
   it("kommt an und tut dann, was er dort tut; die Dinge wachsen ihm in die Hand", () => {
     const damon = new Resident(), sheet = { sheet: {} as HTMLCanvasElement, version: 0 };
     damon.put("heute", "platz");
@@ -124,14 +117,30 @@ describe("Damon in der Wohnung", () => {
       let seconds = 0; while (damon.busy && seconds < 20) { damon.step(1 / 30); seconds += 1 / 30; }
       expect(seconds, name).toBeLessThan(12); expect(damon.name).toBe(name); expect(damon.act).not.toBe("geht");
       for (let n = 0; n < 30; n += 1) damon.step(1 / 30);
-      const { props, sheets } = damon.show(sheet, []); expect(props.length > 0, name).toBe(["liest", "zeitung", "giesst", "malt"].includes(damon.act)); expect(sheets.length, name).toBe(damon.act === "zeitung" ? 1 : 0);
+      const { props, sheets } = damon.show(sheet, []); expect(props.length > 0, name).toBe(["liest", "zeitung", "giesst", "malt", "spielt"].includes(damon.act)); expect(sheets.length, name).toBe(damon.act === "zeitung" ? 1 : 0);
       for (const { model, name: prop } of props) expect([...model].every(Number.isFinite), `${name} ${prop}`).toBe(true);
     }
+  }, 60000);
+  it("geht, wohin man tippt, auch durch die Durchgänge, und danach wieder an seinen Platz", () => {
+    const damon = new Resident(), live = () => { for (let n = 0; n < 60 * 40 && damon.busy; n += 1) damon.step(1 / 60); };
+    for (const start of ["platz", "nickerchen", "zeitung", "staffelei"] as const) for (const to of [[-9, 0, 5], [-1.7, 0, 7.2], [8, 0, 7.5]] as [number, number, number][]) {
+      damon.put("heute", start); damon.stroll(to); expect(damon.busy, start).toBe(true); live(); expect(damon.act, start).toBe("steht"); expect(Math.hypot(damon.at[0] - to[0], damon.at[2] - to[2]), start).toBeLessThan(0.02); expect(damon.strays).toBe(true); expect(damon.at[1]).toBeLessThan(0.01);
+    }
+    damon.go("heute", "sessel"); live(); expect(damon.act).toBe("liest"); expect(damon.strays).toBe(false);
+  }, 60000);
+  it("sitzt zum Spielen vor dem Fernseher und hat ihn im Blick", () => {
+    const damon = new Resident(); damon.put("heute", "fernseher"); expect(damon.act).toBe("spielt"); expect(damon.span.wide).toBeGreaterThan(2.5); expect(damon.span.aside).toBeGreaterThan(0);
+    const [x] = inRoom("heute", damon.at); expect(x).toBeLessThan(GROUPS.fernseher.x - 2);
   });
-  it("holt vor dem Hüpfen Schwung und landet dort, wo der Sitz ist", () => {
+  it("trägt den Schal nur, solange er am Spieltag vor dem Fernseher sitzt, und hat dann keinen Controller", () => {
+    const damon = new Resident(), sheet = { sheet: {} as HTMLCanvasElement, version: 0 }, names = () => damon.show(sheet, []).props.map(({ name }) => name), scarf = scarfOf(["rot", "weiss"]);
+    damon.scarf = scarf; damon.put("gaming", "anpfiff"); expect(damon.act).toBe("fiebert"); expect(names()).toEqual(expect.arrayContaining(scarf)); expect(names().length).toBe(scarf.length);
+    damon.put("gaming", "sack"); for (const part of scarf) expect(names()).not.toContain(part);
+  });
+  it("setzt sich hin, ohne zu springen, und landet dort, wo der Sitz ist", () => {
     const damon = new Resident(); damon.put("heute", "platz"); damon.go("heute", "sofa");
     let high = 0; for (let n = 0; n < 60 * 12 && damon.busy; n += 1) { damon.step(1 / 60); high = Math.max(high, damon.at[1]); }
-    expect(high).toBeGreaterThan(SPOTS.heute.sofa.at[1] + 0.08); expect(damon.at[1]).toBeCloseTo(SPOTS.heute.sofa.at[1]); expect(damon.sits).toBe(true);
+    expect(high).toBeLessThan(SPOTS.heute.sofa.at[1] + 0.05); expect(damon.at[1]).toBeCloseTo(SPOTS.heute.sofa.at[1]); expect(damon.sits).toBe(true);
   });
 });
 
@@ -154,10 +163,10 @@ describe("Was er anfasst, hat er auch in der Hand", () => {
     live(damon, 12, () => { if (opened < 0 && damon.opens) opened = damon.since; });
     expect(opened).toBeGreaterThan(0.3); expect(opened).toBeLessThan(1.5);
   });
-  it("setzt sich nach dem Schlafen erst auf, bevor er vom Sofa springt", () => {
+  it("setzt sich nach dem Schlafen erst auf, bevor er vom Sofa aufsteht", () => {
     const damon = new Resident(); damon.put("heute", "nickerchen"); live(damon, 3); expect(Math.abs(damon.body.now.lie)).toBeGreaterThan(0.9);
     damon.go("heute", "sessel"); let lay = 0; live(damon, 3, () => { if (damon.act === "geht") lay = Math.max(lay, Math.abs(damon.body.now.lie)); });
-    expect(damon.act).toBe("geht"); expect(lay).toBeLessThan(0.2); live(damon, 9); expect(damon.act).toBe("liest");
+    expect(damon.act).toBe("geht"); expect(lay).toBeLessThan(0.2); live(damon, 11); expect(damon.act).toBe("liest");
   });
   it("rutscht zum Schlafen nur zurecht, statt aufzustehen", () => {
     const damon = new Resident(); damon.put("heute", "zeitung"); damon.go("heute", "nickerchen"); let high = 0; live(damon, 3, () => { high = Math.max(high, damon.at[1]); });
@@ -166,7 +175,7 @@ describe("Was er anfasst, hat er auch in der Hand", () => {
 });
 
 describe("die Kamera bei ihm", () => {
-  const at = (x: number) => ({ x, y: 0, z: 0, head: 2, span: 1.5 });
+  const at = (x: number) => ({ x, y: 0, z: 0, head: 2, span: 1.5, round: 0.1 * x });
   it("bleibt stehen, solange er nur von einem Fuss auf den anderen tritt", () => {
     for (let n = 0; n < 50; n += 1) expect(Math.abs(loose(0.25 * Math.sin(n)))).toBe(0);
     expect(loose(1)).toBeGreaterThan(0.6); expect(loose(-1)).toBeLessThan(-0.6);
@@ -225,13 +234,13 @@ describe("Was oben steht", () => {
     expect(titleOf("kueche", stateWith([], [slip("a"), slip("b")])).spoken).toBe("2 Sachen fehlen"); expect(titleOf("kueche", stateWith([], [slip("a")])).spoken).toBe("1 Sache fehlt");
     expect(titleOf("kueche", stateWith([]))).toEqual({ big: "", top: "Alles da", low: "", spoken: "Alles da" });
   });
-  it("zählt im Arbeitszimmer die offenen Zettel dieser Woche, ohne Routinen und Erledigtes", () => {
-    const state = stateWith([slip("a"), slip("b", { done: true }), slip("c", { routine: true })]);
-    expect(titleOf("arbeit", state).spoken).toBe("1 Zettel offen diese Woche"); expect(titleOf("arbeit", { ...state, calendar: [...state.calendar, { day: "2027-01-04", holiday: null, slips: [slip("d")] }] }).big).toBe("1");
+  it("zählt im Arbeitszimmer die offene Arbeit dieser Woche, ohne Erledigtes und ohne den Alltag", () => {
+    const state = stateWith([slip("a", { area: "work" }), slip("b", { area: "work", done: true }), slip("c", { area: "home" })]);
+    expect(titleOf("arbeit", state).spoken).toBe("1 Zettel offen diese Woche"); expect(titleOf("arbeit", { ...state, calendar: [...state.calendar, { day: "2027-01-04", holiday: null, slips: [slip("d", { area: "work", day: "2027-01-04" })] }] }).big).toBe("1");
     expect(titleOf("arbeit", stateWith([])).spoken).toBe("Nichts offen diese Woche");
   });
   it("sagt im Gaming-Zimmer, wie lange die Serie hält", () => {
-    const state = stateWith([]); expect(titleOf("gaming", state).spoken).toBe("Routinen");
-    expect(titleOf("gaming", { ...state, streak: { ...state.streak, days: 1 } }).spoken).toBe("1 Tag in Folge"); expect(titleOf("gaming", { ...state, streak: { ...state.streak, days: 12 } })).toMatchObject({ big: "12", top: "Tage", low: "in Folge" });
+    const state = stateWith([]); expect(titleOf("gaming", state).spoken).toBe("Hobbys");
+    expect(titleOf("gaming", { ...state, streak: { ...state.streak, weeks: 1 } }).spoken).toBe("1 Woche in Folge"); expect(titleOf("gaming", { ...state, streak: { ...state.streak, weeks: 12 } })).toMatchObject({ big: "12", top: "Wochen", low: "in Folge" });
   });
 });

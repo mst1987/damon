@@ -9,6 +9,7 @@ import { Icon, type IconName } from "@/components/icon";
 import { createStore } from "@/components/lager";
 import { perform } from "@/components/laeuft";
 import { Tile } from "@/components/zeichen";
+import { isWork } from "@/lib/bereich";
 import type { Outcome } from "@/lib/handeln";
 import type { PlanItem } from "@/lib/plan";
 import { understand } from "@/lib/verstehen";
@@ -173,7 +174,7 @@ function Steps({ item, now, run, pending }: { item: PlanItem; now: Now; run: (ac
   );
   return (
     <ul className="schritte">
-      <li><Link href={`/chat?hilfe=${encodeURIComponent(`${source}:${id}`)}`} onClick={close}><Icon name="hilfe" />Hilf mir dabei</Link></li>
+      {!isWork(item) && <li><Link href={`/chat?hilfe=${encodeURIComponent(`${source}:${id}`)}`} onClick={close}><Icon name="hilfe" />Hilf mir dabei</Link></li>}
       {due && step("uhr", "Eine Stunde später", () => laterTask(source, id, 60))}
       {due && (source === "haushalt" || !routine) && step("morgen", "Auf morgen", () => moveTask(source, id, addDays(now.day, 1)))}
       {step("weg", source === "haushalt" && routine ? "Diesmal auslassen" : routine ? "Heute auslassen" : "Streichen", () => skipTask(source, id))}

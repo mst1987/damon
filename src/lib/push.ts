@@ -15,6 +15,12 @@ export type Message = {
   payload?: Record<string, string>;
   /** Ohne Ton und Vibration, und sie bleibt liegen. Für die Heute-Karte. */
   quiet?: boolean;
+  /** Ohne Ton und Vibration, bleibt aber nicht liegen. Für die Arbeit. */
+  soft?: boolean;
+  /** So viele Sekunden lohnt sie sich noch, wenn das Handy gerade nicht erreichbar ist. */
+  keep?: number;
+  /** Soll auch ein schlafendes Handy gleich erreichen. */
+  urgent?: boolean;
 };
 export type Subscription = { endpoint: string; keys: { p256dh: string; auth: string } };
 
@@ -47,7 +53,7 @@ export function hasDevices(): boolean {
 }
 
 /** Schickt an alle Geräte. Rückgabe: wie viele die Nachricht angenommen haben. */
-export async function sendPush(message: Message): Promise<number> {
+export async function sendPush({ keep, urgent, ...message }: Message): Promise<number> {
   const publicKey = pushKey();
   if (!publicKey) return 0;
   const vapidDetails = {
@@ -62,7 +68,8 @@ export async function sendPush(message: Message): Promise<number> {
         await webpush.sendNotification(subscription, JSON.stringify(message), {
           vapidDetails,
           // Eine Erinnerung von gestern nützt niemandem.
-          TTL: 3600,
+          TTL: keep ?? 3600,
+          ...(urgent && { urgency: "high" as const }),
           timeout: 10_000,
         });
         return true;

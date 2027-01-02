@@ -45,6 +45,36 @@ async function change(path: string, method: string, body?: unknown): Promise<Rec
   }
 }
 
+/** Mit dem Statuscode, für alles, was die Gegenstelle vielleicht noch nicht kennt (404). `null` heisst: nicht erreichbar. */
+export async function exchange(path: string, method = "GET", body?: unknown): Promise<{ status: number; body: unknown } | null> {
+  try {
+    const response = await call(path, method, body);
+    return { status: response.status, body: await response.json().catch(() => null) };
+  } catch {
+    return null;
+  }
+}
+
+/** Ein Foto aus dem Rezeptbuch, höchstens `limit` Bytes. Was für eines es ist, prüft der Aufrufer. */
+export async function fetchPhoto(dish: string, limit: number): Promise<Uint8Array<ArrayBuffer> | null> {
+  try {
+    const response = await call(`gerichte/${encodeURIComponent(dish)}/bild`);
+    if (!response.ok || !response.body || Number(response.headers.get("content-length") ?? 0) > limit) return null;
+    const pieces: Uint8Array<ArrayBuffer>[] = [];
+    let size = 0;
+    for (const reader = response.body.getReader(); ; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.length;
+      if (size > limit) return void reader.cancel(), null;
+      pieces.push(value);
+    }
+    return new Uint8Array(await new Blob(pieces).arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
 const task = (id: string) => `aufgaben/${encodeURIComponent(id)}`;
 const article = (id: string) => `einkauf/${encodeURIComponent(id)}`;
 

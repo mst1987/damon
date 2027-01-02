@@ -25,8 +25,9 @@ import {
   sessionEnv,
 } from "@/lib/sitzung";
 import { parseFrequency } from "@/lib/vorschlag";
-import { switchCard } from "@/lib/wecker";
+import { switchCard, switchMealHint } from "@/lib/wecker";
 import { isDay } from "@/lib/zeit";
+import { savePaperChoice } from "@/lib/zeitung-wahl";
 import { revokeClient } from "@/lib/zugang";
 import { parseUndo } from "@/lib/zurueck";
 import type { Said } from "@/wohnung/vertrag";
@@ -234,10 +235,19 @@ export async function setFrequency(value: string): Promise<Outcome> {
   });
 }
 
-export async function setSwitch(name: "karte" | "ideen", on: boolean): Promise<Outcome> {
+export async function setSwitch(name: "karte" | "ideen" | "essen", on: boolean): Promise<Outcome> {
   return act(() => {
     if (name === "karte") switchCard(on === true);
     if (name === "ideen") switchIdeas(on === true);
+    if (name === "essen") switchMealHint(on === true);
+    return { ok: true, text: "Gespeichert" };
+  });
+}
+
+/** Lieblingsrubriken und Verein für die Zeitung. Was nicht passt, lässt `parseChoice` weg. */
+export async function choosePaper(choice: unknown): Promise<Outcome> {
+  return act(() => {
+    savePaperChoice(choice);
     return { ok: true, text: "Gespeichert" };
   });
 }

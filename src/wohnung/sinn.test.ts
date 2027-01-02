@@ -30,8 +30,8 @@ describe("Was eine Antwort bedeutet", () => {
   });
   it("kennt auch Vorschläge, Zeitung, Routinen und Wege", () => {
     expect(senses(line([{ label: "Ja", call: { do: "suggestion", key: "x", yes: true, time: "" } }, { label: "Nein", call: { do: "suggestion", key: "x", yes: false, time: "" } }]))).toEqual(["yes", "no"]);
-    expect(senses(aboutHeadline({ id: "1", title: "a", text: "b", source: "c", href: "https://a.b", at: "" }, { aloud: false, canSpeak: true, today: NOW.day }))).toEqual(["next", "read", "aloud", "no"]);
-    expect(new Set(senses(newRoutine("dehnen", NOW.day)))).toEqual(new Set(["routine"]));
+    expect(senses(aboutHeadline({ id: "1", title: "a", text: "b", source: "c", href: "https://a.b", at: "" }, { aloud: false, canSpeak: true, today: NOW.day }))).toEqual(["next", "read", "paper", "aloud", "no"]);
+    expect(new Set(senses(newRoutine("dehnen", NOW.day)))).toEqual(new Set(["routine", "write"]));
     expect(meaningOf({ label: "Routinen", href: "/routinen" }).sense).toBe("routine"); expect(meaningOf({ label: "Zur Liste", room: "kueche" }).sense).toBe("shop"); expect(meaningOf(BACK).sense).toBe("back");
     // „Was noch?“ führt zu Gemischtem, also verrät das Zeichen nichts Falsches.
     expect(meaningOf({ label: "Was noch?", then: { act: "say", line: aboutSlip(slip("damon:2"), "heute", NOW) } }).sense).toBe("more");
@@ -40,6 +40,8 @@ describe("Was eine Antwort bedeutet", () => {
     expect(leads(aboutSlip(slip("damon:1"), "heute", NOW).answers)).toBe(true);
     expect(leads(newRoutine("dehnen", NOW.day).answers)).toBe(false); expect(leads([])).toBe(false);
     expect(leads([{ label: "Gut so", close: true }])).toBe(false);
+    const dish = (title: string): Answer => ({ label: title, picture: { kind: "gericht", name: "teller" }, call: { do: "meal", step: { kind: "set", day: NOW.day, title, note: null, double: false } } });
+    expect(leads([dish("Lasagne"), { label: "Nein, so lassen", close: true }])).toBe(true); expect(leads([dish("Lasagne"), dish("Pizza")])).toBe(false);
   });
 });
 

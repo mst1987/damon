@@ -27,5 +27,5 @@ export function dust(into: Speck[], x0: number, time: number, tone: Rgb) {
   for (let n = 0; n < 26; n += 1) into.push({ x: x0 + ((((chance(n * 3.1) * 7 + time * 0.03 * (n % 2 ? 1 : -1)) % 7) + 7) % 7) - 3.5, y: 0.5 + ((chance(n * 5.7) * 3 + time * 0.02) % 3), z: -3.4 + 5.5 * chance(n * 9.1), size: 0.012 + 0.012 * chance(n), spin: 0, tip: 1, type: 3, shade: 0.55 * (0.5 + 0.5 * Math.sin(time * 0.8 + n)), tone });
 }
 /** Der Schein einer Lampe steht in der Luft. */
-export function glow(into: Speck[], [x, y, z]: V3, strength: number) { for (const [size, shade] of [[1.5, 0.2], [0.55, 0.35]] as const) into.push({ x, y, z, size, spin: 0, tip: 1, type: 3, shade: shade * strength, tone: LAMP }); }
+export function glow(into: Speck[], [x, y, z]: V3, strength: number, wide = 1.5) { for (const [size, shade] of [[wide, 0.2], [0.55, 0.35]] as const) into.push({ x, y, z, size, spin: 0, tip: 1, type: 3, shade: shade * strength, tone: LAMP }); }
 const LAMP = rgb("#ffd9a0");

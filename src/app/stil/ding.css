@@ -1,0 +1,4 @@
+/* Dinge aus dem Zimmer (`components/ding.tsx`): Die Zeichnung liegt hinter dem Inhalt und darf über den Rand hinaus, etwa mit ihrem Schatten. */
+.mit-ding { position: relative; isolation: isolate; background: none; border: 0; }
+/* „ding“ allein heisst schon die Ware im Einkauf. */
+.ding-bild { position: absolute; left: 0; top: 0; z-index: -1; overflow: visible; pointer-events: none; }

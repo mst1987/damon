@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom"><title>Probe</title>
+<entry>
+  <title type="text"><![CDATA[Probe: Neue Sprachversion erschienen]]></title>
+  <link href="https://www.heise.de/news/Probe-1.html?wt_mc=rss.red.ho.ho.atom.beitrag.beitrag" />
+  <id>http://heise.de/-1</id>
+  <published>2026-12-31T17:44:00+01:00</published>
+  <updated>2026-12-31T17:44:00+01:00</updated>
+  <summary type="html"><![CDATA[Ein erfundener Text über „Programme“.]]></summary>
+  <content type="html"><![CDATA[<p><a href="https://www.heise.de/news/Probe-1.html"><img src="https://www.heise.de/probe.jpg" alt="" /></a></p><p>Ein erfundener Text über „Programme“.</p>]]></content>
+</entry>
+<entry>
+  <title type="text"><![CDATA[heise-Angebot: Probe-Workshop]]></title>
+  <link href="https://www.heise.de/news/Probe-2.html?wt_mc=rss.red.ho.ho.atom.beitrag.beitrag" />
+  <id>http://heise.de/-2</id>
+  <published>2026-12-31T10:00:00+01:00</published>
+  <updated>2026-12-31T10:00:00+01:00</updated>
+  <summary type="html"><![CDATA[Werbung.]]></summary>
+  <content type="html"><![CDATA[<p><a href="https://www.heise.de/news/Probe-2.html"><img src="https://www.heise.de/probe.jpg" alt="" /></a></p><p>Werbung.</p>]]></content>
+</entry>
+</feed>

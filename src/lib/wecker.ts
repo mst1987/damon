@@ -1,5 +1,7 @@
 import "server-only";
 
+import { loadWork } from "@/lib/arbeit";
+import { callNow, messageOf, taskMessage } from "@/lib/arbeit-ruf";
 import {
   markHouseholdReminded,
   markNotice,
@@ -18,17 +20,25 @@ import {
   morningText,
   reminderText,
 } from "@/lib/erinnerung";
+import { isWork } from "@/lib/bereich";
+import { mealHint } from "@/lib/essen-auftrag";
 import { loadToday, type Today } from "@/lib/heute";
 import { findIdeas, IDEA_TIME, ideasOn } from "@/lib/ideen";
 import { CARD_HOURS, CARD_TAG, dayCard } from "@/lib/karte";
 import type { PlanItem } from "@/lib/plan";
+import { postTick } from "@/lib/post-holen";
 import { hasDevices, sendPush, type Message } from "@/lib/push";
 import { symbolFor } from "@/lib/symbol";
+import { tend } from "@/lib/tickets";
 import { goodMoment, householdReminders, NUDGE_TIMES, parseFrequency } from "@/lib/vorschlag";
 import { nowLocal, type Now } from "@/lib/zeit";
 
 export const cardOn = () => setting("karte") !== "aus";
 export const switchCard = (on: boolean) => saveSetting("karte", on ? "an" : "aus");
+/** Früh genug, um noch einkaufen zu gehen. */
+export const MEAL_TIME = "16:00";
+export const mealHintOn = () => setting("essen-hinweis") !== "aus";
+export const switchMealHint = (on: boolean) => saveSetting("essen-hinweis", on ? "an" : "aus");
 
 const DO_IT = [
   { action: "erledigt", title: "Erledigt" },
@@ -107,13 +117,18 @@ function nudge({ suggestions, ideas, lines }: Today, time: string): Message | nu
  * soll hier nicht mehr klingeln.
  */
 export async function tick(now: Now = nowLocal()): Promise<void> {
-  const today = await loadToday(now);
+  // Kennt Damon die Arbeitszeiten, meldet sich die Arbeit nur noch über den Tagesplan: Auf dem Sperrbildschirm steht sonst nichts davon.
+  const work = loadWork(now), planned = work.times !== null;
+  const today = await loadToday(now, { work: !planned });
   const { closed, open, shared, marks, done } = today;
 
   // Auch nach dem Abschluss: Die Karte soll dann „Feierabend“ sagen.
   const card = hasDevices() ? nextCard(today) : null;
   if (card && (await sendPush(card)) === 0) saveSetting("karte-stand", "");
   if (closed) return;
+
+  const call = callNow(work, (key) => noticeSent(`arbeit-${key}`, now.day));
+  if (call && (await sendPush(messageOf(call))) > 0) markNotice(`arbeit-${call.key}`, now.day);
 
   const tasks = [...reminderTasks(now.day), ...householdReminders(shared, marks)];
   for (const due of dueReminders(tasks, now)) {
@@ -123,6 +138,7 @@ export async function tick(now: Now = nowLocal()): Promise<void> {
         ...reminderText(due),
         url: pageFor(due.task),
         tag: id,
+        ...(planned && isWork(due.task) && taskMessage(due.task.time!)),
         actions: DO_IT,
         payload: { id, quelle: source },
       });
@@ -158,6 +174,11 @@ export async function tick(now: Now = nowLocal()): Promise<void> {
       await daily(`vorschlag-${time}`, time, () => nudge(today, time));
     }
   }
+  // Steht für heute kein Essen fest, einmal am Nachmittag. Nach „Heute nicht“ bleibt er still.
+  if (mealHintOn() && goodMoment(open, now) && dailyDue(MEAL_TIME, now, noticeSent("essen", now.day))) {
+    const text = await mealHint(today).catch((error: Error) => { console.error("essen:", error.message); return null; });
+    await daily("essen", MEAL_TIME, () => (text ? { title: "Was gibt es heute?", text, url: "/?ort=essen", tag: "essen" } : null));
+  }
   await daily("abend", EVENING_TIME, () => {
     const text = eveningText(open.length);
     return text && { ...text, url: "/abend", tag: "abend" };
@@ -170,6 +191,9 @@ export function startWecker(): void {
   if (shared.damonWecker) return;
   let running = false;
   shared.damonWecker = setInterval(async () => {
+    // Für sich: Ein träges Postfach soll keinen Hinweis aufhalten.
+    void postTick();
+    void tend().catch((error: Error) => console.error("tickets:", error.message));
     if (running) return;
     running = true;
     try {

@@ -1,0 +1,20 @@
+[
+{"teamInfoId":6,"teamName":"Bayer 04 Leverkusen","points":31,"goals":36,"opponentGoals":20,"matches":14,"won":10,"lost":3,"draw":1},
+{"teamInfoId":112,"teamName":"SC Freiburg","points":30,"goals":30,"opponentGoals":15,"matches":14,"won":9,"lost":2,"draw":3},
+{"teamInfoId":7,"teamName":"Borussia Dortmund","points":30,"goals":23,"opponentGoals":13,"matches":14,"won":9,"lost":2,"draw":3},
+{"teamInfoId":40,"teamName":"FC Bayern München","points":29,"goals":34,"opponentGoals":13,"matches":14,"won":8,"lost":1,"draw":5},
+{"teamInfoId":1635,"teamName":"RB Leipzig","points":25,"goals":38,"opponentGoals":23,"matches":14,"won":8,"lost":5,"draw":1},
+{"teamInfoId":95,"teamName":"FC Augsburg","points":21,"goals":34,"opponentGoals":27,"matches":14,"won":6,"lost":5,"draw":3},
+{"teamInfoId":198,"teamName":"SV 07 Elversberg","points":20,"goals":27,"opponentGoals":28,"matches":14,"won":6,"lost":6,"draw":2},
+{"teamInfoId":91,"teamName":"Eintracht Frankfurt","points":20,"goals":23,"opponentGoals":29,"matches":14,"won":5,"lost":4,"draw":5},
+{"teamInfoId":134,"teamName":"SV Werder Bremen","points":19,"goals":25,"opponentGoals":25,"matches":14,"won":5,"lost":5,"draw":4},
+{"teamInfoId":175,"teamName":"TSG Hoffenheim","points":19,"goals":25,"opponentGoals":25,"matches":14,"won":6,"lost":7,"draw":1},
+{"teamInfoId":65,"teamName":"1. FC Köln","points":17,"goals":22,"opponentGoals":20,"matches":14,"won":4,"lost":5,"draw":5},
+{"teamInfoId":81,"teamName":"1. FSV Mainz 05","points":17,"goals":27,"opponentGoals":30,"matches":14,"won":5,"lost":7,"draw":2},
+{"teamInfoId":16,"teamName":"VfB Stuttgart","points":17,"goals":22,"opponentGoals":25,"matches":14,"won":5,"lost":7,"draw":2},
+{"teamInfoId":100,"teamName":"Hamburger SV","points":17,"goals":14,"opponentGoals":29,"matches":14,"won":5,"lost":7,"draw":2},
+{"teamInfoId":31,"teamName":"SC Paderborn 07","points":13,"goals":19,"opponentGoals":24,"matches":14,"won":3,"lost":7,"draw":4},
+{"teamInfoId":9,"teamName":"FC Schalke 04","points":13,"goals":11,"opponentGoals":22,"matches":14,"won":3,"lost":7,"draw":4},
+{"teamInfoId":80,"teamName":"1. FC Union Berlin","points":7,"goals":12,"opponentGoals":37,"matches":14,"won":1,"lost":9,"draw":4},
+{"teamInfoId":87,"teamName":"Borussia Mönchengladbach","points":6,"goals":19,"opponentGoals":36,"matches":14,"won":1,"lost":10,"draw":3}
+]

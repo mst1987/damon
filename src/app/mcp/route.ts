@@ -1,4 +1,4 @@
-import { loadToday } from "@/lib/heute";
+import { loadForClaude } from "@/lib/heute";
 import { answerRpc } from "@/lib/mcp";
 import { accessValid, publicOrigin } from "@/lib/zugang";
 
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     );
   }
   const message: unknown = await request.json().catch(() => null);
-  const answer = await answerRpc(message, loadToday);
+  const answer = await answerRpc(message, loadForClaude);
   return answer ? Response.json(answer) : new Response(null, { status: 202 });
 }
 

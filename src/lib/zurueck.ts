@@ -1,3 +1,7 @@
+import { isArea, type Area } from "@/lib/bereich";
+import { parseMealUndo, type MealUndo } from "@/lib/essen-daten";
+import { parseHobbyUndo, type HobbyUndo } from "@/lib/hobby-regeln";
+import { isFolder, type Folder } from "@/lib/post-regeln";
 import { isDay, isTime } from "@/lib/zeit";
 
 /**
@@ -16,7 +20,17 @@ export type Undo =
   | { was: "artikel"; items: { name: string; amount: string | null }[]; cart: boolean }
   | { was: "artikel-weg"; names: string[] }
   | { was: "wagen"; ids: string[]; cart: boolean }
-  | { was: "routine"; id: string; active: boolean };
+  | { was: "routine"; id: string; active: boolean }
+  /** Wozu etwas vorher gehörte. `null`: Damon hat es vermutet. */
+  | { was: "bereich"; of: "task" | "routine"; id: string; area: Area | null }
+  /** Eine Mail wieder in den Eingang und in ihr Fach (`null`: Damon sortiert), dazu Gelerntes ab- und angeschaltet. */
+  | { was: "post"; id: string | null; folder: Folder | null; until: string | null; off: number[]; on: number[] }
+  /** Eine Antwort, die noch wartet. */
+  | { was: "post-versand"; id: string }
+  /** Essensplan, „essen wir nicht“, Schrank und Rezept (`essen-daten.ts`). */
+  | MealUndo
+  /** Was Damon über die Hobbys weiss (`hobby-regeln.ts`). */
+  | HobbyUndo;
 
 /** Was Damon getan hat, als eine Zeile zum Nachlesen und Zurücknehmen. */
 export type Receipt = { text: string; undo?: Undo; undone?: boolean };
@@ -28,11 +42,13 @@ const orNull = (check: (value: string) => boolean) => (value: unknown): value is
 const dayOrNull = orNull(isDay);
 const timeOrNull = orNull(isTime);
 const amountOrNull = orNull((value) => value.length <= 40);
+const momentOrNull = orNull((value) => value.length === 16 && value[10] === " " && isDay(value.slice(0, 10)) && isTime(value.slice(11)));
+const areNumbers = (value: unknown): value is number[] => Array.isArray(value) && value.length <= 20 && value.every((entry) => Number.isSafeInteger(entry) && entry > 0);
 const few = (value: unknown): value is unknown[] => Array.isArray(value) && value.length > 0 && value.length <= 100;
 
 export function parseUndo(value: unknown): Undo | null {
   if (typeof value !== "object" || value === null) return null;
-  const { was, id, title, day, time, due, items, cart, names, ids, active } = value as Record<string, unknown>;
+  const { was, id, title, day, time, due, items, cart, names, ids, active, folder, until, off, on, of, area } = value as Record<string, unknown>;
   switch (was) {
     case "aufgabe":
       return isId(id) && isName(title) && dayOrNull(day) && timeOrNull(time) ? { was, id, title, day, time } : null;
@@ -57,6 +73,16 @@ export function parseUndo(value: unknown): Undo | null {
       return few(ids) && ids.every(isId) && typeof cart === "boolean" ? { was, ids, cart } : null;
     case "routine":
       return isId(id) && typeof active === "boolean" ? { was, id, active } : null;
+    case "bereich":
+      return isId(id) && (of === "task" || of === "routine") && (area === null || isArea(area)) ? { was, of, id, area } : null;
+    case "post":
+      return (id === null || isId(id)) && (folder === null || isFolder(folder)) && momentOrNull(until) && areNumbers(off) && areNumbers(on) ? { was, id, folder, until, off, on } : null;
+    case "post-versand":
+      return isId(id) ? { was, id } : null;
+    case "essen":
+      return parseMealUndo(value);
+    case "hobby":
+      return parseHobbyUndo(value);
     default:
       return null;
   }

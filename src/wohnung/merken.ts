@@ -1,3 +1,4 @@
+import { addDays } from "@/lib/zeit";
 import { paintingTime } from "@/wohnung/gemaelde";
 
 /**
@@ -33,6 +34,18 @@ export function recall(now = Date.now()): Easel {
   return { picture: 0, seconds: paintingTime(0) * 0.45 };
 }
 export function keep(easel: Easel, now = Date.now()) { try { localStorage.setItem(KEY, JSON.stringify({ ...easel, seen: now } satisfies Kept)); } catch { /* ebenso */ } }
+
+const ABOVE = "damon.oben";
+/** Ob man zuletzt von oben geschaut hat. */
+export const wantsAbove = () => { try { return localStorage.getItem(ABOVE) === "1"; } catch { return false; } };
+export const setAbove = (on: boolean) => { try { localStorage.setItem(ABOVE, on ? "1" : "0"); } catch { /* ebenso */ } };
+
+const ASKED = "damon.gefragt";
+const askedDays = (): Record<string, string> => { try { const value: unknown = JSON.parse(localStorage.getItem(ASKED) ?? "{}"); return typeof value === "object" && value !== null ? (value as Record<string, string>) : {}; } catch { return {}; } };
+/** Hat er das in den letzten Tagen schon von sich aus gefragt? Wer nicht antwortet, hört es nicht bei jedem Besuch wieder. */
+export const askedLately = (key: string, today: string, days: number): boolean => { const day = askedDays()[key]; return typeof day === "string" && day > addDays(today, -days); };
+/** Merkt sich die letzten paar. */
+export const noteAsked = (key: string, today: string) => { try { localStorage.setItem(ASKED, JSON.stringify(Object.fromEntries([...Object.entries(askedDays()).filter(([one]) => one !== key).slice(-5), [key, today]]))); } catch { /* ebenso */ } };
 
 const ALOUD = "damon.laut";
 export const wantsAloud = () => { try { return localStorage.getItem(ALOUD) === "1"; } catch { return false; } };
