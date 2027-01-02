@@ -74,7 +74,7 @@ button { font: inherit; color: inherit; -webkit-touch-callout: none; }
 .wege { position: fixed; z-index: 20; inset: auto 0 0; padding-bottom: var(--unten); background: light-dark(rgb(255 255 255 / .86), rgb(28 16 34 / .86)); backdrop-filter: blur(18px) saturate(1.5); border-top: 1px solid var(--linie); }
 .wege ul { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); height: var(--leiste); max-width: 560px; margin: auto; }
 .wege .marke, .wege .neu-breit, .wege .nur-breit { display: none; }
-.wege li a { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11.5px; font-weight: 560; color: var(--leise); text-decoration: none; transition: color .2s; --fleck: transparent; }
+.wege li a { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 560; color: var(--leise); text-decoration: none; transition: color .2s; --fleck: transparent; }
 .wege li a .icon { transition: transform .4s var(--feder); }
 .wege li a:active .icon { transform: scale(.86); }
 .wege li a[aria-current] { color: var(--tinte); --fleck: var(--glut); }

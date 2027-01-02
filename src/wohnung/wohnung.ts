@@ -661,7 +661,7 @@ export const mount: Mount = async (host, first, bridge) => {
   let styled = "", titled: { state: typeof state; name: RoomName; post: typeof tisch.scene; work: number | null; day: string | null } | null = null;
   function titles(name: RoomName) { const post = name === "post" ? tisch.scene : null, work = name === "projekte" ? werk.waits : null, day = name === "arbeit" && pult.plans ? dayTitle(pult.scene!).spoken : null; if (titled?.state === state && titled.name === name && titled.post === post && titled.work === work && titled.day === day) return; titled = { state, name, post, work, day }; const title = day !== null ? dayTitle(pult.scene!) : work !== null ? waitingTitle(work) : post && post.count !== null ? { big: String(post.count), top: "Post", low: post.note, spoken: `${post.count} ${post.count === 1 ? "Brief" : "Briefe"}, ${post.note}` } : titleOf(name, state); for (const key of ["big", "top", "low", "spoken"] as const) words[key].textContent = title[key]; caption.classList.toggle("wo-ohne", title.big === ""); }
   function letters(colors: ReturnType<typeof paletteAt>, name: RoomName) {
-    root.classList.toggle("wo-dran", near.goal > 0.5 && !board);
+    root.classList.toggle("wo-dran", near.goal > 0.5 && !board); root.classList.toggle("wo-oben", above.goal > 0.5 && !board);
     const i = clamp(Math.floor(view.place), 0, ORDER.length - 2), t = clamp(view.place - i, 0, 1);
     const roof = (at: RoomName) => (shine(at, colors) < 0.19 ? 1 : 0), dark = above.goal ? 0 : mix(roof(ORDER[i]), roof(ORDER[i + 1]), ease(t, 0.3, 0.7)), tone = [16, 13, 22].map((value) => Math.round(mix(value, 255, dark)));
     // Ein schmaler Rand in der Farbe der Decke, eine Spur weiter weg von der Schrift: So bleibt sie auch über den Balken zu lesen.

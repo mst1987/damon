@@ -234,7 +234,7 @@
 .zt-fahne::before { content: ""; position: absolute; left: 20px; top: -5px; width: 2.5px; height: 6px; background: var(--tusche); box-shadow: 122px 0 0 var(--tusche); }
 .zt-quer .zt-fahne { height: 54px; }
 .zt-quer .zt-fahne .zt-satz { font-size: 15.5px; letter-spacing: -.012em; }
-.zt .zt-fahne .zt-worte { padding-right: 2px; }
+.zt .zt-fahne .zt-worte { padding-right: 5px; }
 .zt-quer .zt-fahne .zt-worte { padding-right: 5px; }
 .zt-dicht { display: grid; gap: 8px; align-content: start; padding-top: 10px; }
 .zt-dicht .zt-fahne::before { left: 24px; top: -10px; height: 11px; box-shadow: 140px 0 0 var(--tusche); }

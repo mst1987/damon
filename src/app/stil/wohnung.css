@@ -44,10 +44,10 @@
 .wo-dran .wo-zimmer .rand { display: block; }
 .wo-dran .wo-zeile { opacity: 0; }
 /* Am breiten Bildschirm hängt dahinter oft eine Tafel oder der Mond: Dann steht die Reihe auf einem Streifen Papier, wie das Feld daneben. */
-.wo-quer.wo-dran :is(.wo-zimmer, .wo-werkzeug) { position: relative; inset: auto; z-index: 0; }
-.wo-quer.wo-dran .wo-werkzeug { transform: translate(-20px, -14px); }
-.wo-quer.wo-dran :is(.wo-zimmer, .wo-werkzeug)::before, .wo-quer.wo-dran :is(.wo-zimmer, .wo-werkzeug)::after { content: ""; position: absolute; z-index: -1; inset: 6px -12px -5px; background: var(--papier); clip-path: polygon(.4% 2%, 99.4% 0, 100% 97%, 1% 100%); }
-.wo-quer.wo-dran :is(.wo-zimmer, .wo-werkzeug)::before { inset: 3px -15px -9px; background: var(--tusche); }
+.wo-quer:is(.wo-dran, .wo-oben) :is(.wo-zimmer, .wo-werkzeug) { position: relative; inset: auto; z-index: 0; }
+.wo-quer:is(.wo-dran, .wo-oben) .wo-werkzeug { transform: translate(-20px, -14px); }
+.wo-quer:is(.wo-dran, .wo-oben) :is(.wo-zimmer, .wo-werkzeug)::before, .wo-quer:is(.wo-dran, .wo-oben) :is(.wo-zimmer, .wo-werkzeug)::after { content: ""; position: absolute; z-index: -1; inset: 6px -12px -5px; background: var(--papier); clip-path: polygon(.4% 2%, 99.4% 0, 100% 97%, 1% 100%); }
+.wo-quer:is(.wo-dran, .wo-oben) :is(.wo-zimmer, .wo-werkzeug)::before { inset: 3px -15px -9px; background: var(--tusche); }
 .wo-nah .wo-kopf { opacity: 0; }
 .wo-nah .wo-kopf button { pointer-events: none; }
 
@@ -291,10 +291,10 @@
 .wo-sag input::placeholder { color: inherit; opacity: .86; }
 .wo-sag:focus-within { color: var(--tusche); }
 .wo-sag:focus-within::after { opacity: 1; background: #fff3c9; }
-.wo-nah .wo-sag { color: var(--tusche); }
-.wo-nah .wo-sag::after { opacity: 1; }
-.wo-nah .wo-sag::before { inset: -3px -5px -6px -3px; height: auto; background: var(--tusche); clip-path: polygon(.4% 2%, 99.4% 0, 100% 97%, 1% 100%); }
-.wo-nah .wo-sag input { padding-left: 14px; }
+:is(.wo-nah, .wo-oben) .wo-sag { color: var(--tusche); }
+:is(.wo-nah, .wo-oben) .wo-sag::after { opacity: 1; }
+:is(.wo-nah, .wo-oben) .wo-sag::before { inset: -3px -5px -6px -3px; height: auto; background: var(--tusche); clip-path: polygon(.4% 2%, 99.4% 0, 100% 97%, 1% 100%); }
+:is(.wo-nah, .wo-oben) .wo-sag input { padding-left: 14px; }
 .wo button:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
 
 /* Am breiten Bildschirm steht alles in einer Reihe: zuerst die Zahl, für sich, dann Zimmer, Werkzeug und Feld. Die Reihe beginnt dort, wo die Decke beginnt, sonst läge die Schrift auf der Seitenwand. */

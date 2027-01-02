@@ -5,8 +5,9 @@ Hintergrund läuft und seine Arbeit macht.
 
 ## Was er kann
 
-- **Die Wohnung:** Die Startseite ist gezeichnet, und Damon wohnt darin. Vier Zimmer: Küche (Einkauf und Haushalt), Heute
-  (der Tag), Arbeit (nur die Arbeitswoche, Claude sieht sie nie), Hobby (Spiele, Sport und mehr). Er sagt, was ansteht, legt die Zettel zurecht,
+- **Die Wohnung:** Die Startseite ist gezeichnet, und Damon wohnt darin. Sechs Zimmer: Küche (Einkauf, Haushalt und
+  Essensplan), Heute (der Tag), Arbeit (Damon führt durch den Arbeitstag, Claude sieht ihn nie), Projekte (Tickets für eigene Apps),
+  Post (Briefe aus dem Postfach), Hobby (Spiele, Sport und mehr). Er sagt, was ansteht, legt die Zettel zurecht,
   hakt ab und liest auf der Couch die Nachrichten vor. Kann ein Gerät das nicht zeichnen, führt er zur Liste.
 - **Heute als Liste** (`/liste`): Oben steht nur, was wirklich ansteht: etwas mit Uhrzeit, von einer Viertelstunde vorher bis
   zwei Stunden danach. Sonst sagt Damon einen Tipp für den Tag (Wetter, Feiertage und Ladenschluss, das
@@ -40,7 +41,7 @@ Die Nachrichten kommen aus den öffentlichen Feeds von [tagesschau.de](https://w
 und [WDR](https://www1.wdr.de/) (Rheinland), höchstens alle 15 Minuten, im Wortlaut und mit Verweis auf die Meldung.
 Gefragt wird vom Server aus, ohne Angaben zu dir.
 
-Noch nicht dabei: Kalender und Mail.
+Noch nicht dabei: ein fremder Kalender. Die Tickets der Projekte gehen noch nirgends hin, das ist bisher nachgestellt.
 
 ## Starten
 
