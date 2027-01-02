@@ -1,0 +1,72 @@
+{
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "type": "AdaptiveCard",
+  "version": "1.5",
+  "body": [
+    { "type": "TextBlock", "text": "${kopf}", "size": "Small", "isSubtle": true, "wrap": true },
+    { "type": "TextBlock", "text": "${titel}", "size": "Medium", "weight": "Bolder", "wrap": true, "maxLines": 3, "spacing": "None" },
+    { "type": "TextBlock", "$when": "${text != '' && $host.widgetSize != 'small'}", "text": "${text}", "isSubtle": true, "wrap": true, "maxLines": 2, "spacing": "Small" },
+    {
+      "type": "ActionSet",
+      "$when": "${knoepfe}",
+      "actions": [
+        { "type": "Action.Execute", "title": "Erledigt", "verb": "${erledigt}", "style": "positive" },
+        { "type": "Action.Execute", "title": "15 Min. später", "verb": "${spaeter}" }
+      ]
+    },
+    {
+      "type": "Container",
+      "$when": "${$host.widgetSize != 'small'}",
+      "spacing": "Medium",
+      "items": [
+        {
+          "type": "ColumnSet",
+          "$data": "${offen}",
+          "spacing": "Small",
+          "columns": [
+            {
+              "type": "Column",
+              "width": "auto",
+              "verticalContentAlignment": "Center",
+              "selectAction": { "type": "Action.Execute", "title": "${titel} abhaken", "verb": "${erledigt}" },
+              "items": [{ "type": "TextBlock", "text": "○", "size": "Large", "color": "Accent" }]
+            },
+            {
+              "type": "Column",
+              "width": "stretch",
+              "verticalContentAlignment": "Center",
+              "selectAction": { "type": "Action.Execute", "title": "${titel} öffnen", "verb": "${auf}" },
+              "items": [{ "type": "TextBlock", "text": "${titel}" }]
+            },
+            {
+              "type": "Column",
+              "width": "auto",
+              "verticalContentAlignment": "Center",
+              "items": [{ "type": "TextBlock", "text": "${wann}", "isSubtle": true }]
+            }
+          ]
+        },
+        { "type": "TextBlock", "$when": "${mehr != ''}", "text": "${mehr}", "isSubtle": true, "spacing": "Small" }
+      ]
+    },
+    {
+      "type": "ColumnSet",
+      "$when": "${$host.widgetSize != 'small'}",
+      "spacing": "Medium",
+      "columns": [
+        {
+          "type": "Column",
+          "width": "stretch",
+          "selectAction": { "type": "Action.Execute", "title": "Einkaufsliste öffnen", "verb": "auf:/einkauf" },
+          "items": [{ "type": "TextBlock", "text": "${einkauf}", "size": "Small", "isSubtle": true }]
+        },
+        {
+          "type": "Column",
+          "width": "auto",
+          "selectAction": { "type": "Action.Execute", "title": "Damon öffnen", "verb": "auf:/" },
+          "items": [{ "type": "TextBlock", "text": "${stand}", "size": "Small", "isSubtle": true }]
+        }
+      ]
+    }
+  ]
+}

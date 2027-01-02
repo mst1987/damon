@@ -65,6 +65,12 @@ den Zugang erlauben.
 Danach kennt auch Claude deinen Tag, und ein Widget für den Startbildschirm kann ihn lesen. Unter
 „Mehr“ lässt sich der Zugang wieder entziehen.
 
+## Am PC
+
+In Edge öffnen und unter „Mehr“ als App ablegen. Unter Windows 11 gibt es dann auch ein Widget: `Win + W`,
+„Widgets hinzufügen“, „Damon: Heute“. Es zeigt, was ansteht, und hakt ab. Fehlt es in der Auswahl, in den
+Windows-Einstellungen den Entwicklermodus einschalten. Das Widget braucht die Adresse mit HTTPS.
+
 ## Auf dem Server
 
 ```bash

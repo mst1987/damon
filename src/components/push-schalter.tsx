@@ -5,17 +5,22 @@ import { useCallback, useEffect, useState } from "react";
 import { subscribe, testPush, unsubscribe } from "@/aktionen";
 import { Icon } from "@/components/icon";
 import { notify } from "@/components/laeuft";
+import { PushFailure, within } from "@/lib/warten";
 
 type Status = "prüft" | "fehlt" | "gesperrt" | "aus" | "an";
 
 const TEXT: Record<Status, string> = {
   prüft: "Einen Moment …",
   fehlt: "Dieser Browser kann hier keine Hinweise empfangen. Auf dem iPhone geht es, sobald Damon auf dem Home-Bildschirm liegt.",
-  gesperrt: "Im Browser gesperrt. Das lässt sich nur in den Einstellungen des Handys ändern.",
+  gesperrt: "Im Browser gesperrt. Am PC geht es über das Schloss neben der Adresse, am Handy in den Einstellungen.",
   aus: "Hier meldet Damon sich noch nicht.",
   an: "Damon meldet sich auf diesem Gerät.",
 };
 const FAILED = "Der Push-Dienst des Browsers antwortet nicht. Bitte später noch einmal versuchen.";
+const UNANSWERED = "Der Browser wartet noch auf deine Erlaubnis. Schau oben im Fenster nach der Glocke.";
+const WAITING = "Einen Moment. Fragt der Browser nach Erlaubnis, bitte zustimmen. Manchmal wartet die Frage oben im Fenster hinter einer Glocke.";
+const ASK_MS = 30_000;
+const SERVICE_MS = 15_000;
 
 /** base64url → Bytes, so will es der Browser haben. */
 function keyBytes(key: string) {
@@ -40,14 +45,19 @@ function usePush(publicKey: string) {
   const change = useCallback(async (on: boolean) => {
     setBusy(true);
     try {
-      if (on && (await Notification.requestPermission()) !== "granted") return setStatus("gesperrt");
-      const { pushManager } = await navigator.serviceWorker.ready;
+      if (on) {
+        // Edge und Chrome fragen manchmal nur leise über die Glocke. Ohne Antwort endet das Warten sonst nie.
+        const answer = await within(Notification.requestPermission(), ASK_MS, UNANSWERED);
+        if (answer === "denied") return setStatus("gesperrt");
+        if (answer !== "granted") throw new PushFailure(UNANSWERED);
+      }
+      const { pushManager } = await within(navigator.serviceWorker.ready, SERVICE_MS, FAILED);
       if (!on) {
         const existing = await pushManager.getSubscription();
-        if (existing) await Promise.all([unsubscribe(existing.endpoint), existing.unsubscribe()]);
+        if (existing) await within(Promise.all([unsubscribe(existing.endpoint), existing.unsubscribe()]), SERVICE_MS, FAILED);
         return setStatus("aus");
       }
-      const subscription = await pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
+      const subscription = await within(pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) }), SERVICE_MS, FAILED);
       const { endpoint, keys } = subscription.toJSON();
       if (await subscribe({ endpoint: endpoint ?? "", keys: { p256dh: keys?.p256dh ?? "", auth: keys?.auth ?? "" } })) {
         setStatus("an");
@@ -56,8 +66,8 @@ function usePush(publicKey: string) {
         await subscription.unsubscribe();
         notify({ text: "Das hat nicht geklappt. Bitte noch einmal versuchen.", error: true });
       }
-    } catch {
-      notify({ text: FAILED, error: true });
+    } catch (error) {
+      notify({ text: error instanceof PushFailure ? error.message : FAILED, error: true });
     } finally {
       setBusy(false);
     }
@@ -71,7 +81,7 @@ export function PushSwitch({ publicKey }: { publicKey: string }) {
   return (
     <>
       <label className="schalter">
-        <span>Hinweise auf diesem Gerät<small>{TEXT[status]}</small></span>
+        <span>Hinweise auf diesem Gerät<small aria-live="polite">{busy ? WAITING : TEXT[status]}</small></span>
         <input type="checkbox" role="switch" checked={status === "an"} disabled={busy || !["an", "aus"].includes(status)} onChange={() => void change(status !== "an")} />
       </label>
       {status === "an" && (
@@ -107,7 +117,7 @@ export function PushHint({ publicKey }: { publicKey: string }) {
       <Icon name="glocke" size={24} />
       <p><strong>Soll ich mich hier melden?</strong> Dann erinnere ich dich pünktlich, und das Nächste steht immer in deiner Benachrichtigungsleiste.</p>
       <div className="reihe">
-        <button type="button" className="knopf klein" disabled={busy} onClick={() => void change(true)}>Ja, melde dich</button>
+        <button type="button" className="knopf klein" disabled={busy} onClick={() => void change(true)}>{busy ? "Warte auf den Browser …" : "Ja, melde dich"}</button>
         <button
           type="button"
           className="knopf klein leise"

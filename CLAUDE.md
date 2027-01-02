@@ -31,6 +31,8 @@ je Minute, gestartet in `src/instrumentation.ts`), `wetter.ts` (Open-Meteo, zwis
 - `src/lib/mcp.ts` + `src/app/mcp`: Damon für die Claude-App. `zugang.ts`: OAuth dafür. Hereingelassen
   werden nur Rückwege zu Claude. Die Feldnamen von `heute` benutzt auch das Widget, nicht umbenennen;
   seine Zeilen verweisen auf `/?aufgabe=<id>`.
+- `src/lib/brett.ts` + `api/widget`: das Widget im Board von Windows. Die Karte liegt in `public/widgets/heute.json`
+  (Adaptive Card), gezeichnet und bedient wird sie in `public/sw.js`. Felder dort und in `blank` gleich halten.
 - `deploy.sh`: Einrichten und Aktualisieren auf dem Server.
 
 **Oberfläche** (`src/components/`): `tun.tsx` (`Act`, der Knopf für jede Handlung) und `laeuft.ts`
@@ -93,3 +95,9 @@ Damon gibt es zweimal, und beide müssen zusammenpassen:
 - Geld ausgeben, Nachrichten senden, Löschen: Damon fragt immer erst.
 - Wer etwas verschwinden lässt, gibt `Act` `leaves` mit, sonst sieht man den Abgang nicht.
 - Neue Logik bringt Tests mit. Vor dem Push: `npm test`, `npm run lint`, `npm run build`.
+
+## Arbeitsweise
+
+- **Design erst grob, dann fein:** mehrere deutlich verschiedene Skizzen gleichzeitig zeigen, Freigabe abwarten, dann
+  ausarbeiten und einbauen. Vor der Freigabe kommt nichts davon in die App.
+- Unabhängige Aufgaben laufen parallel über Subagenten, jeder mit eigenem, klar abgegrenztem Auftrag.
