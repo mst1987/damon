@@ -1,6 +1,6 @@
 import type { V3 } from "@/figur3d/mathe";
 import { boxInGroup, fromRoom, HOUSE, inRoom, rayInRoom, STANDS, wallsOf, windowOf } from "@/wohnung/lageplan";
-import { BASKET, BEANBAG, BOARD, DINNER, EASEL, FRIDGE, MAT, NOOK, OFFICE_SEAT, PC_CHAIR, PLANT, READING_SEAT, SCREEN, TV } from "@/wohnung/moebel";
+import { BAG, BEANBAG, BOARD, DINNER, EASEL, FRIDGE, MAT, NOOK, OFFICE_SEAT, PC_CHAIR, PLANT, READING_SEAT, SCREEN, TV } from "@/wohnung/moebel";
 import { MENU } from "@/wohnung/essensplan-tafel";
 import { cellBox } from "@/wohnung/moebel-hobby";
 import { POST } from "@/wohnung/moebel-post";
@@ -44,7 +44,7 @@ const inBox = (word: string, [l, r, back, front]: readonly [number, number, numb
 export const THINGS: Record<RoomName, readonly Thing[]> = {
   kueche: [
     board("liste", "Einkaufszettel"), { ...around("Essensplan", MENU.at, MENU.wide, MENU.at[1] + MENU.high, { meals: { view: "woche" } }), b: MENU.at[1], deep: 4 }, around("Kühlschrank", [FRIDGE.x, 0, FRIDGE.front], 126, 304, { board: "fach" }), around("Tisch", [DINNER[0], 0, DINNER[2] + 74], 130, 112, { spot: "tisch" }), board("monatK", "Kalender"),
-    { word: "Herd", l: -140, r: -20, b: 62, t: 118, z: -430, deed: { spot: "herd" } }, around("Korb", BASKET, 96, 78, { shop: true }),
+    { word: "Herd", l: -140, r: -20, b: 62, t: 118, z: -430, deed: { spot: "herd" } }, { word: "Einkaufstasche", l: BAG[0] - 27, r: BAG[0] + 27, b: BAG[1], t: BAG[1] + 74, z: BAG[2] + 15, deep: 30, deed: { shop: true } },
   ],
   heute: [
     seenFrom("heute", "kueche", board("monatK", "Kalender")), inBox("Lampe", boxInGroup("leseecke", [NOOK.shade[0] - 40, NOOK.shade[0] + 40, NOOK.shade[2] - 30, NOOK.shade[2] + 4]), 246, 312, { lamp: true }), around("Pflanze", PLANT, 110, 200, { plant: true }),

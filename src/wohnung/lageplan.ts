@@ -67,7 +67,7 @@ export const HOUSE: House = {
 export type Stand = { /** Die Mitte, in Einheiten der Welt. */ x: number; z: number; /** So weit ist es nach links gedreht. Nur Vierteldrehungen: Wände und Wege bleiben gerade. */ yaw: number };
 export const GROUPS = {
   couch: { x: 2.2, z: -0.25, yaw: 0 }, fernseher: { x: 4.34, z: -0.3, yaw: -Math.PI / 2 }, leseecke: { x: -5.4, z: -0.1, yaw: 0 }, anrichte: { x: 3.15, z: 0, yaw: 0 }, staffelei: { x: 3.63, z: 2.47, yaw: 0 }, pflanze: { x: 0.4, z: -1.5, yaw: 0 },
-  esstisch: { x: 0, z: 0, yaw: 0 }, korb: { x: 0, z: 0, yaw: 0 }, schreibtisch: { x: 0, z: 0, yaw: 0 }, regal: { x: 5.04, z: -2, yaw: -Math.PI / 2 }, konsole: { x: 0.25, z: 1.7, yaw: 0 }, sport: { x: -2.3, z: 1.7, yaw: 0 },
+  esstisch: { x: 0, z: 0, yaw: 0 }, schreibtisch: { x: 0, z: 0, yaw: 0 }, regal: { x: 5.04, z: -2, yaw: -Math.PI / 2 }, konsole: { x: 0.25, z: 1.7, yaw: 0 }, sport: { x: -2.3, z: 1.7, yaw: 0 },
 } as const satisfies Record<string, Stand>;
 export type GroupName = keyof typeof GROUPS;
 

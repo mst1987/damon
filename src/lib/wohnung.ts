@@ -10,7 +10,7 @@ import {
 } from "@/lib/aufgaben";
 import { areaOf, isWork, withoutWork } from "@/lib/bereich";
 import { hasClaude } from "@/lib/claude";
-import { mealOn } from "@/lib/essen-antworten";
+import { mealOn, mealWeek } from "@/lib/essen-antworten";
 import { mealQuestion } from "@/lib/essen-auftrag";
 import type { Habit } from "@/lib/gewohnheit";
 import type { HouseholdState } from "@/lib/haushalt";
@@ -330,6 +330,7 @@ export async function loadHome(wish: { task?: unknown; room?: unknown } = {}, at
     hobby,
     remarks,
     meal: mealOn(state.meals, now.day),
+    week: mealWeek(state.meals, now.day),
     talk: talkOf(claude),
     focus,
     // Ein gesuchter Zettel führt in das Zimmer, in dem er liegt.

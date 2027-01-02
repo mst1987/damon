@@ -68,11 +68,11 @@ export const canMove = (book: MealBook, day: string): boolean => { const meal = 
 export const canTake = (book: MealBook, day: string): boolean => day >= book.now.day && !isFixed(book, mealAt(book.plan, day)) && !mealAt(book.plan, day)?.leftover;
 
 /** Die zwei breiten Felder neben den Tagen. */
-export function stockTile(book: MealBook): { text: string; missing: number; names: string } {
+export function stockTile(book: MealBook): { text: string; missing: number } {
   const missing = toBuy(stockOf(book)).map(({ name }) => name), { planned, bare } = aheadOf(book);
-  return { missing: missing.length, text: missing.length > 0 ? `${missing.length} ${missing.length === 1 ? "fehlt" : "fehlen"} noch` : bare.length > 0 ? "Zutaten offen" : planned ? "müsste alles da sein" : "noch nichts geplant", names: missing.length > 7 ? `${missing.slice(0, 7).join(", ")} und ${missing.length - 7} weitere` : enumerate(missing) };
+  return { missing: missing.length, text: missing.length > 0 ? `${missing.length} ${missing.length === 1 ? "fehlt" : "fehlen"} noch` : bare.length > 0 ? "Zutaten offen" : planned ? "müsste alles da sein" : "noch nichts geplant" };
 }
-export const shopTile = ({ shopping, canShop }: MealBook) => ({ text: !canShop ? "nicht verbunden" : shopping.length === 0 ? "nichts zu holen" : `${shopping.length} ${shopping.length === 1 ? "Sache" : "Sachen"}`, names: shopping.slice(0, 5).map(({ name }) => name) });
+export const shopTile = ({ shopping, canShop }: MealBook) => ({ text: !canShop ? "nicht verbunden" : shopping.length === 0 ? "nichts zu holen" : `${shopping.length} ${shopping.length === 1 ? "Sache" : "Sachen"}` });
 
 // --- Ein freier Tag ----------------------------------------------------------
 

@@ -253,6 +253,8 @@ describe("Was es heute gibt", () => {
     const home = await loadHome({}, NOW);
     expect(asks(home)).toBe(-1);
     expect(home.meal).toMatchObject({ title: "Lasagne", leftover: false, picture: { kind: "gericht", name: "lasagne" } });
+    expect(home.week).toHaveLength(7);
+    expect(home.week?.[0]).toMatchObject({ day: TODAY, name: "Heute", meal: { title: "Lasagne" } });
   });
 });
 

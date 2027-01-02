@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { MEAL_WHY, type MealBook, type Planned } from "@/lib/essen";
-import { afterNo, afterSet, afterWeek, answerReplies, choices, insteadOf, mealOn, mealRemark, missingFor, whichReplies, whyReplies } from "@/lib/essen-antworten";
+import { afterNo, afterSet, afterWeek, answerReplies, choices, insteadOf, mealOn, mealRemark, mealWeek, missingFor, whichReplies, whyReplies } from "@/lib/essen-antworten";
 import { parseMealStep } from "@/lib/essen-daten";
 import { addDays } from "@/lib/zeit";
 import type { Reply } from "@/wohnung/vertrag";
@@ -80,6 +80,13 @@ describe("was es an einem Tag gibt, zum Zeigen", () => {
     expect(mealOn([{ day: MO, title: "Reste: Lasagne" }], MO)).toEqual(lasagne);
     expect(mealOn([{ day: MO, title: "Pfannkuchen" }], MO)).toMatchObject({ name: "Pfannkuchen", leftover: false });
     expect(mealOn([{ day: DI, title: "Pfannkuchen" }], MO)).toBeNull();
+  });
+
+  it("kennt heute und die nächsten sechs Tage, auch die freien", () => {
+    const week = mealWeek([{ day: DI, title: "Pfannkuchen" }], MO);
+    expect(week.map(({ name }) => name)).toEqual(["Heute", "Di", "Mi", "Do", "Fr", "Sa", "So"]);
+    expect(week.map(({ meal: one }) => one?.name ?? null)).toEqual([null, "Pfannkuchen", null, null, null, null, null]);
+    expect(week[1].day).toBe(DI);
   });
 });
 describe("„Was gibt es heute?“", () => {

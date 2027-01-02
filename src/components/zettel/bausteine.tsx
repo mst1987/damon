@@ -19,6 +19,8 @@ export const spaceFor = ({ width, height, wide }: TrayView["size"]): { width: nu
 /** Küche und Heute haben die langen Listen, und vor ihren Möbeln liegt nur Boden: Dort darf es höher werden, damit man nicht schieben muss. */
 export const tallSpace = (size: TrayView["size"]): { width: number; high: number } => ({ ...spaceFor(size), high: size.wide ? between(size.height * 0.29, 146, 290) : between(size.height * 0.385, 222, 325) });
 
+/** In der Küche hängt noch der Essensplan darüber. Ein Stück davon gibt der Einkauf ab, sonst stünde Damon dahinter. */
+export const kitchenSpace = (size: TrayView["size"]): { width: number; high: number } => { const { width, high } = tallSpace(size); return { width, high: high + (size.wide ? 60 : 30) }; };
 /** Im Hobbyraum steht weiter vorn etwas: am Telefon etwas niedriger, aber zwei Reihen passen samt Reitern immer. */
 export const hobbySpace = (size: TrayView["size"]): { width: number; high: number } => (size.wide ? spaceFor(size) : { ...spaceFor(size), high: between(size.height * 0.33, 242, 280) });
 

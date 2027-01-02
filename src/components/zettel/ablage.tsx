@@ -101,13 +101,14 @@ function Room({ tray, form, kept }: { tray: Tray; form: Form; kept: Kept }) {
   // Das Rad und die Pfeiltasten im Zimmer schieben hier mit.
   useEffect(() => { const push = (event: Event) => further((event as CustomEvent<number>).detail); tray.host.addEventListener("schieben", push); return () => tray.host.removeEventListener("schieben", push); }, [tray]);
 
-  const desk = useMemo(() => ({ tray, now, wide, tick, open: opens }), [tray, now, wide, tick, opens]), none = !form.stays && form.front(state).length === 0 ? form.empty(state) : null, left = high - sideHeight(small.length, wider, { wide, width });
+  const desk = useMemo(() => ({ tray, now, wide, tick, open: opens }), [tray, now, wide, tick, opens]), none = !form.stays && form.front(state).length === 0 ? form.empty(state) : null, left = high - sideHeight(small.length, wider, { wide, width }) - (form.above?.high(wide) ?? 0), Above = form.above?.Show;
   return (
     <DeskContext.Provider value={desk}>
       <div ref={root} className={classes("zt", wide ? "zt-quer" : "zt-hoch")} data-form={room} style={{ maxHeight: shown ? undefined : high, width }}>
         {shown && <Details slip={shown} room={room} color={color} ask={open!.ask} busy={open!.busy} onAsk={(ask) => setOpen({ ...open!, ask })} onCall={calls} onClose={closes} />}
         {/* Darunter bleibt alles liegen, wie es war: der Tag im Karteikasten, und wie weit man geschoben hat. */}
         <div style={{ display: shown ? "none" : "contents" }}>
+          {Above && !ahead && <Above state={state} />}
           {ahead ? <LaterList slips={later} wide={wide} width={width} high={high} /> : none ? <Empty color={color} room={room} {...none} onWrite={(text) => void tray.run({ do: "write", room, text })} /> : <Show state={state} kept={kept} wide={wide} width={width} high={left} find={focus} />}
           {small.length > 0 && !ahead && <SideStrip name={form.beside!.name} slips={small} open={wider} onOpen={setWider} wide={wide} width={width} />}
         </div>

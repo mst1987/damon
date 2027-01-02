@@ -32,7 +32,7 @@ const AT_SPOT: Partial<Record<SpotName, Mark>> = {
 };
 /** Ein Gespräch: Im Büro geht es ums Programmieren. */
 const TALKS: Partial<Record<RoomName, Mark>> = { arbeit: arrow("code", "Programmieren", [0.62, 0.42]) };
-const LAMP = plain("birne", "Licht", [0, 0.55]), PLANT = plain("kanne", "Gießen", [0.1, 0.66]), EASEL = plain("pinsel", "Malen", [0, 0.18]), SHOP = arrow("wagen", "Einkaufen gehen", [0, 0.42]), DOORWAY = arrow("wagen", "Zum Laden", [0, 0.75]), POST = arrow("fach", "Alle Fächer", [0.72, 0.62]), WORK = arrow("code", "Zum Schirm", [-0.98, 0.1]), MEALS = arrow("essensplan", "Essensplan", [1.75, 0.66]), MATCHES = arrow("ball", "Bundesliga", [0.7, 0.2]);
+const LAMP = plain("birne", "Licht", [0, 0.55]), PLANT = plain("kanne", "Gießen", [0.1, 0.66]), EASEL = plain("pinsel", "Malen", [0, 0.18]), SHOP = arrow("wagen", "Einkaufen gehen", [0, 1.3]), DOORWAY = arrow("wagen", "Zum Laden", [0, 0.75]), POST = arrow("fach", "Alle Fächer", [0.72, 0.62]), WORK = arrow("code", "Zum Schirm", [-0.98, 0.1]), MEALS = arrow("essensplan", "Essensplan", [0.92, 1.2]), MATCHES = arrow("ball", "Bundesliga", [0.7, 0.2]);
 
 export function markOf(room: string, { deed, room: beyond }: Thing): Mark | null {
   // Durch die Haustür geht es auch zum Laden. Ihr Zeichen hängt dort, wo sie ist.

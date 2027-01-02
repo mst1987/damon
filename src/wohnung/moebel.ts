@@ -11,14 +11,14 @@ import { boxInGroup, GROUPS, inGroup, STANDS, type GroupName } from "@/wohnung/l
 import { DESK, DRAWERS, office } from "@/wohnung/moebel-arbeit";
 import { BEANBAG, gaming, mouse, PC_CHAIR, PC_YAW, PLAY as GAMES, type Game } from "@/wohnung/moebel-gaming";
 import { SHELF_AROUND, shelfParts } from "@/wohnung/moebel-hobby";
-import { BASKET, DINNER, fridgeDoor, kitchen } from "@/wohnung/moebel-kueche";
+import { DINNER, fridgeDoor, kitchen } from "@/wohnung/moebel-kueche";
 import { AROUND, entrance, hall, living, NOOK, shelf, TELLY_GAME, TREE } from "@/wohnung/moebel-wohnen";
 import type { RoomName } from "@/wohnung/vertrag";
 
 export { ROOM } from "@/wohnung/bauen";
 export { BOARD, OFFICE_SEAT } from "@/wohnung/moebel-arbeit";
 export { BEANBAG, BEANBAG_YAW, MAT, PC_CHAIR, PC_PLACE, PC_YAW, SCREEN, TV, TV_PICTURE } from "@/wohnung/moebel-gaming";
-export { BASKET, DINNER, FRIDGE, HANDLE, POT, POT_ROOM, SPLASH } from "@/wohnung/moebel-kueche";
+export { BAG, DINNER, FRIDGE, HANDLE, POT, POT_ROOM, SPLASH } from "@/wohnung/moebel-kueche";
 export { DRESSER, NOOK, TELLY, TELLY_PICTURE, TV_SEAT } from "@/wohnung/moebel-wohnen";
 export type { RoomName };
 
@@ -99,7 +99,7 @@ export const HELD = {
 /** Worum er herumgehen muss: links, rechts, hinten, vorn, im Zimmer gemessen. */
 type Around = readonly [number, number, number, number];
 export const SOLID: Record<string, readonly Around[]> = {
-  kueche: [[-400, 90, -500, -392], [84, 218, -500, -380], [DINNER[0] - 46, DINNER[0] + 46, DINNER[2] + 30, DINNER[2] + 118], [DINNER[0] - 22, DINNER[0] + 22, DINNER[2] - 22, DINNER[2] + 22], [DINNER[0] - 98, DINNER[0] - 58, DINNER[2] + 76, DINNER[2] + 116], [-118, -50, -380, -336], [BASKET[0] - 42, BASKET[0] + 42, BASKET[2] - 28, BASKET[2] + 28]],
+  kueche: [[-400, 90, -500, -392], [84, 218, -500, -380], [DINNER[0] - 46, DINNER[0] + 46, DINNER[2] + 30, DINNER[2] + 118], [DINNER[0] - 22, DINNER[0] + 22, DINNER[2] - 22, DINNER[2] + 22], [DINNER[0] - 98, DINNER[0] - 58, DINNER[2] + 76, DINNER[2] + 116], [-118, -50, -380, -336]],
   heute: [...(Object.entries(AROUND) as [GroupName, readonly Around[]][]).flatMap(([name, boxes]) => boxes.map((box) => boxInGroup(name, box))), [EASEL[0] - 36, EASEL[0] + 36, EASEL[2] - 30, EASEL[2] + 22]],
   arbeit: [[DESK.l, DESK.r, DESK.back - 4, DESK.front], [DRAWERS.l, DRAWERS.r, DRAWERS.back - DRAWERS.open, DESK.back], [-136, -72, -322, -268], [140, 372, -500, -432], [-400, -338, -500, -412], [54, 96, -170, -130], boxInGroup("regal", [-118, 118, 0, 36])],
   gaming: [[-384, -76, -500, -388], [-384, -284, -500, -210], SHELF_AROUND, [PC_CHAIR[0] - 38, PC_CHAIR[0] + 38, PC_CHAIR[2] - 38, PC_CHAIR[2] + 38], boxInGroup("konsole", [285, 392, -378, -262]), [BEANBAG[0] - 58, BEANBAG[0] + 58, BEANBAG[2] - 58, BEANBAG[2] + 58], boxInGroup("sport", [118, 190, -180, -156])],

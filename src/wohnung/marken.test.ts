@@ -15,7 +15,7 @@ describe("Zeichen an den Dingen", () => {
   });
   it("trägt einen Pfeil, wenn etwas aufgeht, und keinen am Schalter", () => {
     const of = (room: RoomName, word: string) => markOf(room, THINGS[room].find((thing) => thing.word === word)!)!;
-    expect(of("kueche", "Kühlschrank").opens).toBe(true); expect(of("kueche", "Korb")).toMatchObject({ sign: "wagen", opens: true }); expect(of("kueche", "Essensplan")).toMatchObject({ sign: "essensplan", word: "Essensplan", opens: true }); expect(of("heute", "Sofa").opens).toBe(true); expect(of("arbeit", "Schreibtisch").opens).toBe(true); expect(of("heute", "Lampe").opens).toBe(false); expect(of("heute", "Pflanze").opens).toBe(false);
+    expect(of("kueche", "Kühlschrank").opens).toBe(true); expect(of("kueche", "Einkaufstasche")).toMatchObject({ sign: "wagen", opens: true }); expect(of("kueche", "Essensplan")).toMatchObject({ sign: "essensplan", word: "Essensplan", opens: true }); expect(of("heute", "Sofa").opens).toBe(true); expect(of("arbeit", "Schreibtisch").opens).toBe(true); expect(of("heute", "Lampe").opens).toBe(false); expect(of("heute", "Pflanze").opens).toBe(false);
   });
   it("sitzt am Ding, auch wenn es woanders steht", () => {
     const [{ thing, mark }] = marksIn("kueche"), moved = { ...thing, l: thing.l + 100, r: thing.r + 100, z: thing.z + 40 }, a = pointOn(thing, mark), b = pointOn(moved, mark);

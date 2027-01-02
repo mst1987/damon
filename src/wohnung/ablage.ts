@@ -21,7 +21,7 @@ export type TrayPlace = Tray & {
 /** So lange gilt, was zuletzt gemessen wurde. */
 const FRESH = 300;
 
-export function createTray(before: HTMLElement, first: TrayView, stage: HTMLElement, ways: Pick<Tray, "run" | "finish" | "paint">): TrayPlace {
+export function createTray(before: HTMLElement, first: TrayView, stage: HTMLElement, ways: Pick<Tray, "run" | "finish" | "paint" | "meals">): TrayPlace {
   const place = document.createElement("div"), host = document.createElement("div"), listeners = new Set<() => void>();
   place.className = "wo-ablage wo-weg"; place.inert = true; place.append(host); before.before(place);
   let view = first, shown = false, style = "", boxes: readonly Box[] = [], measured = -1e9;

@@ -25,7 +25,7 @@ import { anchorAt, beforeBoard, between, cameraOf, loose, shiftTo, trail, type Z
 import { GROUPS, HOUSE, inGroup, furniturePoint, ORDER, rayInRoom, roomAt, roomOf, sameRow, standing, STANDS, storeysOf, wallsOf } from "@/wohnung/lageplan";
 import { createMarks, type Box } from "@/wohnung/marken";
 import { askedLately, isPainted, keep, noteAsked, recall, setAbove, setAloud, wantsAbove, wantsAloud } from "@/wohnung/merken";
-import { BASKET, buildParts, EASEL_YAW, FRIDGE, HELD, NOOK, onPicture, PICTURE, PLAY, RESTS, ROOM, SCREEN, TELLY, TELLY_PICTURE, TV, TV_PICTURE, type RoomName } from "@/wohnung/moebel";
+import { BAG, buildParts, EASEL_YAW, FRIDGE, HELD, NOOK, onPicture, PICTURE, PLAY, RESTS, ROOM, SCREEN, TELLY, TELLY_PICTURE, TV, TV_PICTURE, type RoomName } from "@/wohnung/moebel";
 import { SLOTS } from "@/wohnung/moebel-hobby";
 import { brush, loop } from "@/wohnung/pinsel";
 import { roomToTalk, seatOf } from "@/wohnung/post-kamera";
@@ -177,7 +177,7 @@ export const mount: Mount = async (host, first, bridge) => {
 
   // --- Was unten liegt ---
   const tray = createTray(form, { state, room: room(), size, focus: null }, stage, {
-    run: fromTray, finish(id, at) { cheers(id, at); return fromTray({ do: "complete", id }); },
+    run: fromTray, meals: (place) => plans(place), finish(id, at) { cheers(id, at); return fromTray({ do: "complete", id }); },
     paint(sheet, picture, title) { const c = sheet.getContext("2d")!; c.clearRect(0, 0, sheet.width, sheet.height); atlas.draw(c, picture, sheet.width / 2, sheet.height / 2, sheet.width * 0.97, title); },
   });
 
@@ -311,19 +311,19 @@ export const mount: Mount = async (host, first, bridge) => {
   });
   /** Geplant wird in der Küche. */
   function plans(place?: MealPlace) { const n = ORDER.indexOf("kueche"); if (room() !== "kueche") walk(n); meals.open(place); }
-  /** Die Tafel an der Wand: was es heute gibt. */
-  function paintsMenu() { const meal = state.meal ?? null, shows = meal ? meal.name : ""; if (shows === menuShows && menuVersion > 0) return; menuShows = shows; menuVersion += 1; paintMenu(menu, meal); }
+  /** Die Tafel an der Wand: was es heute und die Woche über gibt. */
+  function paintsMenu() { const week = state.week ?? [], shows = week.map(({ day, meal }) => `${day} ${meal?.name ?? ""}`).join(); if (shows === menuShows && menuVersion > 0) return; menuShows = shows; menuVersion += 1; paintMenu(menu, week); }
 
   // --- Ein Zettel ist erledigt ---
   const scraps = new Scraps(), flights: { sheet: HTMLCanvasElement; from: V3; to: V3; t: number }[] = [];
-  /** Damon freut sich, und dort, wo der Haken war, fliegen Schnipsel. In der Küche fliegt die Ware in den Korb. */
+  /** Damon freut sich, und dort, wo der Haken war, fliegen Schnipsel. In der Küche fliegt die Ware in die Einkaufstasche. */
   function cheers(id: string, at: readonly [number, number] | null) {
     const name = room(), slip = everything().find((one) => one.id === id), last = state.today.every((one) => one.id === id || one.done);
     if (at && !calm() && world) {
       // Die Zettel liegen über dem Bild. Was fliegt, kommt deshalb an ihrer Oberkante heraus.
       const { from, way } = world.ray(at[0], Math.min(at[1], tray.top)), out = (far: number): V3 => [from[0] + way[0] * far, from[1] + way[1] * far, from[2] + way[2] * far];
       scraps.burst(out(3), name === "gaming" ? 26 : 16);
-      if (slip && name === "kueche") flights.push({ sheet: paintMotif(slip, atlas), from: out(2.6), to: furniturePoint("kueche", [BASKET[0], 30, BASKET[2]]), t: 0 });
+      if (slip && name === "kueche") flights.push({ sheet: paintMotif(slip, atlas), from: out(2.6), to: furniturePoint("kueche", [BAG[0], BAG[1] + 46, BAG[2]]), t: 0 });
     }
     if (name === "gaming") damon.cheer = 1; else damon.play(name === "heute" && last ? "salto" : "hopst");
   }

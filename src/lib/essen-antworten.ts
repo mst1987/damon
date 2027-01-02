@@ -1,12 +1,12 @@
 import type { ArticleInput } from "@/lib/artikel";
 import {
-  answerFor, asksWhy, dishFor, freeDays, fromDay, ingredientsFor, isAway, isFree, knownDishes, leftoverFrom, mealAt, mealIdeas, mealName, needsFor, onDay, pantryOf, readTitle, sameArticle, toBuy,
+  answerFor, asksWhy, dishFor, freeDays, fromDay, ingredientsFor, isAway, isFree, knownDishes, leftoverFrom, mealAt, mealIdeas, mealName, needsFor, onDay, pantryOf, PLAN_DAYS, readTitle, sameArticle, toBuy,
   type MealBook, type MealIdea, type Need, type Planned,
 } from "@/lib/essen";
 import type { MealStep } from "@/lib/essen-daten";
 import { dishPicture } from "@/lib/gerichtbild";
 import { wareFor } from "@/lib/ware";
-import { addDays } from "@/lib/zeit";
+import { addDays, weekday } from "@/lib/zeit";
 import type { Remark, Reply, ReplyPicture } from "@/wohnung/vertrag";
 
 /**
@@ -25,6 +25,11 @@ export function mealOn(meals: readonly { day: string; title: string; leftover?: 
   const { title, leftover } = meal.leftover === undefined ? readTitle(meal.title) : { title: meal.title, leftover: meal.leftover };
   return { title, name: mealName({ title, leftover }), picture: dishOf(title, leftover), leftover };
 }
+/** Ein Tag im Plan, wie er in der Küche hängt: „Heute“, „So“. */
+export type MealDay = { day: string; name: string; meal: DayMeal | null };
+const DAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
+/** Heute und die nächsten sechs Tage, auch die freien. */
+export const mealWeek = (meals: Parameters<typeof mealOn>[0], today: string): MealDay[] => Array.from({ length: PLAN_DAYS }, (_, n) => { const day = addDays(today, n); return { day, name: n === 0 ? "Heute" : DAYS[weekday(day) - 1], meal: mealOn(meals, day) }; });
 const no: Reply = { label: "Heute nicht", ...step({ kind: "later" }) };
 
 /** Was ein Eintrag braucht, und was Damon darüber weiss. */

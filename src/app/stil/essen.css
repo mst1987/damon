@@ -78,13 +78,12 @@
 /* Kühlschrank und Einkauf liegen mit auf der Platte */
 .we-kachel { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 7px 4px; text-align: center; container-type: size; }
 .we-kuehl { --karte: var(--kuehl); }
-.we-korb { --karte: #ffefcb; }
+.we-einkauf { --karte: #ffefcb; }
 .we-kachel > .we-bild { flex: 1; width: auto; min-height: 0; aspect-ratio: 1; margin-bottom: 3px; }
 .we-kachel .we-worte { display: block; flex: none; max-width: 100%; }
 .we-kachel b { display: block; font-size: 15px; font-weight: 820; line-height: 1.12; letter-spacing: -.015em; }
-.we-zeile { display: block; color: var(--leise); font-size: 12.5px; line-height: 1.2; white-space: nowrap; }
+.we-zeile { display: block; color: var(--leise); font-size: 12.5px; line-height: 1.15; text-wrap: balance; }
 [data-fehlt] .we-zeile, .we-fehlt { color: var(--warnt); font-weight: 750; }
-.we-was { display: none; }
 
 /* Vorschläge für einen Tag */
 .we-ideen { display: flex; flex-direction: column; gap: 13px; height: 100%; }
@@ -196,13 +195,16 @@
 .we-zettel .we-bild { width: 34px; height: 34px; }
 .we-zettel b { font-size: 21px; font-weight: 870; line-height: 1; }
 
-/* Am breiten Bildschirm: die Woche in einer Reihe, darunter Kühlschrank und Einkauf oder die Vorschläge */
+/* Am breiten Bildschirm: die Woche in einer Reihe, am Ende Kühlschrank und Einkauf. Solange nur sie daliegt, bleibt die Platte niedrig, und die Küche darüber ist zu sehen. */
 .we-quer { --kante: 33.6%; --rand: max(40px, calc(50% - 920px)); --luecke: 18px; --fuss: 112px; }
 .we-quer .we-flaeche { top: 32px; display: grid; grid-template-rows: minmax(0, 1.72fr) minmax(0, 1fr); gap: 24px; }
-.we-quer .we-woche { grid-row: 1 / 3; grid-template: minmax(0, 1.72fr) minmax(0, 1fr) / repeat(14, minmax(0, 1fr)); row-gap: 24px; }
-.we-quer .we-woche > li { grid-column: span 2; }
-.we-quer .we-woche > :is(.we-kuehl, .we-korb) { grid-column: span 7; }
-.we-quer[data-view="ideen"] .we-woche { grid-row: 1; grid-template-rows: minmax(0, 1fr); }
+.we-quer { --tief: 24.5%; }
+.we-da.we-quer:is([data-view="woche"], [data-view="vorschlag"], [data-view="umhaengen"]) .we-platte { transform: translateY(var(--tief)); }
+.we-quer:is([data-view="woche"], [data-view="vorschlag"], [data-view="umhaengen"]) .we-flaeche { bottom: calc(var(--fuss) + var(--tief)); }
+.we-quer .we-woche { grid-row: 1 / 3; grid-template: repeat(2, minmax(0, 1fr)) / repeat(7, minmax(0, 1fr)) minmax(0, 1.1fr); }
+.we-quer .we-woche > li { grid-row: 1 / 3; }
+.we-quer .we-woche > .we-kuehl { grid-area: 1 / 8; } .we-quer .we-woche > .we-einkauf { grid-area: 2 / 8; }
+.we-quer[data-view="ideen"] .we-woche { grid-row: 1; grid-template: minmax(0, 1fr) / repeat(7, minmax(0, 1fr)); } .we-quer[data-view="ideen"] .we-woche > li { grid-row: 1; }
 .we-quer .we-ideen { grid-row: 2; flex-direction: row; gap: 18px; }
 .we-quer .we-ideen > li { max-height: none; } .we-quer .we-ideen > .we-rest { flex: 0 1 19%; height: auto; }
 .we-quer .we-tag { padding: 11px 10px 13px; }
@@ -210,14 +212,15 @@
 .we-quer .we-tag > .we-bild:not(.we-haus) { margin: 4px 0 8px; max-height: 158px; }
 .we-quer .we-name { font-size: 19px; line-height: 1.14; margin-top: auto; min-height: 2.28em; } .we-quer .we-tag[data-lang] .we-name { font-size: 18px; } .we-quer .we-name:has(+ .we-davon) { min-height: 0; } .we-quer .we-davon { min-height: 1.3em; font-size: 16px; }
 .we-tag:has(> .we-haus, .we-dazu) .we-zwei { top: 44%; } .we-quer .we-zwei { right: 12px; top: 12px; font-size: 14.5px; padding: 3px 8px; } .we-quer .we-haus { right: 10px; top: 8px; width: 26px; height: 26px; }
-.we-quer .we-kachel { flex-direction: row; justify-content: flex-start; gap: 24px; padding: 12px 26px 12px 22px; text-align: left; }
-.we-quer .we-kachel > .we-bild { flex: none; width: min(120px, 84cqh); height: auto; margin: 0; }
-.we-quer .we-kachel b { font-size: 24px; } .we-quer .we-zeile { font-size: 16.5px; margin-top: 3px; }
-.we-quer .we-was { display: block; margin-top: 7px; font-size: 16px; line-height: 1.3; text-wrap: pretty; }
-.we-quer .we-sachen { display: flex; gap: 10px; } .we-quer .we-sachen .we-bild { width: 40px; height: 40px; }
+.we-quer .we-kachel { flex-direction: row; justify-content: flex-start; gap: 8px; padding: 8px; text-align: left; }
+.we-quer .we-kachel > .we-bild { flex: none; width: min(72px, 70cqh, 28cqw); height: auto; margin: 0; }
+.we-quer .we-kachel .we-worte { flex: 1; min-width: 0; } .we-quer .we-kachel b { font-size: clamp(13px, 10cqw, 20px); } .we-quer .we-zeile { font-size: clamp(12.5px, 8.5cqw, 16px); margin-top: 2px; }
 .we-quer .we-idee { gap: 18px; padding: 10px 20px 10px 16px; } .we-quer .we-idee > .we-bild { width: min(128px, 90cqh); }
 .we-quer .we-idee b { font-size: 23px; } .we-quer .we-grund { font-size: 16px; margin: 5px 0 7px; } .we-quer .we-idee .we-zeile { font-size: 15.5px; }
 .we-quer .we-rest .we-idee { padding-left: 10px; gap: 12px; } .we-quer .we-rest .we-idee > .we-bild { width: min(86px, 70cqh); margin: 0; } .we-quer .we-rest .we-idee b { font-size: 19px; } .we-quer .we-rest .we-grund { font-size: 15px; }
+/* Auf einer niedrigen Karte rückt alles zusammen, damit nichts übersteht. */
+@container (max-height: 132px) { .we .we-idee b { font-size: 17px; } .we .we-idee .we-grund { margin: 2px 0; font-size: 13.5px; line-height: 1.18; } .we .we-idee .we-zeile { font-size: 13px; } .we .we-rest .we-idee b { font-size: 16px; } }
+@container (max-height: 92px) { .we .we-idee b { font-size: 16px; } .we .we-idee .we-grund { margin: 1px 0; font-size: 12.5px; line-height: 1.12; } .we .we-idee .we-zeile { font-size: 12px; } }
 @media (hover: hover) { .we-karte:not(:disabled, .we-hand):hover { transform: translateY(-4px); } .we-karte[data-look="gewaehlt"]:hover { transform: translateY(-5px) rotate(1.6deg); } .we-zutat:hover b, .we-griff:hover b { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; } .we-haken:hover::before { background: #fff3c9; } .we-alle:hover { background: #ffb56f !important; } }
 
 .we-quer .we-rezept { --seite: 22px; inset: -12px 8.5% -6px; flex-direction: row; }

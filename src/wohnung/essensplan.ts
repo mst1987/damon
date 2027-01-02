@@ -83,12 +83,12 @@ export function createMealPlan(root: HTMLElement, before: Element | null, host: 
     if (place.view === "umhaengen" && look !== "ziel" && look !== "gewaehlt") card.disabled = true;
     return h("li", "", card);
   }
-  function tile(key: string, look: string, what: Shown, name: string, line: string, more: Inside, act: () => void) { return h("li", look, button(key, "we-karte we-kachel", act, shows(what), h("span", "we-worte", h("b", "", name), h("span", "we-zeile", line), more))); }
+  function tile(key: string, look: string, what: Shown, name: string, line: string, act: () => void) { return h("li", look, button(key, "we-karte we-kachel", act, shows(what), h("span", "we-worte", h("b", "", name), h("span", "we-zeile", line)))); }
   function week(from: MealBook) {
     const list = h("ol", "we-woche", ...weekCards(from, place, ideas(from)).map((one) => dayCard(one, from))), stock = stockTile(from), shop = shopTile(from); list.setAttribute("aria-label", "Die nächsten sieben Tage");
     if (place.view === "ideen") return list;
-    const fridgeTile = tile("kachel-schrank", "we-kuehl", { kind: "ding", name: "kuehlschrank" }, "Kühlschrank", stock.text, stock.missing > 0 && h("span", "we-was", stock.names), () => goes({ view: "schrank" })); if (stock.missing > 0) fridgeTile.dataset.fehlt = "";
-    list.append(fridgeTile, tile("kachel-liste", "we-korb", { kind: "ding", name: "korb" }, "Einkauf", shop.text, shop.names.length > 0 && h("span", "we-was we-sachen", ...shop.names.map((name) => shows({ kind: "ware", name: wareFor(name) }))), shops));
+    const fridgeTile = tile("kachel-schrank", "we-kuehl", { kind: "ding", name: "kuehlschrank" }, "Kühlschrank", stock.text, () => goes({ view: "schrank" })); if (stock.missing > 0) fridgeTile.dataset.fehlt = "";
+    list.append(fridgeTile, tile("kachel-liste", "we-einkauf", { kind: "ding", name: "tasche" }, "Einkauf", shop.text, shops));
     return list;
   }
   function choice(from: MealBook, day: string) {
@@ -113,7 +113,7 @@ export function createMealPlan(root: HTMLElement, before: Element | null, host: 
         item.dataset.state = row.state; return item;
       }));
       const ingredients = h("div", "we-teil we-rollt", h("div", "we-spalten", !host.wide() && days, h("span", "", "hab ich"), h("span", "", "Liste")), list); ingredients.dataset.rollt = "zutaten"; inner.append(ingredients);
-      const { missing } = recipe; if (missing) inner.append(button("alle", "we-alle", () => void performs(missing), shows({ kind: "ding", name: "korb" }), recipe.count === 1 ? "Was fehlt, auf die Liste" : `Alle ${recipe.count} fehlenden auf die Liste`));
+      const { missing } = recipe; if (missing) inner.append(button("alle", "we-alle", () => void performs(missing), shows({ kind: "ding", name: "tasche" }), recipe.count === 1 ? "Was fehlt, auf die Liste" : `Alle ${recipe.count} fehlenden auf die Liste`));
     } else inner.append(h("p", "we-teil we-ohne", meal.leftover ? "Reste brauchen keine Zutaten. Aufwärmen genügt." : "Hier stehen noch keine Zutaten."));
     if (steps) {
       const how = h("div", "we-teil we-schritte", h("h3", "", "So geht es"), h("ol", "", ...dish.steps.map((line) => h("li", "", line)))); inner.append(how); how.classList.add("we-rollt"); how.dataset.rollt = "schritte";
@@ -129,7 +129,7 @@ export function createMealPlan(root: HTMLElement, before: Element | null, host: 
   // --- Der Kühlschrank ---
   function ware(item: StockItem, from: MealBook) {
     const { name, state, amount, uses } = item, today = from.now.day, on = state === "liste" || state === "wagen";
-    const one = button(`ware-${name}`, "we-ware", () => host.says(aboutStock(from, item)), h("span", "we-stelle", shows({ kind: "ware", name: wareFor(name) }, "", fillOf(state)), state === "vielleicht" && h("i", "", "?"), on && shows({ kind: "ding", name: "korb" }, "we-gelistet")), h("b", "", broken(name)), h("span", "we-menge", on ? (state === "wagen" ? "im Wagen" : "auf der Liste") : amount ? `${amount}${/^[\d½¼¾⅓]+$/.test(amount) ? " Stück" : ""}` : state === "fehlt" ? "fehlt wohl" : ""), h("span", "we-wofuer", ...uses.slice(0, 3).flatMap(({ day, title }) => [shows(dishOf(title)), h("i", "", shortDay(day, today).slice(0, 2).replace("He", "Heute"))])));
+    const one = button(`ware-${name}`, "we-ware", () => host.says(aboutStock(from, item)), h("span", "we-stelle", shows({ kind: "ware", name: wareFor(name) }, "", fillOf(state)), state === "vielleicht" && h("i", "", "?"), on && shows({ kind: "ding", name: "tasche" }, "we-gelistet")), h("b", "", broken(name)), h("span", "we-menge", on ? (state === "wagen" ? "im Wagen" : "auf der Liste") : amount ? `${amount}${/^[\d½¼¾⅓]+$/.test(amount) ? " Stück" : ""}` : state === "fehlt" ? "fehlt wohl" : ""), h("span", "we-wofuer", ...uses.slice(0, 3).flatMap(({ day, title }) => [shows(dishOf(title)), h("i", "", shortDay(day, today).slice(0, 2).replace("He", "Heute"))])));
     one.dataset.state = state; one.dataset.viele = String(Math.min(3, uses.length)); return h("li", "", one);
   }
   function zone({ place: at, name, items, note, missing }: Zone, from: MealBook, wide: boolean) {
@@ -143,7 +143,7 @@ export function createMealPlan(root: HTMLElement, before: Element | null, host: 
   function cupboard(from: MealBook) {
     const wide = host.wide(), stock = stockOf(from), zones = zonesOf(stock, aheadOf(from).bare.length > 0), count = from.shopping.length;
     const body = h("div", "we-koerper", ...zones.map((one) => zone(one, from, wide)));
-    const note = button("zettel", "we-zettel", shops, wide ? h("b", "", "Einkauf") : shows({ kind: "ding", name: "korb" }), ...(wide ? [h("span", "we-punkte", ...(count > 0 ? from.shopping.slice(0, 9).map(({ name }) => h("span", "", shows({ kind: "ware", name: wareFor(name) }), name)) : [h("span", "", "Nichts zu holen")]), count > 9 && h("span", "", `und ${count - 9} weitere`))] : [h("b", "", String(count))])); note.setAttribute("aria-label", `Einkaufsliste, ${shopTile(from).text}`);
+    const note = button("zettel", "we-zettel", shops, wide ? h("b", "", "Einkauf") : shows({ kind: "ding", name: "tasche" }), ...(wide ? [h("span", "we-punkte", ...(count > 0 ? from.shopping.slice(0, 9).map(({ name }) => h("span", "", shows({ kind: "ware", name: wareFor(name) }), name)) : [h("span", "", "Nichts zu holen")]), count > 9 && h("span", "", `und ${count - 9} weitere`))] : [h("b", "", String(count))])); note.setAttribute("aria-label", `Einkaufsliste, ${shopTile(from).text}`);
     return [body, h("div", "we-tuer", note)];
   }
 

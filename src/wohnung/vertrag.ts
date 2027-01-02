@@ -3,7 +3,7 @@ import type { Ware } from "@/components/waren";
 import type { Area } from "@/lib/bereich";
 import type { RoutineInput } from "@/lib/eingabe";
 import type { MealBook } from "@/lib/essen";
-import type { DayMeal } from "@/lib/essen-antworten";
+import type { DayMeal, MealDay } from "@/lib/essen-antworten";
 import type { MealStep } from "@/lib/essen-daten";
 import type { Football } from "@/lib/fussball-regeln";
 import type { HobbyStep, Shelf } from "@/lib/hobby-regeln";
@@ -126,6 +126,8 @@ export type HomeState = {
   remarks: readonly Remark[];
   /** Was es heute zu essen gibt; `null`, wenn noch nichts feststeht. */
   meal?: DayMeal | null;
+  /** Der Essensplan für heute und die nächsten sechs Tage. */
+  week?: readonly MealDay[];
   /** Kann man frei mit ihm reden? Sonst steht hier, warum nicht. */
   talk: { ready: boolean; reason: string };
   /** Dieser Zettel soll beim Öffnen vorn liegen (Hinweis, Widget). */
@@ -173,6 +175,7 @@ export type Tray = {
   /** Führt etwas aus. Rückfragen kommen in `replies` zurück und werden gleich dort gestellt, alles andere sagt Damon. */
   run: (call: Call) => Promise<Said>;
   /** Abgehakt: wie `run`, nur dass Damon sich freut. `at` ist die Stelle auf dem Bildschirm. */ finish: (id: string, at: readonly [number, number]) => Promise<Said>;
+  /** Schlägt den Essensplan auf, dort wo man hinwill. */ meals: (place: MealPlace) => void;
   /** Malt das Bild einer Sache auf dieses Blatt. */ paint: (sheet: HTMLCanvasElement, picture: Picture, title: string) => void;
   /** Gibt einen Finger oder das Mausrad ans Zimmer weiter, etwa zum Wischen ins nächste. */ pass: (event: Event) => void;
 };
