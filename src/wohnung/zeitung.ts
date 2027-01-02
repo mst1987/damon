@@ -1,7 +1,7 @@
-import { PAGES, propsOf } from "@/figur3d/taetigkeit";
+import { PAGES, pagesAt } from "@/figur3d/taetigkeit";
 import { bring, handFrame, lay, measure, wristLine, type Hand, type Look } from "@/figur3d/haltung";
 import { HOLD } from "@/figur3d/hand";
-import { add, between, chain, direction, dot, ease, frame, move, normal, point, sub, times, type M4, type V3 } from "@/figur3d/mathe";
+import { add, between, chain, direction, dot, ease, frame, move, normal, point, sub, times, turn, type M4, type V3 } from "@/figur3d/mathe";
 import { trunkOf } from "@/figur3d/rumpf";
 import { canvas } from "@/wohnung/bilder";
 import { backOf, edgeOf, FLIES, flying, guides, limit, mixBend, onLeaf, OPEN, readOn, SHUT, startReading, swing, turnOf, type Bend, type Leaf, type Reading, type Swing } from "@/wohnung/blatt";
@@ -10,9 +10,11 @@ import { brush } from "@/wohnung/pinsel";
 
 /**
  * Die Zeitung auf der Couch. Aussen, zu uns, die zwei Seiten am Falz; innen, wo er
- * liest, das Blatt, das er gerade umschlägt. Sie hängt an seinen Händen: Bewegen
- * die sich, kommt das Papier nach und schwingt aus. Gibt es etwas Neues, blättert
- * er, und dabei wechselt aussen die Meldung; sonst alle 20 bis 40 Sekunden.
+ * liest, das Blatt, das er gerade umschlägt. Beim Lesen steht sie still, nichts
+ * daran wandert zur Seite; seine Hände liegen an ihren Rändern. Nur wenn er sie
+ * aufnimmt, sinken lässt oder weglegt, kommt das Papier nach und schwingt aus.
+ * Gibt es etwas Neues, blättert er, und dabei wechselt aussen die Meldung; sonst
+ * alle 20 bis 40 Sekunden.
  */
 export type News = { sheet: HTMLCanvasElement; version: number };
 
@@ -45,11 +47,7 @@ function paintInside(c: CanvasRenderingContext2D, page: number) {
   c.fillStyle = INK; const [l, t, w, h] = high === 98 ? [140, 96, 108, 96] : [26, 214, 222, 96]; c.fillRect(l, t, w, h); c.fillStyle = "#ffd166"; c.fillRect(l + 5, t + 5, w - 10, h - 10); c.fillStyle = "#2f9e7e"; c.beginPath(); c.moveTo(l + 5, t + h - 5); c.lineTo(l + 5, t + h * 0.66); c.quadraticCurveTo(l + w * 0.4, t + h * 0.38, l + w - 5, t + h * 0.72); c.lineTo(l + w - 5, t + h - 5); c.fill();
 }
 
-const wave = (time: number, period: number, shift = 0) => Math.sin((time / period + shift) * Math.PI * 2);
 const hinge = (m: M4, n: M4, t: number): M4 => { const mix = (axis: number): V3 => between([m[axis], m[axis + 1], m[axis + 2]], [n[axis], n[axis + 1], n[axis + 2]], t); return frame(mix(12), mix(4), mix(8)); };
-
-/** Mitten im Umblättern hält sie nur die linke Hand: `propsOf` legt das Papier dann allein nach ihr. */
-const ALONE = (() => { let time = 0; while (!(turnOf({ at: time, from: 0, since: 0, page: 0 }) > 0.3)) time += 0.1; return time; })();
 
 export class Newspaper {
   private reading: Reading = startReading();
@@ -63,45 +61,43 @@ export class Newspaper {
   private last: { base: M4; model: M4; right: Bend; left: Bend } | null = null;
   /** Wo er sie gehalten hat, als er anfing, sie wegzulegen. */
   private held: M4 | null = null;
-  /** Wie fest beide Hände sie halten, 0 bis 1: Nach dem Aufnehmen fasst die rechte erst nach. */
-  private both = 0;
   /** Wohin das Papier noch unterwegs ist, und wie weit Bauch und Kante gerade ausschwingen. */
   private lag: Swing[] | null = null;
   private readonly loose: Swing = { at: 0, v: 0 };
+  /** Wie weit sie gerade gesunken ist: so schnell wie seine Arme, damit die Hände am Rand bleiben. */
+  private readonly sunk: Swing = { at: 0, v: 0 };
   private clock = 0;
   /** Seine Lesezeit: Danach richten sich Augen und Hände. */
   get time() { return this.reading.at; }
-  /** So weit lässt er sie beim Umblättern sinken, damit das Blatt unter seinem Kinn bleibt. */
-  get dips() { const t = turnOf(this.reading); return 0.4 * ease(t, 0, 0.16) * (1 - ease(t, 0.72, 1)); }
   /** Er legt sie weg: Was er noch umblättert, geht schneller zu Ende. */
   finish(dt: number) { if (turnOf(this.reading) > 0) this.reading = readOn(this.reading, 3.5 * dt, { waits: true }); }
   read(dt: number, waits: boolean) { this.reading = readOn(this.reading, dt, { fresh: this.fresh, waits }); }
 
   /**
    * Die Blätter, und wo sie sind. `open` führt von zusammengeklappt auf dem Sofa (0,
-   * dort liegt sie bei `rest`) bis aufgeschlagen in seinen Händen (1). `lays`: Er legt sie gerade weg.
+   * dort liegt sie bei `rest`) bis aufgeschlagen in seinen Händen (1). `low`: So weit
+   * lässt er sie sinken, weil er aufschaut. `lays`: Er legt sie gerade weg.
    */
-  show(news: News, look: Look, hands: readonly [M4, M4], time: number, { open, rest: bed, lays }: { open: number; rest: M4; lays: boolean }): { model: M4; leaves: Leaf[]; /** Was aussen gerade erst erscheint, und wie weit. */ fresh: { leaves: Leaf[]; fade: number } | null; picture: HTMLCanvasElement; version: number } {
+  show(news: News, { pose }: Look, time: number, { open, low, rest: bed, lays }: { open: number; low: number; rest: M4; lays: boolean }): { model: M4; leaves: Leaf[]; /** Was aussen gerade erst erscheint, und wie weit. */ fresh: { leaves: Leaf[]; fade: number } | null; picture: HTMLCanvasElement; version: number } {
     const leafs = turnOf(this.reading), { print } = this, turns = leafs > 0;
     // Gibt es etwas Neues, steht es auf der nächsten Seite. Wer sie gerade erst aufschlägt, hat es gleich vor sich.
-    if (this.seen < 0 || (news.version !== this.seen && open < 1)) { print.take(news, { news: true, keeps: false, page: this.reading.page }); this.seen = news.version; this.fresh = false; } else if (news.version !== this.seen) this.fresh = true;
+    if (this.seen < 0 || (news.version !== this.seen && open < 1 && !lays)) { print.take(news, { news: true, keeps: false, page: this.reading.page }); this.seen = news.version; this.fresh = false; } else if (news.version !== this.seen) this.fresh = true;
     if (turns && !this.turned) { this.changes = this.fresh; print.take(news, { news: this.fresh, keeps: true, page: this.reading.page + 1 }); this.seen = news.version; this.fresh = false; }
     this.turned = turns;
 
-    if (Math.abs(time - this.clock) > 0.5) { this.lag = null; this.both = 1; }
-    const dt = Math.min(0.05, Math.max(0, time - this.clock)), placed = (at: number) => propsOf(look, at, "zeitung", hands)[0].model;
-    // Beim Aufnehmen führt die rechte Hand sie herauf, die linke hält dagegen; zu zweit halten sie sie erst, wenn sie offen ist.
-    this.both = open < 1 ? 0 : Math.min(1, this.both + dt / 0.5);
-    const own = lays && this.held ? this.held : this.both < 1 ? hinge(placed(ALONE), placed(this.reading.at), ease(this.both)) : placed(this.reading.at), up = ease(open, 0.02, 0.9), base = up < 1 ? chain(move(0, 9 * Math.sin(Math.PI * up), 6 * Math.sin(Math.PI * up)), hinge(bed, own, up)) : own; if (!lays) this.held = own;
-    // Das Papier kommt den Händen nach.
+    if (Math.abs(time - this.clock) > 0.5) { this.lag = null; Object.assign(this.sunk, { at: low, v: 0 }); }
+    // Sie hat ihren festen Platz vor ihm und geht nicht mit, wenn er atmet oder den Kopf dreht.
+    const dt = Math.min(0.05, Math.max(0, time - this.clock)); swing(this.sunk, low, dt, 14, 0.64);
+    const own = lays && this.held ? this.held : chain(move(pose.x, pose.y, pose.z), turn(0, pose.yaw, 0), pagesAt("zeitung", this.sunk.at)), up = ease(open, 0.02, 0.9), base = up < 1 ? chain(move(0, 9 * Math.sin(Math.PI * up), 6 * Math.sin(Math.PI * up)), hinge(bed, own, up)) : own; if (!lays) this.held = own;
+    // Bewegt er sie, kommt das Papier nach.
     const lag = (this.lag ??= [12, 13, 14].map((axis) => ({ at: base[axis], v: 0 }))); this.clock = time;
     const [x, y, z] = lag.map((one, n) => { swing(one, base[12 + n], dt, 9, 0.3); return limit(base[12 + n] - one.at, 4); });
     swing(this.loose, guides(leafs), dt, 7, 0.4);
-    const breath = wave(time, 3.6), air = 0.05 * breath + 0.03 * wave(time, 7.9), { at: free } = this.loose;
+    const { at: free } = this.loose;
     const rest = (side: 1 | -1): Bend => {
-      // Führt die rechte Hand ein Blatt, hängt der rechte Rand ein wenig durch.
-      const own = Math.max(0, side * free);
-      return mixBend(side < 0 ? SHUT.left : SHUT.right, { fold: OPEN.fold + 0.02 * breath + 0.02 * z + side * 0.015 * x, bow: OPEN.bow - 0.05 * breath - 0.05 * z + 0.1 * own, hang: OPEN.hang + 0.6 * air + 0.05 * y + 0.03 * z, limp: OPEN.limp + air + 0.07 * y + 0.03 * side * wave(time, 5.3) + 0.08 * own }, ease(open, 0.3, 1));
+      // Führt die rechte Hand ein Blatt, hängt der rechte Rand ein wenig durch. Links hält er sie fest.
+      const own = side > 0 ? Math.max(0, free) : 0;
+      return mixBend(side < 0 ? SHUT.left : SHUT.right, { fold: OPEN.fold + 0.02 * z + side * 0.015 * x, bow: OPEN.bow - 0.05 * z + 0.1 * own, hang: OPEN.hang + 0.05 * y + 0.03 * z, limp: OPEN.limp + 0.07 * y + 0.08 * own }, ease(open, 0.3, 1));
     };
     const right = rest(1), left = rest(-1), flies = flying(leafs, right, left), old = print.shown === 1 ? 2 : 1, edge = edgeOf(left), opened = edgeOf(OPEN), comes = this.changes && turns ? ease(leafs, 0.36, 0.62) : 1;
     const page = (bend: Bend, side: 1 | -1, column: number): Leaf[] => {

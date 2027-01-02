@@ -42,6 +42,13 @@ describe("Damons Tag", () => {
     }
   });
 
+  it("sitzt am Spieltag im Hobbyraum vor dem Fernseher, sonst nirgends und sonst nie", () => {
+    for (let seed = 1; seed < 40; seed += 1) {
+      const at = (room: "gaming" | "kueche", match: boolean) => nextPlan({ room, hour: 16, painted: false, match, before: [], random: dice(seed * 977) }).spot;
+      expect(at("gaming", true)).toBe("anpfiff"); expect(at("gaming", false)).not.toBe("anpfiff"); expect(at("kueche", true)).not.toBe("anpfiff");
+    }
+  });
+
   it("ist beim Hereinkommen schon beschäftigt", () => {
     expect(planOnEntry({ room: "heute", hour: 10, painted: false, random: dice(5) }).spot).toBe("staffelei");
     expect(["sessel", "zeitung"]).toContain(planOnEntry({ room: "heute", hour: 10, painted: true, random: dice(5) }).spot);

@@ -1,0 +1,25 @@
+/* Einstellungen für die Post. Alles Übrige kommt aus `seiten.css` und `grund.css`. */
+.postfeld { width: 100%; display: grid; gap: 14px; }
+.postfeld label { font-size: 15px; font-weight: 560; }
+.postfeld input:is([type=email], [type=text]) { display: block; width: 100%; min-height: 48px; margin-top: 6px; padding: 0 14px; font-size: 17px; background: var(--mulde); border: 1.5px solid transparent; border-radius: 13px; }
+.postfeld .knopf { justify-self: start; }
+.postfaecher details { width: 100%; }
+.postfaecher summary { padding: 6px 0; color: var(--rot); font-size: 15px; font-weight: 580; cursor: pointer; }
+.postfaecher details ol { display: grid; gap: 7px; margin: 4px 0 10px; padding-left: 21px; list-style: decimal; font-size: 15px; color: var(--leise); }
+.postfaecher details > p { margin: 4px 0 12px; color: var(--leise); }
+.postfaecher h3 { overflow-wrap: anywhere; }
+.postfaecher h3 small { flex: none; }
+.postregeln { width: 100%; display: grid; gap: 12px; }
+.postregeln li { display: flex; align-items: center; justify-content: space-between; gap: 14px; font-size: 15px; }
+.postregeln span { overflow-wrap: anywhere; }
+.postregeln .textknopf { flex: none; }
+.postregeln li:has(.textknopf + .textknopf), .fragen li { flex-wrap: wrap; justify-content: flex-start; gap: 10px 18px; }
+.postregeln li:has(.textknopf + .textknopf) span, .fragen span { flex: 1 1 100%; }
+.fragen li { padding: 8px 0; }
+.verbindung .offen, .verbindung strong { color: var(--tinte); }
+.postfaecher .offen { margin-top: 6px; }
+.postfaecher .keine { justify-self: start; margin-top: 4px; }
+.postfest { display: flex; flex-wrap: wrap; gap: 7px; margin: 2px 0 4px; }
+.postfest li { padding: 6px 12px; border-radius: 11px; background: var(--mulde); font-size: 14.5px; font-weight: 560; }
+.postfaecher .verbindung > .postfeld { margin-top: 6px; }
+.postfaecher .verbindung > .postregeln { margin: 6px 0; }

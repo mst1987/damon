@@ -35,6 +35,8 @@ export const REST = {
   lie: 0,
   // Der Schweif: Ansatz, Spitze, angehoben, auf welcher Seite er liegt, und wie weit er dem Körper nachhängt.
   tailA: 0, tailB: 0, tailUp: 0, tailSide: 1, tailLag: 0, tailDrop: 0,
+  // Hebt er ihn über das, was dicht hinter ihm steht oder worauf er sitzt? Von 0 bis 1.
+  tailOver: 0,
   // Blick auf dem Schirm, in Einheiten der Zeichnung.
   eyeX: 0, eyeY: 0,
   // Beigaben, von 0 (weg) bis 1 (da). Das Jo-Jo hängt an der linken Hand, unter 0 an der rechten.
@@ -88,6 +90,8 @@ export type Look = {
   grips?: readonly [Grip, Grip];
   /** Wie weit jede Hand in der Bauchtasche steckt, von 0 (draussen) bis 1. */
   tucked?: readonly [number, number];
+  /** Was er sich bei seiner Arbeit merkt, solange er dabei bleibt: wo er sich zum Malen hingestellt hat. Gehört `Motion`. */
+  keeps?: { stand?: { x: number; z: number; since: number; seen: number } };
   /** Wohin die Ellbogen zeigen, links und rechts. Ohne Angabe folgen sie der Haltung. */
   elbows?: readonly [V3, V3];
 };
@@ -121,7 +125,7 @@ export function holdPad(pose: Pose, share = 1, press: readonly [number, number] 
 
 // --- Springen --------------------------------------------------------------------
 /** Fallbeschleunigung in Einheiten je Sekunde²: etwas leichter als auf der Erde, er ist ja klein. */
-const FALL = 1500;
+export const FALL = 1500;
 /** So lange ist er in der Luft, wenn er so hoch springt. */
 export const airtime = (height: number) => Math.sqrt((8 * height) / FALL);
 type Leap = {
@@ -176,17 +180,30 @@ function waveHand(pose: Pose, time: number, period: number, share = 1) {
 }
 
 // --- Stimmungen -------------------------------------------------------------------
+/**
+ * Auf welchem Bein er steht: -1 links, 1 rechts, 0 auf beiden. Alle paar Sekunden
+ * wechselt er, nie im Takt, manchmal bleibt er in der Mitte. Vorher holt er ein
+ * klein wenig aus. `moves` ist, wie sehr er gerade unterwegs ist, 0 bis 1.
+ */
+export function weight(time: number): { on: number; moves: number } {
+  const from = (slot: number) => 5.2 * slot + 2.6 * (chance(slot + 0.11) - 0.5), rests = (slot: number) => (slot % 2 ? 1 : -1) * (slot % 4 === 1 && chance(slot + 0.63) > 0.4 ? 0.15 : 0.78 + 0.3 * chance(slot + 0.37));
+  let slot = Math.floor(time / 5.2);
+  if (time < from(slot)) slot -= 1; else if (time >= from(slot + 1)) slot += 1;
+  const since = time - from(slot), share = ease(since, 0.22, 1.3), draws = 0.07 * Math.sin(Math.PI * clamp(since / 0.5, 0, 1)) ** 2, last = rests(slot - 1);
+  return { on: last + (rests(slot) - last) * (share - draws), moves: Math.sin(Math.PI * share) * Math.min(1, Math.abs(rests(slot) - last)) };
+}
+
 /** Wer steht, steht nie ganz still: Er atmet, verlagert das Gewicht und schaut mal hierhin, mal dorthin. */
 function stand({ time, gaze }: Moment): Pose {
   const pose: Pose = { ...REST }, slot = Math.floor(time / 2.6 + 0.35 * Math.sin(time * 0.8));
   const idle = gaze.x === 0 && gaze.y === 0 && chance(slot) > 0.42;
   const x = idle ? (chance(slot + 0.3) - 0.5) * 0.7 : gaze.x, y = idle ? (chance(slot + 0.7) - 0.6) * 0.4 : gaze.y;
-  // Standbein und Spielbein: lange auf dem einen, dann auf dem anderen.
-  const on = Math.tanh(2.8 * Math.sin((time / 15 + 0.22 * Math.sin(time / 6)) * Math.PI * 2));
+  // Standbein und Spielbein: erst geht das Becken hinüber, dann kommt die Brust nach, dann der Kopf.
+  const { on, moves } = weight(time), after = weight(time - 0.14).on, late = weight(time - 0.26).on;
   Object.assign(pose, {
-    breath: 0.018 * wave(time, 3.6), hips: 0.06 * on, lean: 0.012 * wave(time, 5.3), tailA: wave(time, 3.4), tailB: wave(time, 3.4, -0.16),
-    turn: 0.5 * x, nod: 0.3 * y + 0.02 * wave(time, 3.6, -0.1), twist: 0.18 * x - 0.04 * on + 0.02 * wave(time, 4.7), eyeX: 5.5 * x, eyeY: 4.5 * y,
-    hipX: 4.4 * on, sway: 0.075 * on, tilt: -0.06 * on + 0.06 * x, hip: -0.9 * Math.abs(on),
+    breath: 0.018 * wave(time, 3.6), hips: 0.085 * on, lean: 0.012 * wave(time, 5.3), tailA: wave(time, 3.4), tailB: wave(time, 3.4, -0.16),
+    turn: 0.5 * x, nod: 0.3 * y + 0.02 * wave(time, 3.6, -0.1), twist: 0.18 * x - 0.06 * after + 0.02 * wave(time, 4.7), eyeX: 5.5 * x, eyeY: 4.5 * y,
+    hipX: 6 * on + 0.3 * wave(time, 4.1), sway: 0.1 * after, tilt: -0.085 * late + 0.06 * x, hip: -1.1 * Math.abs(on) - 1.5 * moves,
     lfp: 0.3 * Math.max(0, on), lfz: 2.5 * Math.max(0, on), rfp: 0.3 * Math.max(0, -on), rfz: 2.5 * Math.max(0, -on),
     ly: REST.ly + 0.7 * wave(time, 3.6), ry: REST.ry + 0.7 * wave(time, 3.6),
   });
@@ -592,7 +609,9 @@ export function lay(pose: Pose, side: -1 | 1, palm: V3, ahead: V3) {
   const [turnKey, bendKey, asideKey] = side < 0 ? (["lPalm", "lBend", "lw"] as const) : (["rPalm", "rBend", "rw"] as const);
   Object.assign(pose, { [turnKey]: 0, [bendKey]: 0, [asideKey]: 0 });
   const m = handFrame(pose, side, wristLine(pose, side)), [x, y, z] = [0, 4, 8].map((axis): V3 => [m[axis], m[axis + 1], m[axis + 2]]), angle = Math.atan2(dot(palm, x), dot(palm, z)), [s, c] = [Math.sin(angle), Math.cos(angle)];
-  pose[turnKey] = angle * side; pose[bendKey] = Math.atan2(dot(ahead, add(times(z, c), times(x, s))), dot(ahead, y)); pose[asideKey] = -Math.atan2(dot(ahead, add(times(x, c), times(z, -s))), dot(ahead, y));
+  // Quer oder gar zurück kommen die Finger ohnehin nicht: Dann zeigen sie so weit dorthin, wie es geht, statt von einer Seite auf die andere zu springen.
+  const along = Math.max(0.3, dot(ahead, y));
+  pose[turnKey] = angle * side; pose[bendKey] = Math.atan2(dot(ahead, add(times(z, c), times(x, s))), along); pose[asideKey] = -Math.atan2(dot(ahead, add(times(x, c), times(z, -s))), along);
 }
 
 /** Wo der Controller in beiden Händen liegt: in der Mitte zwischen ihnen, x nach rechts, y nach oben, z von ihm weg. Mit `alone` (0 bis 1) lässt die linke los, und er bleibt in der rechten. */
@@ -657,11 +676,13 @@ export const hipOf = (pose: Pose, side: -1 | 1): V3 => {
 };
 
 /** Der Schweif: aus dem Rücken heraus, nach rechts und hinauf. Die Spitze kommt später an als der Ansatz. */
-export function tailLine(root: V3, pose: Pick<Pose, "tailA" | "tailB" | "tailUp" | "tailSide" | "tailLag" | "tailDrop">, steps: number): V3[] {
-  const { tailA, tailB, tailUp, tailSide, tailLag, tailDrop } = pose;
+export function tailLine(root: V3, pose: Pick<Pose, "tailA" | "tailB" | "tailUp" | "tailSide" | "tailLag" | "tailDrop" | "tailOver">, steps: number): V3[] {
+  const { tailA, tailB, tailUp, tailSide, tailLag, tailDrop, tailOver } = pose;
   const knots = ([[0, 0, 0], [21, -11, -11], [49, -8, -7], [63, 12, 2], [65, 34, 8]] as V3[]).map((knot, place): V3 => {
     const a = tailA * [0, 1, 4, 7, 6][place], b = tailB * [0, 0, 1, 4, 11][place], up = tailUp * [0, 1, 4, 10, 14][place] + tailDrop * [0, 0.1, 0.45, 0.8, 1][place];
-    const [x, y, z] = add(knot, [a * 0.5 + b * 0.8, up - a * 0.3, a + b * 0.4]);
+    // Sonst hängt er hinter ihm in einem Bogen durch. Über einer Kante oder auf einem Polster bleibt der Bogen weg.
+    const over = tailOver * [0, 18, 22, 12, 4][place], near = tailOver * [0, 5, 4, 0, 0][place];
+    const [x, y, z] = add(knot, [a * 0.5 + b * 0.8, up + over - a * 0.3, a + b * 0.4 + near]);
     // Auf dem Weg zur anderen Seite schwingt er hinter ihm vorbei. Dreht sich der Körper, hängt er nach.
     const flat: V3 = [x * tailSide, y, z - (1 - Math.abs(tailSide)) * x * 0.8], lag = -tailLag * [0, 0.3, 0.65, 0.9, 1][place], [s, c] = [Math.sin(lag), Math.cos(lag)];
     return add([root[0] * tailSide, root[1], root[2]], [c * flat[0] + s * flat[2], flat[1], c * flat[2] - s * flat[0]]);

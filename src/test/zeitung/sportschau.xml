@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:slash="http://purl.org/rss/1.0/modules/slash/"><channel>
+<title>Probe</title><link>https://example.org/</link><description>Gebaut wie der echte Feed, Texte erfunden</description>
+<item>
+  <title>Probe: Springen bei starkem Wind</title>
+  <link>https://www.sportschau.de/wintersport/probe-springen-100.html</link>
+  <description>Ein erfundener Text vom Neujahrsspringen.</description>
+  <pubDate>Fri, 01 Jan 2027 17:54:03 +0100</pubDate>
+</item>
+<item>
+  <title>Probe: Wintertransfers - wer noch sucht</title>
+  <link>https://www.sportschau.de/fussball/bundesliga/probe-wechsel-100.html</link>
+  <description>Ein erfundener Text &amp;uuml;ber Wechsel im Januar.</description>
+  <pubDate>Fri, 01 Jan 2027 10:57:32 +0100</pubDate>
+</item>
+<item>
+  <title>Probe: 1. Durchgang im Re-Live</title>
+  <link>https://www.sportschau.de/wintersport/probe-relive-100.html</link>
+  <description>Eine Aufzeichnung.</description>
+  <pubDate>Fri, 01 Jan 2027 16:00:00 +0100</pubDate>
+</item>
+</channel></rss>

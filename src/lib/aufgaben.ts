@@ -3,6 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
+import { isArea, type Area } from "@/lib/bereich";
 import { database } from "@/lib/db";
 import type { RoutineInput, TaskInput } from "@/lib/eingabe";
 import type { ReminderTask } from "@/lib/erinnerung";
@@ -25,10 +26,15 @@ type TaskRow = {
   time: string | null;
   routine_id: string | null;
   reminded: number;
+  area: string | null;
 };
 
-const COLUMNS = "id, title, day, time, routine_id, reminded";
+/** Der Bereich steht bei einer Routine nur einmal, an der Routine selbst. */
+const COLUMNS = "id, title, day, time, routine_id, reminded, coalesce(area, (SELECT routine.area FROM routine WHERE routine.id = task.routine_id)) AS area";
 const OPEN = "done_day IS NULL AND dropped = 0";
+
+/** Steht nichts da, fehlt das Feld: Dann wird vermutet. */
+const said = (area: string | null): { area?: Area } => (isArea(area) ? { area } : {});
 
 const toItem = (row: TaskRow): PlanItem => ({
   id: row.id,
@@ -37,6 +43,7 @@ const toItem = (row: TaskRow): PlanItem => ({
   day: row.day,
   time: row.time,
   routine: row.routine_id !== null,
+  ...said(row.area),
 });
 
 /**
@@ -70,7 +77,7 @@ export function upcomingTasks(today: string, db: DatabaseSync = database()): Pla
   const rows = db
     .prepare(
       `SELECT ${COLUMNS} FROM task WHERE ${OPEN} AND (day > ? OR day IS NULL)
-       ORDER BY day IS NULL, day, time IS NULL, time, title LIMIT 50`
+       ORDER BY day IS NULL, day, time IS NULL, time, title`
     )
     .all(today);
   return (rows as TaskRow[]).map(toItem);
@@ -101,22 +108,28 @@ export function reminderTasks(today: string, db: DatabaseSync = database()): Rem
   const rows = db
     .prepare(`SELECT ${COLUMNS} FROM task WHERE ${OPEN} AND day = ? AND time IS NOT NULL ORDER BY time`)
     .all(today) as TaskRow[];
-  return rows.map(({ id, title, day, time, reminded }) => ({ id, source: "damon", title, day, time, reminded }));
+  return rows.map(({ id, title, day, time, reminded, area }) => ({ id, source: "damon", title, day, time, reminded, ...said(area) }));
 }
 
 export function markReminded(id: string, stage: number, db: DatabaseSync = database()): void {
   db.prepare("UPDATE task SET reminded = ? WHERE id = ?").run(stage, id);
 }
 
-export function createTask(input: TaskInput, db: DatabaseSync = database()): string {
+export function createTask(input: TaskInput & { area?: Area }, db: DatabaseSync = database()): string {
   const id = randomUUID();
-  db.prepare("INSERT INTO task (id, title, day, time) VALUES (?, ?, ?, ?)").run(
+  db.prepare("INSERT INTO task (id, title, day, time, area) VALUES (?, ?, ?, ?, ?)").run(
     id,
     input.title,
     input.day,
-    input.time
+    input.time,
+    input.area ?? null
   );
   return id;
+}
+
+/** Wozu eine Aufgabe oder Routine gehört. `null`: wieder vermuten. */
+export function setArea(of: "task" | "routine", id: string, area: Area | null, db: DatabaseSync = database()): void {
+  db.prepare(`UPDATE ${of} SET area = ? WHERE id = ?`).run(area, id);
 }
 
 /** Ändern setzt die Hinweise zurück: Wer eine Uhrzeit verschiebt, will neu erinnert werden. */
@@ -283,7 +296,7 @@ export function clearChat(db: DatabaseSync = database()): void {
 }
 
 /** Zählt mit, was Geld kostet, und sagt, ob heute noch etwas frei ist. */
-export function takeTurn(kind: "chat" | "ideen", day: string, limit: number, db: DatabaseSync = database()): boolean {
+export function takeTurn(kind: "chat" | "ideen" | "post", day: string, limit: number, db: DatabaseSync = database()): boolean {
   const name = `${kind}-zaehler`;
   const [countedDay, count] = (setting(name, db) ?? "").split(" ");
   const used = countedDay === day ? Number(count) : 0;
@@ -294,21 +307,26 @@ export function takeTurn(kind: "chat" | "ideen", day: string, limit: number, db:
 
 // --- Routinen ----------------------------------------------------------------
 
-export type Routine = { id: string; title: string; time: string | null; days: string };
+export type Routine = { id: string; title: string; time: string | null; days: string; /** Nur, was der Nutzer gesagt hat. */ area?: Area };
 
 export function listRoutines(db: DatabaseSync = database()): Routine[] {
   const rows = db
     .prepare(
-      "SELECT id, title, time, days FROM routine WHERE active = 1 ORDER BY time IS NULL, time, title"
+      "SELECT id, title, time, days, area FROM routine WHERE active = 1 ORDER BY time IS NULL, time, title"
     )
-    .all() as Routine[];
+    .all() as (Omit<Routine, "area"> & { area: string | null })[];
   // Zeilen aus SQLite haben keinen Prototyp; React nimmt nur gewöhnliche Objekte an.
-  return rows.map((row) => ({ ...row }));
+  return rows.map(({ area, ...row }) => ({ ...row, ...said(area) }));
 }
 
-export function createRoutine(input: RoutineInput, today: string, db: DatabaseSync = database()): string {
+/** Zu welcher Routine ein Eintrag gehört. */
+export function routineOf(taskId: string, db: DatabaseSync = database()): string | null {
+  return (db.prepare("SELECT routine_id AS id FROM task WHERE id = ?").get(taskId) as { id: string | null } | undefined)?.id ?? null;
+}
+
+export function createRoutine(input: RoutineInput & { area?: Area }, today: string, db: DatabaseSync = database()): string {
   const id = randomUUID();
-  db.prepare("INSERT INTO routine (id, title, time, days) VALUES (?, ?, ?, ?)").run(id, input.title, input.time, input.days);
+  db.prepare("INSERT INTO routine (id, title, time, days, area) VALUES (?, ?, ?, ?, ?)").run(id, input.title, input.time, input.days, input.area ?? null);
   ensureRoutines(today, db);
   return id;
 }
@@ -336,15 +354,21 @@ export function routineEntries(day: string, db: DatabaseSync = database()): Map<
 
 export type RoutineDay = { day: string; done: number; due: number };
 
-/** Je Tag, wie viele Routinen fällig waren und wie viele davon geschafft wurden. Der älteste Tag zuerst. */
-export function routineDays(from: string, to: string, db: DatabaseSync = database()): RoutineDay[] {
+/** Je Tag, wie viele Routinen fällig waren und wie viele davon geschafft wurden. Der älteste Tag zuerst. Mit `counts` zählen nur diese. */
+export function routineDays(from: string, to: string, db: DatabaseSync = database(), counts: (routine: Pick<Routine, "title" | "area">) => boolean = () => true): RoutineDay[] {
   const rows = db
     .prepare(
-      `SELECT day, count(done_day) AS done, count(*) AS due FROM task
-       WHERE routine_id IS NOT NULL AND day BETWEEN ? AND ? GROUP BY day ORDER BY day`
+      `SELECT task.day, routine.title, routine.area, count(task.done_day) AS done, count(*) AS due FROM task JOIN routine ON routine.id = task.routine_id
+       WHERE task.day BETWEEN ? AND ? GROUP BY task.day, routine.id ORDER BY task.day`
     )
-    .all(from, to) as RoutineDay[];
-  return rows.map((row) => ({ ...row }));
+    .all(from, to) as (RoutineDay & { title: string; area: string | null })[];
+  const days = new Map<string, RoutineDay>();
+  for (const { day, title, area, done, due } of rows) {
+    if (!counts({ title, ...said(area) })) continue;
+    const before = days.get(day);
+    days.set(day, { day, done: (before?.done ?? 0) + done, due: (before?.due ?? 0) + due });
+  }
+  return [...days.values()];
 }
 
 export type WeekDot = "geschafft" | "offen" | "frei";

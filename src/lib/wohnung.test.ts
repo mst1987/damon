@@ -2,10 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { saveIdeas } from "@/lib/alltag";
 import * as aufgaben from "@/lib/aufgaben";
+import { AREAS } from "@/lib/bereich";
 import { database, openDatabase } from "@/lib/db";
+import { loadToday } from "@/lib/heute";
 import type { Line } from "@/lib/tipps";
-import { calendarStart, loadHome, remarksFor, shoppingOf, streakOf, taskSlip } from "@/lib/wohnung";
-import { addDays } from "@/lib/zeit";
+import { calendarStart, loadHome, remarksFor, shoppingOf, taskSlip } from "@/lib/wohnung";
+import { roomOfSlip } from "@/lib/zettel";
 import type { HomeState } from "@/wohnung/vertrag";
 
 /** Ein Donnerstag. Der Januar 2027 beginnt an einem Freitag. */
@@ -65,7 +67,7 @@ describe("Zettel für heute", () => {
     expect(find(home, "Dehnen")).toMatchObject({ can: ["done", "later", "skip"], routine: true, note: "Routine" });
     expect(find(home, "Bad putzen")).toMatchObject({ can: ["done", "later", "move", "skip"], note: "Haushalt", picture: { kind: "aufgabe", name: "bad" } });
     expect(find(home, "Altglas").can).toEqual(["reopen"]);
-    expect(find(home, "Irgendwann").can).toEqual(["done", "move", "remove"]);
+    expect(home.later.find(({ title }) => title === "Irgendwann")!.can).toEqual(["done", "move", "remove"]);
   });
 
   it("zeigen für Geschafftes nur eine Uhrzeit, die an dem Tag galt", () => {
@@ -111,6 +113,8 @@ describe("Einkauf", () => {
       ["ware:milch", "Milch", "2 l", ""], ["ware:nudeln", "Spaghetti", "2 Packungen", "seit 3 Tagen"], ["ware:?2Alt", "Alt", "", ""],
     ]);
     expect(shopping.open.map(({ can }) => can)).toEqual([["done", "remove"], ["done", "remove"], []]);
+    expect(shopping.open.map(({ shelf }) => shelf)).toEqual(["Kühlregal", "Trocken & Vorrat", "Sonstiges"]);
+    expect(shopping.shelves).toEqual(["Kühlregal", "Trocken & Vorrat", "Sonstiges"]);
     expect(shopping.cart).toMatchObject([{ id: "ware:brot", done: true, can: ["reopen", "remove"], picture: { kind: "ware", name: "brot" } }]);
   });
 
@@ -132,25 +136,15 @@ describe("Routinen", () => {
     aufgaben.completeTask(find(home, "Dehnen").id.slice(6), TODAY);
     home = await loadHome({}, NOW);
     expect(home.routines[0]).toMatchObject({ done: true, late: false, can: ["reopen", "remove"] });
-    expect(home.streak).toMatchObject({ days: 1, done: 1, due: 1 });
+    expect(home.streak).toMatchObject({ weeks: 0, done: 1, due: 1 });
   });
 
-  it("zählen Tage in Folge; heute unterbricht nicht, und freie Tage auch nicht", () => {
-    const rows = [
-      { day: "2027-01-02", done: 1, due: 2 }, { day: "2027-01-04", done: 2, due: 2 }, { day: "2027-01-06", done: 1, due: 1 }, { day: TODAY, done: 0, due: 2 },
-    ];
-    const streak = streakOf(rows, TODAY);
-    expect(streak).toMatchObject({ days: 2, done: 4, due: 7 });
-    expect(streak.grid).toHaveLength(35);
-    // Das Raster endet mit dem Sonntag dieser Woche: Mo bis Do sind die Plätze 28 bis 31.
-    expect(streak.grid.slice(26)).toEqual([0.5, null, 1, null, 1, 0, null, null, null]);
-    expect(streakOf([...rows.slice(0, 3), { day: TODAY, done: 2, due: 2 }], TODAY).days).toBe(3);
-    expect(streakOf([], TODAY)).toMatchObject({ days: 0, done: 0, due: 0 });
-  });
-
-  it("kennen Serien, die länger sind als das Raster", () => {
-    const rows = Array.from({ length: 60 }, (_, index) => ({ day: addDays(TODAY, index - 60), done: 1, due: 1 }));
-    expect(streakOf(rows, TODAY).days).toBe(60);
+  it("zählen für die Hobbys in Wochen, und das Haus bleibt dabei draussen", async () => {
+    aufgaben.createRoutine({ title: "Dehnen", days: "4", time: null }, TODAY);
+    aufgaben.createRoutine({ title: "Putzen", days: "4", time: null }, TODAY);
+    expect((await loadHome({}, NOW)).streak).toMatchObject({ weeks: 0, done: 0, due: 1 });
+    aufgaben.completeTask(find(await loadHome({}, NOW), "Dehnen").id.slice(6), TODAY);
+    expect((await loadHome({}, NOW)).streak).toMatchObject({ weeks: 1, done: 1, due: 1 });
   });
 });
 
@@ -179,13 +173,13 @@ describe("Was Damon sagt", () => {
     expect(home.talk).toEqual({ ready: true, reason: "" });
   });
 
-  it("führt in ein Zimmer oder ins Gespräch statt auf eine andere Seite", () => {
+  it("führt in die Küche oder ins Gespräch statt auf eine andere Seite", () => {
     const lines = [
       tip("laden", { href: "/einkauf", text: "Zur Liste" }), tip("frei", { href: "/chat", text: "Mit mir planen" }),
       tip("mehr", { href: "/chat?frage=ideen", text: "Ja, bitte" }), tip("abend", { href: "/abend", text: "Tag abschließen" }),
     ];
     expect(remarksFor({ ...quiet, lines }, true).map(({ replies }) => replies)).toEqual([
-      [{ label: "Zur Liste", room: "kueche" }], [{ label: "Mit mir planen", room: "arbeit" }],
+      [{ label: "Zur Liste", room: "kueche" }], [{ label: "Mit mir planen", ask: "Plane mir den Rest des Tages." }],
       [{ label: "Ja, bitte", ask: "Was könnte ich heute angehen?" }], [{ label: "Tag abschließen", href: "/abend" }],
     ]);
     expect(remarksFor({ ...quiet, lines }, false)[2].replies).toEqual([]);
@@ -222,6 +216,46 @@ describe("Was Damon sagt", () => {
   });
 });
 
+describe("Die Bereiche", () => {
+  it("lassen keine offene Aufgabe verschwinden: Jede liegt in einem Zimmer und steht unter /liste", async () => {
+    const days = [null, "2026-11-20", "2027-01-04", TODAY, "2027-01-08", "2027-01-20", "2027-05-01"];
+    const ids = AREAS.flatMap((area) => days.map((day) => `damon:${aufgaben.createTask({ title: `${area} ${day}`, day, time: null, area })}`));
+    for (const area of AREAS) aufgaben.createRoutine({ title: `Immer ${area}`, days: "1234567", time: null, area }, TODAY);
+    const [home, { open, upcoming, ahead }] = [await loadHome({}, NOW), await loadToday(NOW)], listed = [...open, ...upcoming, ...ahead].map(({ source, id }) => `${source}:${id}`);
+    expect(listed).toEqual(expect.arrayContaining([...ids, "haushalt:bad", "haushalt:rest"]));
+    for (const id of listed) expect(roomOfSlip(id, home), id).not.toBeNull();
+    for (const id of ids) expect(listed).toContain(id);
+  });
+  it("halten die Arbeit aus Damons Sätzen im Wohnzimmer heraus", async () => {
+    aufgaben.createTask({ title: "Angebot", day: TODAY, time: "14:00", area: "work" });
+    const home = await loadHome({}, NOW);
+    expect(home.due).toBeNull();
+    expect(JSON.stringify(home.remarks)).not.toContain("Angebot");
+  });
+});
+
+describe("Was es heute gibt", () => {
+  const asks = ({ remarks }: HomeState) => remarks.findIndex(({ key }) => key === "essen");
+
+  it("fragt er gleich nach dem, was ansteht, mit drei Gerichten zum Antippen", async () => {
+    expect(asks(await loadHome({}, NOW))).toBe(0);
+    add("Zahnarzt", TODAY, "14:00");
+    const home = await loadHome({}, NOW), { replies } = home.remarks[asks(home)];
+    expect(asks(home)).toBe(1);
+    expect(replies.filter(({ picture }) => picture?.kind === "gericht")).toHaveLength(3);
+    expect(replies.at(-1)).toEqual({ label: "Heute nicht", call: { do: "meal", step: { kind: "later" } } });
+    expect(home.meal).toBeNull();
+  });
+
+  it("fragt er nicht am frühen Morgen und nicht, wenn schon etwas feststeht", async () => {
+    expect(asks(await loadHome({}, { day: TODAY, time: "08:00" }))).toBe(-1);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ ...household, essen: "Lasagne", essensplan: [{ tag: TODAY, titel: "Lasagne" }] })));
+    const home = await loadHome({}, NOW);
+    expect(asks(home)).toBe(-1);
+    expect(home.meal).toMatchObject({ title: "Lasagne", leftover: false, picture: { kind: "gericht", name: "lasagne" } });
+  });
+});
+
 describe("Adresse", () => {
   it("legt den gesuchten Zettel nach vorn, auch wenn er nicht zu heute gehört", async () => {
     const [near, far, never] = [add("Nah", "2027-01-20"), add("Fern", "2027-05-01"), add("Irgendwann", null)];
@@ -230,8 +264,13 @@ describe("Adresse", () => {
     for (const id of [far, never]) {
       const home = await loadHome({ task: id }, NOW);
       expect(home.focus).toBe(`damon:${id}`);
-      expect(home.today.some((slip) => slip.id === home.focus)).toBe(true);
+      expect(home.later.some((slip) => slip.id === home.focus)).toBe(true);
     }
+    // Er führt in das Zimmer, in dem er liegt, ausser die Adresse nennt ein anderes.
+    const work = aufgaben.createTask({ title: "Angebot", day: TODAY, time: null, area: "work" });
+    expect((await loadHome({ task: work }, NOW)).room).toBe("arbeit");
+    expect((await loadHome({ task: work, room: "kueche" }, NOW)).room).toBe("kueche");
+    expect((await loadHome({ task: near }, NOW)).room).toBe("heute");
     expect(await loadHome({ task: "fremd" }, NOW)).toMatchObject({ focus: null });
     expect(await loadHome({ task: ["a"] }, NOW)).toMatchObject({ focus: null });
   });

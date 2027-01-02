@@ -1,5 +1,6 @@
 import { beatSign, signOf, type Sign } from "@/wohnung/antwortzeichen";
 import { rimmed } from "@/wohnung/bilder";
+import { picture as foodPicture } from "@/wohnung/essensplan-bilder";
 import { brush, drift, type P2 } from "@/wohnung/pinsel";
 import { leads, meaningOf, shadeOf } from "@/wohnung/sinn";
 import type { Slip } from "@/wohnung/vertrag";
@@ -37,6 +38,7 @@ export type Speech = {
   /** Zählt jede neue Rede mit. So merkt ein später Satz, dass er zu spät kommt. */ readonly count: number;
   place: (mouth: Mouth | null, room: Room, dt: number) => void;
   /** So hoch stehen die Antworten unten. */ readonly height: number;
+  /** Wo die Blase gerade ist, in Pixeln. */ readonly box: { l: number; r: number; t: number; b: number } | null;
 };
 
 type Host = { onAnswer: (answer: Answer) => void; calm: () => boolean; /** Worum es bei diesen Antworten geht. */ topic?: (answers: readonly Answer[]) => Slip | "idea" | null; /** Malt das Bild eines Zettels. */ motif?: (slip: Slip) => HTMLCanvasElement };
@@ -87,7 +89,7 @@ export function createSpeech(host: HTMLElement, { onAnswer, calm, topic, motif }
 
   function button(answer: Answer, n: number, all: readonly Answer[]) {
     const tag = make("button", "wo-zettel wo-antwort"), meaning = meaningOf(answer, all); tag.type = "button"; tag.style.setProperty("--n", String(n)); tag.dataset.ton = shadeOf(meaning); if (n === 0 && leads(all)) tag.dataset.haupt = "";
-    make("span", "wo-bild", tag).append(drawing(signOf(meaning))); make("span", "wo-wort", tag).textContent = answer.label;
+    const shown = "picture" in answer ? answer.picture : undefined; if (shown) tag.dataset.bild = shown.kind; make("span", "wo-bild", tag).append(shown ? foodPicture(shown) : drawing(signOf(meaning))); make("span", "wo-wort", tag).textContent = answer.label;
     tag.addEventListener("click", () => { const { parentElement: row } = tag; if (!row || row.classList.contains("wo-gewaehlt")) return; row.classList.add("wo-gewaehlt"); tag.classList.add("gewaehlt"); strokes(row); const mine = count;
       // Ein Verweis geht in einem neuen Fenster auf, die Blase bleibt: Dann kann man wieder wählen.
       const again = () => { if (mine !== count) return; row.classList.remove("wo-gewaehlt"); tag.classList.remove("gewaehlt"); strokes(row); };
@@ -151,6 +153,7 @@ export function createSpeech(host: HTMLElement, { onAnswer, calm, topic, motif }
     grow(text) { if (!open) start(); growing = true; bubble.classList.remove("denkt"); list = pages(text); const last = list.length - 1; if (last !== page) { page = last; words.replaceChildren(); shown = []; } write(list[last]); answers(); },
     hush,
     get speaking() { return open && !bubble.classList.contains("denkt") && performance.now() < doneAt; }, get open() { return open; }, get waits() { return open && below.childElementCount > 0; }, get count() { return count; }, get height() { return height; },
+    get box() { return open && spot ? { l: spot.x, r: spot.x + size.w, t: spot.y, b: spot.y + size.h } : null; },
     place(mouth, room, dt) {
       if (!open) return;
       if (size.w === 0) measure();

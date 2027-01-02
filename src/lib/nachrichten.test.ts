@@ -80,7 +80,7 @@ describe("loadNews", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     vi.stubGlobal("fetch", answer);
     answer.mockReset().mockImplementation(async (url) => new Response(url.includes("tagesschau") ? RSS : ATOM));
-    delete (globalThis as { damonNachrichten?: unknown }).damonNachrichten;
+    delete (globalThis as { damonFeeds?: unknown }).damonFeeds;
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -103,7 +103,7 @@ describe("loadNews", () => {
   it("zeigt, was da ist, wenn eine Quelle ausfällt, und sonst nichts", async () => {
     answer.mockImplementation(async (url) => (url.includes("wdr") ? new Response(ATOM) : new Response("", { status: 503 })));
     expect(await sources()).toEqual(["WDR"]);
-    delete (globalThis as { damonNachrichten?: unknown }).damonNachrichten;
+    delete (globalThis as { damonFeeds?: unknown }).damonFeeds;
     answer.mockRejectedValue(new Error("kein Netz"));
     expect(await sources()).toEqual([]);
     // Nicht bei jedem Antippen von Neuem.

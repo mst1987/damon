@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -26,3 +27,38 @@ jobs:
           printf 'DAMON_PASSWORT=nur-ci\nAUTH_SECRET=nur-fuer-den-lauf-in-der-ci-0123456789\n' > .env
           docker compose up -d --build --wait --wait-timeout 90
           curl -fsS http://127.0.0.1:3200/api/gesund
+  # Bringt nach jedem Merge genau diesen Stand auf den Server, aber erst, wenn
+  # Prüfung und Image grün sind. Ausgeschaltet, solange die Variable DEPLOY_AN
+  # nicht "1" ist. Was einzutragen ist, steht in der README unter „Auf dem Server“.
+  ausrollen:
+    needs: [pruefen, image]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && vars.DEPLOY_AN == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Nacheinander und nie mittendrin abbrechen, sonst bliebe ein halber Stand zurück.
+    concurrency:
+      group: ausrollen
+      cancel-in-progress: false
+    env:
+      SSH_HOST: ${{ secrets.DEPLOY_HOST }}
+      SSH_USER: ${{ secrets.DEPLOY_USER }}
+      SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      SSH_PORT: ${{ secrets.DEPLOY_PORT || 22 }}
+      ORDNER: ${{ vars.DEPLOY_ORDNER || '/opt/damon' }}
+      DOMAIN: ${{ vars.DEPLOY_DOMAIN }}
+    steps:
+      - name: Angaben prüfen
+        run: |
+          for name in SSH_HOST SSH_USER SSH_KEY DOMAIN; do
+            [ -n "${!name}" ] || { echo "::error::$name fehlt, siehe README, „Auf dem Server“."; fehlt=1; }
+          done
+          [ -z "${fehlt:-}" ] || exit 1
+          # Beides steht gleich in einem Befehl auf dem Server.
+          [[ "$ORDNER" =~ ^/[A-Za-z0-9._/-]+$ && "$DOMAIN" =~ ^[A-Za-z0-9.-]+$ && "$SSH_PORT" =~ ^[0-9]+$ ]] || { echo "::error::DEPLOY_ORDNER, DEPLOY_DOMAIN oder DEPLOY_PORT ist ungültig."; exit 1; }
+      - name: Auf den Server bringen
+        run: |
+          install -d -m 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/schluessel)
+          trap 'rm -f ~/.ssh/schluessel' EXIT
+          ssh -i ~/.ssh/schluessel -p "$SSH_PORT" -o BatchMode=yes -o StrictHostKeyChecking=accept-new -o ConnectTimeout=30 -o ServerAliveInterval=30 "$SSH_USER@$SSH_HOST" \
+            "set -e; cd '$ORDNER'; git fetch --quiet origin main; git merge --ff-only '$GITHUB_SHA'; DOMAIN='$DOMAIN' ./deploy.sh"

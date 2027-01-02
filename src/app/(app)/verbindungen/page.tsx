@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
+import NextLink from "next/link";
 
 import { freshIdeas, logout, revokeAccess } from "@/aktionen";
 import { Icon, type IconName } from "@/components/icon";
@@ -15,9 +16,10 @@ import { EVENING_TIME, FOLLOW_UP_MINUTES, MORNING_TIME } from "@/lib/erinnerung"
 import { MESSAGES_PER_DAY } from "@/lib/gespraech";
 import { loadHousehold } from "@/lib/haushalt";
 import { ideasOn } from "@/lib/ideen";
+import { postBoxes } from "@/lib/post";
 import { pushKey } from "@/lib/push";
 import { parseFrequency } from "@/lib/vorschlag";
-import { cardOn } from "@/lib/wecker";
+import { cardOn, MEAL_TIME, mealHintOn } from "@/lib/wecker";
 import { loadWeather } from "@/lib/wetter";
 import { connectedClients, publicOrigin } from "@/lib/zugang";
 
@@ -50,6 +52,7 @@ export default async function MorePage() {
   const publicKey = pushKey();
   const claude = hasClaude();
   const clients = connectedClients();
+  const mailboxes = postBoxes();
   return (
     <div className="seite mehr">
       <header className="seitenkopf"><h1>Mehr</h1></header>
@@ -59,6 +62,10 @@ export default async function MorePage() {
         <Toggle name="karte" on={cardOn()}>
           Heute-Karte
           <small>Das Nächste steht still in der Benachrichtigungsleiste</small>
+        </Toggle>
+        <Toggle name="essen" on={mealHintOn()}>
+          Frage nach dem Essen
+          <small>Um {MEAL_TIME}, wenn für heute noch nichts feststeht</small>
         </Toggle>
         <FrequencyChoice value={parseFrequency(setting("vorschlaege"))} />
         <dl className="zeiten">
@@ -85,6 +92,9 @@ export default async function MorePage() {
         </Link>
         <Link name="Claude" state={claude ? "an" : "aus"}>
           Fürs Gespräch und die Ideen. Sieht deinen Tag, die Einkaufsliste und unser Gespräch, höchstens {MESSAGES_PER_DAY} Nachrichten am Tag.
+        </Link>
+        <Link name="Postfächer" state={mailboxes.length === 0 ? "aus" : mailboxes.some(({ trouble }) => trouble) ? "stoerung" : "an"}>
+          Deine Mails, sortiert auf diesem Server. <NextLink href="/postfaecher">{mailboxes.length === 0 ? "Einrichten" : "Ansehen"}</NextLink>
         </Link>
         <Link name="Wetter" state={weather ? "an" : process.env.WETTER_ORT?.trim() === "aus" ? "aus" : "stoerung"}>
           Von <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>. Dorthin geht nur der Ort.

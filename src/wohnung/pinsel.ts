@@ -100,6 +100,30 @@ export function loop(x: number, y: number, rx: number, ry = rx, start = -2.2, sw
   });
 }
 
+/** Eine weiche Linie durch diese Punkte. */
+export function smooth(line: readonly P2[], parts = 9): P2[] {
+  const out: P2[] = [];
+  for (let i = 0; i < line.length - 1; i += 1) {
+    const [a, b, c, d] = [line[Math.max(0, i - 1)], line[i], line[i + 1], line[Math.min(line.length - 1, i + 2)]];
+    for (let s = 0; s < parts; s += 1) { const t = s / parts, at = (k: 0 | 1) => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t); out.push([at(0), at(1)]); }
+  }
+  return [...out, line[line.length - 1]];
+}
+/** Derselbe Strich als Umriss, für Zeichen aus Pfaden: Er setzt an, schwillt an und läuft schmal aus. */
+export function outline(width: number, line: readonly P2[], seed: number): string {
+  const n1 = (n: number) => n.toFixed(2);
+  const points = smooth(line), last = points.length - 1, left: string[] = [], right: string[] = [];
+  const half = points.map((_, i) => { const t = i / last; return (width / 2) * (0.8 + 0.3 * Math.sin(Math.PI * Math.min(1, t * 1.3))) * (t > 0.72 ? 1 - ((t - 0.72) / 0.28) * 0.42 : 1) * (0.93 + 0.14 * drift(t * 5, seed)); });
+  points.forEach(([x, y], i) => {
+    const [ax, ay] = points[Math.max(0, i - 1)], [bx, by] = points[Math.min(last, i + 1)], l = Math.hypot(bx - ax, by - ay) || 1, [p, q] = [-(by - ay) / l, (bx - ax) / l];
+    left.push(`${n1(x + p * half[i])} ${n1(y + q * half[i])}`); right.unshift(`${n1(x - p * half[i])} ${n1(y - q * half[i])}`);
+  });
+  const end = (r: number, to: string) => `A${n1(r)} ${n1(r)} 0 0 0 ${to}`;
+  return `M${left.join("L")}${end(half[last], right[0])}L${right.slice(1).join("L")}${end(half[0], left[0])}Z`;
+}
+/** Ein Bogen aus dreizehn Punkten. */
+export const arc = (x: number, y: number, rx: number, ry: number, from: number, sweep: number): P2[] => Array.from({ length: 13 }, (_, i): P2 => { const a = from + (sweep * i) / 12; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry]; });
+
 /** Büttenpapier: feines Korn, Wolken und ein paar lange Fasern. Zum Darüberlegen (multiplizieren). */
 export function paper(width: number, height: number, force = 1): HTMLCanvasElement {
   const sheet = document.createElement("canvas"); sheet.width = width; sheet.height = height;

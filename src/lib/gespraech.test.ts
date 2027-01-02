@@ -5,7 +5,7 @@ import type { Ask } from "@/lib/claude";
 import { openDatabase } from "@/lib/db";
 import { converse, describeError, runTool, systemPrompt } from "@/lib/gespraech";
 import { takeBack } from "@/lib/handeln";
-import { loadToday } from "@/lib/heute";
+import { loadForClaude, loadToday } from "@/lib/heute";
 import type { Receipt } from "@/lib/zurueck";
 
 /** Claude selbst wird hier nie gerufen – `ask` ist überall nachgestellt. */
@@ -50,6 +50,40 @@ describe("Gespräch", () => {
     const ask = vi.fn<Ask>().mockResolvedValue(reply("ok"));
     await converse([{ role: "assistant", text: "alt" }, { role: "user", text: "neu" }], await loadToday(NOW), {}, ask);
     expect(ask.mock.calls[0][0].messages[0]).toEqual({ role: "user", content: "neu" });
+  });
+});
+
+describe("Arbeit", () => {
+  /** Einmal gesagt, einmal vermutet, dazu erledigt, später und ohne Tag. */
+  function work() {
+    const id = aufgaben.createTask({ title: "Geheimplan", day: NOW.day, time: "10:00", area: "work" });
+    aufgaben.completeTask(aufgaben.createTask({ title: "Geheimbericht", day: NOW.day, time: null, area: "work" }), NOW.day);
+    for (const day of ["2027-01-08", null]) aufgaben.createTask({ title: "Geheimes Meeting", day, time: null });
+    aufgaben.createRoutine({ title: "Geheimrunde", days: "1234567", time: "09:30", area: "work" }, NOW.day);
+    aufgaben.createTask({ title: "Lampe tauschen", day: NOW.day, time: null });
+    return id;
+  }
+  it("bekommt Claude nie zu sehen, egal woher der Stand kommt", async () => {
+    work();
+    for (const today of [await loadToday(NOW), await loadForClaude(NOW)]) {
+      const ask = vi.fn<Ask>().mockResolvedValue(reply("ok"));
+      await converse([{ role: "user", text: "Was steht an?" }], today, {}, ask);
+      const sent = JSON.stringify(ask.mock.calls);
+      expect(sent).toContain("Lampe tauschen");
+      expect(sent).not.toMatch(/geheim/i);
+    }
+  });
+  it("fehlt im Stand für Claude ganz, auch in Damons Sätzen", async () => {
+    work();
+    expect(JSON.stringify(await loadToday(NOW))).toMatch(/geheim/i);
+    expect(JSON.stringify(await loadForClaude(NOW))).not.toMatch(/geheim/i);
+  });
+  it("kann Claude auch nicht anfassen, selbst mit der richtigen Kennung", async () => {
+    const id = work();
+    for (const [name, input] of [["aufgabe_erledigt", { id }], ["aufgabe_aendern", { id, titel: "Anders" }], ["aufgabe_streichen", { id }]] as const) {
+      expect(await runTool(name, input, await loadToday(NOW)), name).toContain("Fehler");
+    }
+    expect(aufgaben.openTasks(NOW.day).find((task) => task.id === id)).toMatchObject({ title: "Geheimplan" });
   });
 });
 

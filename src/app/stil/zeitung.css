@@ -1,0 +1,220 @@
+/*
+ * Die grosse Zeitung (`src/wohnung/grosse-zeitung.ts`), aufgeschlagen vor dem
+ * Zimmer. Papier mit Tuschekante, die Register am Rand, drei ruhige Druckfarben.
+ * Gelb heisst hier immer: gemerkt, oder läuft gerade. Bewegt werden nur
+ * `transform` und `opacity`.
+ */
+.gz {
+  --blatt: #f4f0e4; --hell: #fffefb; --register: #ddd6c2; --linie: #cfc8b4; --leise: #5b5749; --gelb: #ffd166;
+  --tief: 1500px; --luft: calc(62px + var(--oben, 0px)); --rand-r: 56px;
+  position: absolute; inset: 0; z-index: 40; overflow: hidden; outline: 0; color: var(--tusche); font: 500 17px/1.42 "Schibsted Grotesk Variable", system-ui, sans-serif; user-select: text; -webkit-user-select: text;
+}
+.gz[hidden] { display: none; }
+.gz button { padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.gz :is(button, a):focus-visible { outline: 3px solid #1d5c94; outline-offset: 2px; }
+.gz :is(h2, h3, p) { margin: 0; }
+.gz-dunkel { position: absolute; inset: 0; background: rgb(20 19 28 / .46); cursor: pointer; }
+
+/* Die Zeichen: eine Farbfläche, davor die Tusche */
+.zz { flex: none; display: block; width: 20px; height: 20px; overflow: visible; }
+.zz-tusche { fill: #14131c; }
+.zz-blau .zz-farbe { fill: #a9d3ee; } .zz-gruen .zz-farbe { fill: #a8d8b4; } .zz-orange .zz-farbe { fill: #f6bd83; } .zz-gelb .zz-farbe { fill: #ffd166; } .zz-papier .zz-farbe { fill: #e2dac4; }
+.zz text { font: 850 9.6px "Schibsted Grotesk Variable", system-ui, sans-serif; letter-spacing: -.4px; text-anchor: middle; fill: #14131c; }
+
+/* Das Buch: eine Seite am Telefon, zwei am breiten Bildschirm */
+.gz-buch { position: absolute; left: 4px; right: 0; top: var(--luft); bottom: calc(14px + var(--unten, 0px)); max-width: 860px; margin: 0 auto; touch-action: pan-y pinch-zoom; perspective: var(--tief); perspective-origin: 30% 46%; }
+.gz-seite { position: absolute; z-index: 1; inset: 0 var(--rand-r) 0 0; }
+.gz-links { display: none; }
+.gz-papier { position: absolute; inset: 0; background: var(--tusche); clip-path: var(--schnitt-a); }
+.gz-papier::after { content: ""; position: absolute; inset: 4px 5px 7px 4px; background: var(--blatt); clip-path: var(--schnitt-b); }
+.gz-innen { position: absolute; inset: 7px 9px 56px 6px; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; padding: 13px 11px 20px 13px; scrollbar-width: thin; scrollbar-color: #a59f8d transparent; }
+.gz-still { overflow: hidden; }
+.gz-satz { position: relative; }
+.gz-fuss { position: absolute; left: 14px; right: 15px; bottom: 11px; height: 46px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 2px solid var(--tusche); font-weight: 750; font-size: 16px; }
+.gz-fuss button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 2px; }
+.gz-zu { position: absolute; z-index: 5; left: 10px; top: calc(9px + var(--oben, 0px)); display: flex; align-items: center; gap: 9px; min-height: 46px; padding: 0 16px 0 11px !important; isolation: isolate; font-weight: 780 !important; font-size: 17px !important; }
+.gz-zu::before, .gz-zu::after { content: ""; position: absolute; z-index: -1; }
+.gz-zu::before { inset: -2px -4px -5px -2px; background: var(--tusche); clip-path: polygon(.4% 2%, 99.4% 0, 100% 97%, 1% 100%); }
+.gz-zu::after { inset: 1px 0 0 1px; background: var(--hell); clip-path: polygon(.6% 1%, 99.6% 2%, 99% 99%, .2% 97%); }
+.gz-zu .zz { width: 27px; height: 27px; }
+
+/* Die Register. Am Telefon steht das Zeichen aufrecht über einem kurzen Wort: Niemand muss den Kopf drehen. */
+.gz-register { position: absolute; top: 10px; right: 0; bottom: 14px; width: calc(var(--rand-r) + 6px); display: flex; flex-direction: column; gap: 3px; }
+.gz-register button { position: relative; z-index: 0; flex: 1 1 0; min-height: 44px; max-height: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 0 1px 0 7px; margin-right: 3px; border: 2.5px solid var(--tusche); border-left: 0; border-radius: 0 8px 8px 0; background: var(--register); font-weight: 720; font-size: 11.5px; line-height: 1.1; letter-spacing: -.025em; white-space: nowrap; }
+@media (max-height: 560px) { .gz-register { margin-left: -6px; padding-left: 6px; bottom: 4px; overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; touch-action: pan-y; } }
+.gz-register .zz { width: 27px; height: 27px; }
+.gz-register .lieb { background: var(--hell); }
+.gz-register .an { z-index: 2; margin-left: -5px; margin-right: 0; padding-left: 9px; background: var(--blatt); font-weight: 850; }
+.gz-register .laeuft { background: var(--gelb); font-size: 15px; font-weight: 850; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.gz-register .gz-kleinstern { position: absolute; right: 1px; top: 1px; width: 15px; height: 15px; }
+
+/* Der Satz */
+.gz-kopfzeile { display: flex; align-items: center; gap: 10px; }
+.gz-kopfzeile h2 { flex: 1; min-width: 0; font-weight: 850; font-size: 33px; line-height: 1.02; letter-spacing: -.025em; }
+.gz-gross { width: 36px; height: 36px; }
+.gz-datum { margin-top: 5px !important; color: var(--leise); font-weight: 620; font-size: 14.5px; line-height: 1.3; }
+.gz-zeile { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+.gz-stand { display: inline-flex; align-items: center; gap: 5px; }
+.gz-stand .zz { width: 16px; height: 16px; }
+.gz-strich { height: 8px; margin: 8px 0 6px; background: var(--tusche); }
+.gz-stern { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -6px -8px -6px 0; }
+.gz-stern .zz { width: 25px; height: 25px; }
+.gz-stern .zz-farbe { opacity: 0; }
+.gz-stern[aria-pressed=true] .zz-farbe { opacity: 1; }
+.gz-meldung { display: block; padding: 11px 0 12px; border-top: 1.5px solid var(--linie); color: inherit; text-decoration: none; }
+.gz-strich + .gz-meldung, .gz-kopf + .gz-meldung, .gz-rubrikkopf + .gz-meldung { border-top: 0; }
+.gz-titel { display: block; font-weight: 800; font-size: 18.5px; line-height: 1.17; letter-spacing: -.012em; text-wrap: pretty; overflow-wrap: break-word; }
+.gz-bild { float: right; width: 32px; height: 32px; margin: -2px 0 6px 12px; }
+.gz-text { display: block; margin-top: 5px; color: #34323c; font-size: 16px; line-height: 1.42; }
+.gz-quelle { display: flex; align-items: center; gap: 6px; margin-top: 6px; color: var(--leise); font-weight: 620; font-size: 13.5px; line-height: 1.3; }
+.gz-quelle .zz { width: 14px; height: 14px; opacity: .72; }
+.gz-auf .gz-titel { font-size: 26px; line-height: 1.1; letter-spacing: -.02em; }
+.gz-auf .gz-bild { width: 46px; height: 46px; }
+.gz-auf .gz-text { margin-top: 7px; font-size: 17px; }
+.gz-rubrik { margin-top: 12px; border-top: 3px solid var(--tusche); }
+.gz-rubrikkopf { display: flex; align-items: center; justify-content: space-between; min-height: 48px; }
+.gz-rubrikname { flex: 1; display: flex; align-items: center; gap: 9px; min-height: 46px; font-weight: 850 !important; font-size: 20px !important; letter-spacing: -.015em; }
+.gz-rubrikname .zz { width: 27px; height: 27px; }
+.gz-rubrikkopf + .gz-meldung { padding-top: 2px; }
+.gz-leer { padding: 22px 0; font-size: 18px; text-wrap: pretty; }
+.gz-leise { margin-top: 12px !important; color: var(--leise); font-size: 13.5px; line-height: 1.4; }
+
+/* Fussball */
+.gz-teile { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 8px 0 12px; }
+.gz-teile button { display: flex; align-items: center; justify-content: center; gap: 5px; min-height: 46px; border: 2px solid var(--tusche); border-radius: 3px; font-weight: 750; font-size: 14.5px; letter-spacing: -.02em; }
+.gz-teile .zz { width: 21px; height: 21px; }
+.gz-teile [aria-pressed=true] { background: var(--hell); box-shadow: inset 0 -5px 0 var(--tusche); font-weight: 850; }
+.gz-kasten { margin: 4px 0 14px; padding: 11px 13px 12px; border: 2.5px solid var(--tusche); border-radius: 3px; background: var(--hell); font-size: 16px; line-height: 1.38; }
+.gz-kastenkopf { display: flex; align-items: center; gap: 9px; font-size: 18px; line-height: 1.2; }
+.gz-kastenkopf b { flex: 1; font-weight: 850; letter-spacing: -.012em; } .gz-kastenkopf > span { font-weight: 750; white-space: nowrap; }
+.gz-kastenkopf .zz { width: 28px; height: 28px; }
+.gz-kastenkopf + p { margin-top: 4px; }
+.gz-wann { display: flex; align-items: flex-start; gap: 8px; }
+.gz-wann .zz { margin-top: 1px; }
+.gz-tag { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 15px 0 3px !important; font-weight: 780; font-size: 15.5px; }
+.gz-tag small { color: var(--leise); font-weight: 620; font-size: 14px; }
+.gz-jetzt { display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px 4px 8px; background: var(--gelb); clip-path: polygon(1% 10%, 98% 0, 100% 88%, 2% 100%); font-weight: 850; }
+.gz-jetzt .zz-farbe { fill: #fffefb; }
+.gz-spiel { display: grid; grid-template-columns: 1fr 82px 1fr; align-items: center; gap: 4px 9px; padding: 7px 0; border-top: 1.5px solid var(--linie); font-weight: 660; font-size: 17px; line-height: 1.25; }
+.gz-spiel > :first-child { text-align: right; }
+.gz-spiel > b { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 1px 0 2px; font-weight: 850; font-size: 20px; font-variant-numeric: tabular-nums; }
+.gz-spiel .zz { width: 19px; height: 19px; }
+.gz-spiel.steht-an > b { color: #45423a; font-weight: 680; font-size: 16.5px; }
+.gz-spiel.laeuft > b { background: var(--gelb); clip-path: polygon(2% 6%, 98% 0, 100% 92%, 0 100%); }
+.gz-eigen { font-weight: 850; }
+.gz-kasten .gz-spiel { border: 0; padding: 8px 0 0; }
+.gz-tore { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; color: #34323c; font-weight: 560; font-size: 14px; line-height: 1.3; }
+.gz-tor { display: flex; align-items: flex-start; gap: 6px; padding: 2px 0; }
+.gz-tore > :first-child .gz-tor { flex-direction: row-reverse; text-align: right; }
+.gz-tor .zz { width: 16px; height: 16px; margin-top: 1px; }
+.gz-tabelle { width: 100%; margin-top: 2px; border-collapse: collapse; font-size: 16px; font-variant-numeric: tabular-nums; }
+.gz-tabelle th { padding: 2px 4px; color: var(--leise); font-weight: 650; font-size: 13.5px; text-align: right; }
+.gz-tabelle td { height: 34px; padding: 0 4px; border-top: 1.5px solid var(--linie); text-align: right; white-space: nowrap; }
+.gz-tabelle .verein { width: 99%; padding-left: 6px; text-align: left; }
+.gz-tabelle .verein button { display: flex; align-items: center; gap: 7px; width: 100%; min-height: 34px; font-weight: 680; }
+.gz-tabelle .platz, .gz-tabelle .punkte { font-weight: 850; }
+.gz-tabelle .platz { padding-left: 0; }
+.gz-tabelle .weg { min-width: 27px; padding: 0; text-align: left; font-weight: 750; font-size: 13px; }
+.gz-tabelle .weg .zz { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; }
+.gz-tabelle .gz-zone th { padding: 9px 0 4px; border-top: 3px solid var(--tusche); color: var(--tusche); font-weight: 800; font-size: 14px; text-align: left; }
+.gz-tabelle .gz-zone .zz { display: inline-block; width: 19px; height: 19px; margin-right: 7px; vertical-align: -5px; }
+.gz-tabelle .gz-zone + tr td { border-top: 0; }
+.gz-tabelle .mitte tr:first-child td { border-top: 3px solid var(--tusche); }
+.gz-tabelle .gz-mein td { background: var(--hell); font-weight: 850; }
+.gz-tabelle .gz-mein .verein button { font-weight: 850; }
+.gz-spielt { padding: 1px 6px 2px; background: var(--gelb); clip-path: polygon(3% 8%, 97% 0, 100% 90%, 0 100%); }
+.gz-tabelle .form { padding-left: 12px; }
+.gz-tabelle td.form > span { display: inline-block; margin-left: 3px; vertical-align: -4px; }
+.gz-tabelle .form .zz { width: 19px; height: 19px; }
+.form .zz-orange .zz-farbe { fill: none; }
+
+/* Am breiten Bildschirm liegen zwei Seiten nebeneinander, die Register tragen das ganze Wort. */
+.gz[data-form="quer"] { --luft: clamp(14px, 4cqh, 40px); --rand-r: clamp(150px, 10.4cqw, 200px); --tief: 3000px; container-type: size; }
+.gz[data-form="quer"] .gz-buch { --luft: clamp(14px, 4cqh, 40px); --rand-r: clamp(150px, 10.4cqw, 200px); inset: 0; left: max(3.4cqw, 50cqw - 890px); right: max(0px, 50cqw - 960px); top: var(--luft); bottom: var(--luft); max-width: none; margin: 0; perspective-origin: 46% 46%; }
+.gz[data-form="quer"] .gz-links { display: block; inset: 0 calc((100% - var(--rand-r)) / 2 + var(--rand-r) - 3px) 0 0; }
+.gz[data-form="quer"] .gz-rechts { inset: 0 var(--rand-r) 0 calc((100% - var(--rand-r)) / 2 - 3px); }
+[data-form="quer"] .gz-innen { inset: 8px 10px 66px 8px; padding: 26px 30px 24px 32px; }
+[data-form="quer"] .gz-links .gz-innen { padding-right: 34px; }
+[data-form="quer"] .gz-fuss { left: 40px; right: 40px; bottom: 15px; height: 50px; font-size: 18px; }
+[data-form="quer"] .gz-fuss .zz { width: 23px; height: 23px; }
+[data-form="quer"] .gz-zu { left: auto; right: max(18px, 50cqw - 942px); top: auto; bottom: clamp(20px, 5.4cqh, 54px); }
+[data-form="quer"] .gz-register { top: 26px; bottom: 90px; width: calc(var(--rand-r) + 5px); gap: 9px; }
+[data-form="quer"] .gz-register button { flex-direction: row; justify-content: flex-start; gap: 11px; max-height: 66px; margin-right: 24px; padding: 0 10px 0 17px; border-width: 3px; border-left: 0; font-size: 18px; font-weight: 760; letter-spacing: -.012em; }
+[data-form="quer"] .gz-register .an { margin-left: -6px; margin-right: 4px; padding-left: 27px; font-weight: 850; }
+[data-form="quer"] .gz-register .laeuft { font-size: 18px; font-weight: 850; letter-spacing: -.012em; }
+[data-form="quer"] .gz-register .zz { width: 31px; height: 31px; }
+[data-form="quer"] .gz-register .gz-kleinstern { position: static; width: 18px; height: 18px; margin-left: auto; }
+[data-form="quer"] .gz-kopfzeile { gap: 16px; }
+[data-form="quer"] .gz-kopfzeile h2 { font-size: clamp(38px, 2.95cqw, 56px); }
+[data-form="quer"] .gz-gross { width: clamp(42px, 3cqw, 56px); height: clamp(42px, 3cqw, 56px); }
+[data-form="quer"] .gz-datum { margin-top: 8px !important; font-size: 17px; }
+[data-form="quer"] .gz-stand .zz { width: 19px; height: 19px; }
+[data-form="quer"] .gz-strich { height: 9px; margin: 11px 0 9px; }
+[data-form="quer"] .gz-titel { font-size: 20px; }
+[data-form="quer"] .gz-text { font-size: 16.5px; }
+[data-form="quer"] .gz-quelle { font-size: 14.5px; } [data-form="quer"] .gz-quelle .zz { width: 15px; height: 15px; }
+[data-form="quer"] .gz-bild { width: 38px; height: 38px; margin-left: 16px; }
+[data-form="quer"] .gz-auf .gz-titel { font-size: clamp(30px, 2.15cqw, 41px); line-height: 1.07; }
+[data-form="quer"] .gz-auf .gz-text { font-size: 19.5px; line-height: 1.43; }
+[data-form="quer"] .gz-auf .gz-bild { width: 66px; height: 66px; }
+[data-form="quer"] .gz-spalten { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 0 34px; margin-top: 8px; border-top: 3px solid var(--tusche); }
+[data-form="quer"] .gz-spalten > .gz-meldung:nth-child(-n + 2) { border-top: 0; }
+[data-form="quer"] .gz-spalten .gz-text { display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+[data-form="quer"] .gz-spalten .gz-kasten { margin-top: 13px; }
+[data-form="quer"] .gz-raster { margin-top: 0; border-top: 0; }
+[data-form="quer"] .gz-rubrik { margin-top: 0; margin-bottom: 12px; }
+[data-form="quer"] .gz-rubrikname { gap: 11px; font-size: 23px !important; } [data-form="quer"] .gz-rubrikname .zz { width: 32px; height: 32px; }
+[data-form="quer"] .gz-rubrik .gz-titel { font-size: 18.5px; display: -webkit-box; overflow: hidden; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+[data-form="quer"] .gz-rubrik .gz-bild { width: 30px; height: 30px; }
+[data-form="quer"] .gz-rubrik .gz-meldung { padding: 8px 0 9px; } [data-form="quer"] .gz-rubrik .gz-quelle { margin-top: 3px; }
+[data-form="quer"] .gz-kasten { padding: 14px 18px 15px; font-size: 18px; } [data-form="quer"] .gz-kastenkopf { font-size: 21px; } [data-form="quer"] .gz-kastenkopf .zz { width: 34px; height: 34px; }
+[data-form="quer"] .gz-tag { margin-top: 15px !important; font-size: 17.5px; } [data-form="quer"] .gz-tag small { font-size: 15.5px; }
+[data-form="quer"] .gz-trenner { justify-content: flex-start; margin-top: 20px !important; padding-top: 11px; border-top: 3px solid var(--tusche); font-size: 22px; font-weight: 850; } .gz-trenner .zz { width: 29px; height: 29px; }
+[data-form="quer"] .gz-trenner + .gz-meldung { border-top: 0; }
+[data-form="quer"] .gz-spiel { grid-template-columns: 1fr 108px 1fr; font-size: 19px; padding: 6px 0; } [data-form="quer"] .gz-spiel > b { font-size: 23px; } [data-form="quer"] .gz-spiel.steht-an > b { font-size: 18.5px; } [data-form="quer"] .gz-spiel > b .zz { width: 22px; height: 22px; }
+[data-form="quer"] .gz-tore { gap: 24px; font-size: 15.5px; } [data-form="quer"] .gz-tor .zz { width: 19px; height: 19px; }
+[data-form="quer"] .gz-tabellenkopf { display: flex; align-items: center; gap: 12px; font-weight: 850; font-size: 25px; line-height: 1.1; letter-spacing: -.02em; } [data-form="quer"] .gz-tabellenkopf .zz { width: 36px; height: 36px; }
+[data-form="quer"] .gz-tabelle { font-size: 16.8px; } [data-form="quer"] .gz-tabelle .form { padding-left: 8px; } [data-form="quer"] .gz-tabelle td { height: clamp(28px, 3.25cqh, 33px); } [data-form="quer"] .gz-tabelle .verein button { min-height: 0; height: 100%; }
+[data-form="quer"] .gz-tabelle .gz-zone th { padding: 5px 0 1px; font-size: 15px; } [data-form="quer"] .gz-tabelle .gz-zone .zz { width: 21px; height: 21px; margin-right: 8px; }
+[data-form="quer"] .gz-tabelle td:nth-child(n + 4):nth-child(-n + 7) { min-width: 30px; } [data-form="quer"] .gz-tabelle td:nth-child(n + 8):nth-child(-n + 10) { min-width: 52px; } [data-form="quer"] .gz-tabelle td:nth-child(8) { min-width: 62px; }
+[data-form="quer"] .gz-tabelle .weg { min-width: 34px; font-size: 14px; } [data-form="quer"] .gz-tabelle .weg .zz { width: 16px; height: 16px; }
+
+/* Kleinere Fenster: schmalere Register, und die Tabelle lässt weg, was man nicht zuerst sucht. */
+@container (max-width: 1740px) {
+  [data-form="quer"] .gz-register { gap: 6px; }
+  [data-form="quer"] .gz-register button { gap: 7px; margin-right: 10px; padding: 0 5px 0 11px; font-size: 15.5px; }
+  [data-form="quer"] .gz-register .an { margin-right: 2px; padding-left: 17px; }
+  [data-form="quer"] .gz-register .laeuft { font-size: 15.5px; }
+  [data-form="quer"] .gz-register .zz { width: 25px; height: 25px; } [data-form="quer"] .gz-register .gz-kleinstern { width: 15px; height: 15px; }
+  [data-form="quer"] .gz-zu { right: 12px; min-height: 42px; padding: 0 12px 0 8px !important; font-size: 15.5px !important; } [data-form="quer"] .gz-zu .zz { width: 23px; height: 23px; }
+}
+@container (max-width: 1910px) { [data-form="quer"] .gz-tabelle .form { display: none; } }
+@container (max-width: 1680px) { [data-form="quer"] .gz-tabelle :is(td, th):nth-child(n + 5):nth-child(-n + 7) { display: none; } }
+@container (max-width: 1420px) { [data-form="quer"] .gz-tabelle { font-size: 16.5px; } [data-form="quer"] .gz-tabelle :is(td, th):nth-child(8) { display: none; } }
+@container (max-width: 1275px) { [data-form="quer"] .gz-tabelle { font-size: 15px; } }
+
+/* Wenn etwas nicht geklappt hat: ein Zettel, der von selbst wieder geht */
+.gz-sagt { position: absolute; z-index: 6; left: 50%; bottom: calc(26px + var(--unten, 0px)); max-width: calc(100% - 32px); padding: 11px 16px 12px; border: 3px solid var(--tusche); background: var(--hell); font-weight: 700; transform: translateX(-50%); }
+
+/* Solange ein Blatt fliegt */
+.gz-blatt { position: absolute; z-index: 4; transform-style: preserve-3d; pointer-events: none; }
+.gz-streifen { position: absolute; transform-style: preserve-3d; will-change: transform; }
+.gz-vorn, .gz-hinten { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.gz-blatt canvas { display: block; }
+.gz-dunkler { position: absolute; inset: 0; background: var(--tusche); opacity: 0; will-change: opacity; }
+.gz-noch { position: absolute; z-index: 3; pointer-events: none; }
+.gz-schatten { position: absolute; z-index: 3; inset: 6px var(--rand-r) 10px 0; background: var(--tusche); opacity: 0; transform-origin: 0 50%; pointer-events: none; }
+[data-form="quer"] .gz-schatten { left: calc((100% - var(--rand-r)) / 2); }
+.faltet { will-change: transform, opacity; }
+/* Zusammengelegt ist nur die obere Hälfte da, die untere hängt am Blatt. */
+.faltet > .gz-seite { clip-path: inset(-4px -4px calc(50% - 1px) -4px); }
+.gz-deckel { display: flex; align-items: center; gap: 12px; font-weight: 850; font-size: 34px; line-height: 1.1; letter-spacing: -.02em; }
+.gz-deckel .zz { width: 40px; height: 40px; }
+/* Zeilen, die man nur von Weitem sieht */
+.gz-rueck .gz-innen { bottom: 12px; overflow: hidden; }
+.gz-zeilen { height: 190px; margin-top: 14px; color: #8d8878; opacity: .5; }
+.gz-zeilen + .gz-zeilen { width: 62%; }
+[data-form="quer"] .gz-rueck .gz-grau { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0 34px; }
+[data-form="quer"] .gz-rueck .gz-zeilen { height: 320px; } [data-form="quer"] .gz-rueck .gz-zeilen + .gz-zeilen { width: auto; }
+[data-form="quer"] .gz-deckel { font-size: clamp(38px, 2.95cqw, 56px); } [data-form="quer"] .gz-deckel .zz { width: 56px; height: 56px; }
+@media (prefers-reduced-motion: reduce) { .gz-buch { animation: none; } }

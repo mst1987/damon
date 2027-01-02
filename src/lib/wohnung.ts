@@ -1,20 +1,22 @@
 import "server-only";
 
 import {
-  routineDays,
   routineEntries,
   routineRate,
   routineWeek,
   tasksBetween,
   type DatedTask,
   type Routine,
-  type RoutineDay,
 } from "@/lib/aufgaben";
+import { areaOf, isWork, withoutWork } from "@/lib/bereich";
 import { hasClaude } from "@/lib/claude";
+import { mealOn } from "@/lib/essen-antworten";
+import { mealQuestion } from "@/lib/essen-auftrag";
 import type { Habit } from "@/lib/gewohnheit";
 import type { HouseholdState } from "@/lib/haushalt";
 import type { Article } from "@/lib/haushalt-daten";
 import { loadToday, type Today } from "@/lib/heute";
+import { loadHobby } from "@/lib/hobby";
 import { IDEA_YES } from "@/lib/ideen-regeln";
 import { holiday } from "@/lib/kalender";
 import { dueNow, isLate, type PlanItem } from "@/lib/plan";
@@ -22,6 +24,7 @@ import { isRoom } from "@/lib/raeume";
 import { symbolFor, TONES } from "@/lib/symbol";
 import { ASKED, helpWith, moreAbout, salute, type Line, type Way } from "@/lib/tipps";
 import { shelves, wareFor } from "@/lib/ware";
+import { roomOfSlip } from "@/lib/zettel";
 import { addDays, dayNames, mondayOf, nowLocal, sinceDay, weekday, type Now } from "@/lib/zeit";
 import type { HomeState, Remark, Reply, Slip } from "@/wohnung/vertrag";
 
@@ -33,9 +36,6 @@ import type { HomeState, Remark, Reply, Slip } from "@/wohnung/vertrag";
  */
 
 export const CALENDAR_DAYS = 42;
-const GRID_DAYS = 35;
-/** So weit zurück zählt die Serie. */
-const STREAK_DAYS = 365;
 const MAX_USUAL = 10;
 
 // --- Zettel ------------------------------------------------------------------
@@ -74,6 +74,7 @@ export function taskSlip(item: PlanItem, doneDay: string | null, now: Now): Slip
     done: doneDay !== null,
     late: doneDay === null && isLate(item, now),
     routine: item.routine,
+    area: areaOf(item),
     can: options(item, doneDay, now.day),
   };
 }
@@ -100,8 +101,8 @@ export function calendarOf(
     // Heute hat jede Routine ihren echten Eintrag, danach steht sie nur als Aussicht da.
     const coming = input.routines
       .filter(({ days }) => day > now.day && days.includes(String(weekday(day))))
-      .map(({ id, title, time }): Slip => ({
-        id: `routine:${id}:${day}`, title, head: time ?? "", note: "Routine", ...look(title), day, time, done: false, late: false, routine: true, can: [],
+      .map(({ id, title, time, area }): Slip => ({
+        id: `routine:${id}:${day}`, title, head: time ?? "", note: "Routine", ...look(title), day, time, done: false, late: false, routine: true, area: areaOf({ title, area }), can: [],
       }));
     const there = [...slips.filter((slip) => slip.day === day), ...coming];
     return { day, holiday: holiday(day), slips: byClock(there, day) };
@@ -118,8 +119,8 @@ const SHELF_TONES: Record<string, string> = {
 /** Waren in der Reihenfolge, in der man durch den Laden geht. „done“ heisst: liegt im Wagen. */
 function wareSlips(articles: readonly Article[], inCart: boolean, today: string): Slip[] {
   return shelves(articles)
-    .flatMap(({ tone, articles: items }) => items.map((article) => ({ tone, article })))
-    .map(({ tone, article: { id, name, amount, category, since } }, index): Slip => ({
+    .flatMap(({ name: shelf, tone, articles: items }) => items.map((article) => ({ shelf, tone, article })))
+    .map(({ shelf, tone, article: { id, name, amount, category, since } }, index): Slip => ({
       // Ohne Kennung ist die Gegenstelle zu alt: Dann ist der Zettel nur zum Lesen.
       id: id ? `ware:${id}` : `ware:?${index}${name}`,
       title: name,
@@ -127,6 +128,8 @@ function wareSlips(articles: readonly Article[], inCart: boolean, today: string)
       note: since && since < today ? sinceDay(since, today) : "",
       picture: { kind: "ware", name: wareFor(name, category) },
       tone: SHELF_TONES[tone] ?? SHELF_TONES.grau,
+      shelf,
+      ...(since && { since }),
       day: null,
       time: null,
       done: inCart,
@@ -150,6 +153,7 @@ export function shoppingOf(household: HouseholdState, usual: readonly Habit[], t
     open: wareSlips(household.data.shopping, false, today),
     cart: wareSlips(household.data.cart, true, today),
     usual: usual.slice(0, MAX_USUAL).map(({ name, amount }) => (amount ? `${amount} ${name}` : name)),
+    shelves: shelves([...household.data.shopping, ...household.data.cart]).map(({ name }) => name),
   };
 }
 
@@ -165,7 +169,7 @@ export function routineSlips(
   },
   now: Now
 ): Slip[] {
-  return input.weeks.map(({ routine: { id, title, time, days }, dots }) => {
+  return input.weeks.map(({ routine: { id, title, time, days, area }, dots }) => {
     const entry = input.entries.get(id);
     const item = entry && input.open.find((open) => open.source === "damon" && open.id === entry.id);
     const rate = input.rates.get(id);
@@ -180,39 +184,20 @@ export function routineSlips(
       done: entry?.done ?? false,
       late: item ? isLate(item, now) : false,
       routine: true,
+      area: areaOf({ title, area }),
       can: entry ? [entry.done ? "reopen" : "done", "remove"] : ["remove"],
       dots,
+      ...(rate && { rate: { done: rate.done, due: rate.due } }),
     };
   });
 }
 
-/** Die Serie und das Raster darunter. Tage ohne Routine unterbrechen nichts, und heute zählt erst, wenn alles geschafft ist. */
-export function streakOf(rows: readonly RoutineDay[], today: string): HomeState["streak"] {
-  const share = new Map(rows.map(({ day, done, due }) => [day, done / due]));
-  const first = rows[0]?.day ?? today;
-  let days = 0;
-  for (let day = today; day >= first; day = addDays(day, -1)) {
-    const part = share.get(day);
-    if (part === 1) days += 1;
-    else if (part !== undefined && day !== today) break;
-  }
-  const start = addDays(mondayOf(today), 7 - GRID_DAYS);
-  const shown = rows.filter(({ day }) => day >= start && day <= today);
-  const sum = (key: "done" | "due") => shown.reduce((total, row) => total + row[key], 0);
-  return {
-    days,
-    done: sum("done"),
-    due: sum("due"),
-    grid: Array.from({ length: GRID_DAYS }, (_, index) => share.get(addDays(start, index)) ?? null),
-  };
-}
-
 // --- Was Damon sagt ----------------------------------------------------------
 
-/** Ein Knopf, der in der Liste auf eine Seite führt. In der Wohnung ist das oft nur ein Zimmer weiter. */
+/** Ein Knopf, der in der Liste auf eine Seite führt. In der Wohnung ist das manchmal nur ein Zimmer weiter. */
 function wayReplies({ href, text: label }: Way, claude: boolean): Reply[] {
   if (href === "/einkauf") return [{ label, room: "kueche" }];
-  if (href === "/chat") return [{ label, room: "arbeit" }];
+  if (href === "/chat") return claude ? [{ label, ask: "Plane mir den Rest des Tages." }] : [];
   const asked = /^\/chat\?frage=(\w+)$/.exec(href)?.[1];
   if (!asked) return [{ label, href }];
   return claude && Object.hasOwn(ASKED, asked) ? [{ label, ask: ASKED[asked] }] : [];
@@ -262,7 +247,7 @@ function dueRemark(due: PlanItem, now: Now, claude: boolean): Remark {
     replies: [
       { label: "Erledigt", call: { do: "complete", id } },
       { label: "30 Min. später", call: { do: "later", id, minutes: 30 } },
-      ...(claude ? [{ label: "Hilf mir dabei", ask: helpWith(due.title) }] : []),
+      ...(claude && !isWork(due) ? [{ label: "Hilf mir dabei", ask: helpWith(due.title) }] : []),
     ],
   };
 }
@@ -305,7 +290,8 @@ export async function loadHome(wish: { task?: unknown; room?: unknown } = {}, at
   const { now, closed, open, done, upcoming, household } = state;
   const claude = hasClaude();
   const home = household.status === "da" ? household.data : null;
-  const due = closed ? null : dueNow(open, now);
+  // Was zur Arbeit gehört, liegt in ihrem Zimmer. Damon redet im Wohnzimmer nicht davon.
+  const due = closed ? null : dueNow(open.filter((item) => !isWork(item)), now);
 
   const start = calendarStart(now.day);
   const weeks = routineWeek(now.day);
@@ -324,26 +310,29 @@ export async function loadHome(wish: { task?: unknown; room?: unknown } = {}, at
 
   // Hinweis und Widget nennen nur die Kennung, nicht woher sie kommt.
   const named = (slip: Slip) => typeof wish.task === "string" && (slip.id === `damon:${wish.task}` || slip.id === `haushalt:${wish.task}`);
-  let focus = [...today, ...calendar.flatMap(({ slips }) => slips)].find(named)?.id ?? null;
-  if (focus === null) {
-    // Ohne Tag oder erst in ein paar Wochen: Gesucht ist er trotzdem, also liegt er mit dabei.
-    const slip = upcoming.map((item) => taskSlip(item, null, now)).find(named);
-    if (slip) today.push(slip);
-    focus = slip?.id ?? null;
-  }
+  const later = [...upcoming, ...state.ahead].filter(({ day }) => day === null || day >= addDays(start, CALENDAR_DAYS));
+  const focus = [...today, ...calendar.flatMap(({ slips }) => slips), ...later.map((item) => taskSlip(item, null, now))].find(named)?.id ?? null;
+
+  // Voll ist ein Tag erst mit dem, was wirklich heute dran ist, nicht mit dem, was noch liegt.
+  const { hobby, slips: loose, streak } = loadHobby({ now, closed, open: open.filter(({ day }) => day === now.day).length, weeks, look });
+  const tray = { now, today: byClock(today, now.day), later: later.map((item) => taskSlip(item, null, now)), calendar, routines: [...routineSlips({ weeks, rates: routineRate(now.day), entries: routineEntries(now.day), open }, now), ...loose], shopping: shoppingOf(household, state.usual, now.day) };
+  // Die Frage nach dem Essen kommt gleich nach dem, was ansteht. In `lines` steht sie nur als Hinweis ohne Antworten.
+  const remarks = remarksFor({ now, closed, due, lines: withoutWork(state).lines.filter(({ key }) => key !== "essen"), household }, claude);
+  const ask = closed ? null : await mealQuestion(state);
+  if (ask) remarks.splice(due ? 1 : 0, 0, ask);
 
   return {
-    now,
+    ...tray,
     closed,
-    today: byClock(today, now.day),
     due: due && slipId(due),
-    calendar,
-    shopping: shoppingOf(household, state.usual, now.day),
-    routines: routineSlips({ weeks, rates: routineRate(now.day), entries: routineEntries(now.day), open }, now),
-    streak: streakOf(routineDays(addDays(now.day, -STREAK_DAYS), now.day), now.day),
-    remarks: remarksFor({ now, closed, due, lines: state.lines, household }, claude),
+    blocks: [],
+    streak,
+    hobby,
+    remarks,
+    meal: mealOn(state.meals, now.day),
     talk: talkOf(claude),
     focus,
-    room: isRoom(wish.room) ? wish.room : "heute",
+    // Ein gesuchter Zettel führt in das Zimmer, in dem er liegt.
+    room: isRoom(wish.room) ? wish.room : ((focus && roomOfSlip(focus, tray)) || "heute"),
   };
 }

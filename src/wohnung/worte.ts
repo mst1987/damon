@@ -1,3 +1,5 @@
+import { inWeeks, nextEvening } from "@/lib/hobby-regeln";
+import { atHome, hobbiesOf, weekOf } from "@/lib/zettel";
 import { addDays, dayChoices, dayNames, enumerateShort, nowLocal, relativeDay, weekday, type Now } from "@/lib/zeit";
 import { beatOf, type Beat } from "@/wohnung/sinn";
 import type { SpotName } from "@/wohnung/tagesablauf";
@@ -8,11 +10,17 @@ import type { Headline, HomeState, Remark, Reply, RoomName, Slip } from "@/wohnu
  * man darauf antworten kann. Jede Antwort führt irgendwohin: zu einer Handlung,
  * zu einem weiteren Satz oder einfach weiter. Alles hier ist rein.
  */
-export type BoardName = "liste" | "fach" | "monatK" | "monatH" | "woche" | "schirm";
+export type BoardName = "liste" | "fach" | "monatK" | "woche" | "schirm";
 /** Was die Wohnung selbst kann, ohne die App zu fragen. */
 export type Local =
   | { act: "back" } | { act: "board"; board: BoardName } | { act: "show"; id: string } | { act: "spot"; spot: SpotName }
-  | { act: "say"; line: Talk } | { act: "type"; line: Talk; day?: string; text?: string } | { act: "news"; step: "next" | "more" | "aloud" | "quiet" | "stop" } | { act: "dance" } | { act: "picture" };
+  | { act: "say"; line: Talk } | { act: "type"; line: Talk; day?: string; text?: string } | { act: "news"; step: "next" | "more" | "whole" | "aloud" | "quiet" | "stop" } | { act: "dance" } | { act: "picture" }
+  /** In den Laden. Und dort: zu einem Halt, oder fertig, auch wenn noch etwas fehlt. */
+  | { act: "shop" } | { act: "aisle"; to: string } | { act: "pay" }
+  /** Vor den grossen Schirm im Projektzimmer. */
+  | { act: "work" }
+  /** Nur im offenen Essensplan: andere Vorschläge, oder ein Gericht an einen anderen Tag hängen. */
+  | { act: "plan"; what: "andere" | "umhaengen" };
 export type Answer = Reply | { label: string; then: Local };
 /** Eine Meldung hat ihre eigene Blase: woher und wann, die Überschrift, ein Zeichen für ihr Fach. */
 export type Story = { from: string; head: string; sign: Beat };
@@ -20,6 +28,8 @@ export type Talk = { text: string; answers: readonly Answer[]; story?: Story };
 
 const FINE: Answer = { label: "Gut so", close: true };
 export const BACK: Answer = { label: "Zurück", then: { act: "back" } };
+const GO: Answer = { label: "Einkaufen gehen", then: { act: "shop" } };
+const MEALS: Answer = { label: "Essensplan", meals: { view: "woche" } };
 const then = (label: string, line: Talk): Answer => ({ label, then: { act: "say", line } });
 const upper = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 /** „heute“, „morgen“, „am Samstag“, „am 24. Februar“: mitten im Satz. */
@@ -50,7 +60,7 @@ function laterToday({ id, title }: Slip, { time }: Now): Talk {
 export function aboutSlip(slip: Slip, room: RoomName, now: Now): Talk {
   const { id, title, head, can, done } = slip, may = (what: Slip["can"][number]) => can.includes(what);
   if (done) return { text: `${quoted(title)} ${room === "kueche" ? "liegt im Wagen" : "ist erledigt"}.`, answers: [...(may("reopen") ? [{ label: room === "kueche" ? "Wieder auf die Liste" : "Doch noch offen", call: { do: "reopen", id } } satisfies Answer] : []), FINE] };
-  const remove: Answer[] = may("remove") ? [{ label: room === "gaming" ? "Routine beenden" : room === "kueche" ? "Von der Liste" : "Streichen", call: { do: "remove", id } }] : [];
+  const remove: Answer[] = may("remove") ? [{ label: slip.week ? "Aus dem Regal" : room === "gaming" ? "Routine beenden" : room === "kueche" ? "Von der Liste" : "Streichen", call: { do: "remove", id } }] : [];
   if (room === "kueche") return { text: `${title}${head ? `, ${head}` : ""}. Schon im Wagen?`, answers: [...(may("done") ? [{ label: "Ja, liegt drin", call: { do: "complete", id } } satisfies Answer] : []), { label: "Noch nicht", close: true }, ...remove] };
   if (room === "gaming") return may("done") ? { text: `${quoted(title)} für heute geschafft?`, answers: [{ label: "Ja, geschafft", call: { do: "complete", id } }, { label: "Noch nicht", close: true }, ...remove] } : { text: `${quoted(title)} ist heute nicht dran.`, answers: [FINE, ...remove] };
   const today = slip.day === null || slip.day <= now.day, when = slip.day && slip.day !== now.day ? `, ${slip.day < now.day ? "liegt noch" : spokenDay(slip.day, now.day)}` : "";
@@ -77,25 +87,37 @@ const missing = ({ shopping }: HomeState) => `Es fehlt noch: ${enumerateShort(sh
 
 /** Was er sagt, wenn man ihn antippt. */
 export function greeting(state: HomeState, room: RoomName): Talk {
-  const { now, today, shopping, streak, talk, routines } = state;
+  const { now, shopping, streak } = state;
   if (room === "kueche") {
-    if (shopping.status !== "da") return { text: shopping.reason, answers: [FINE, { label: "Verbindungen", href: "/verbindungen" }] };
-    return { text: shopping.open.length > 0 ? missing(state) : shopping.cart.length > 0 ? "Alles im Wagen." : "Wir haben alles da.", answers: [{ label: "Zeig die Liste", then: { act: "board", board: "liste" } }, { label: "Kühlschrank auf", then: { act: "board", board: "fach" } }, ...(shopping.cart.length > 0 ? [{ label: "Eingekauft", call: { do: "clearCart" } } satisfies Answer] : [])] };
+    if (shopping.status !== "da") return { text: shopping.reason, answers: [MEALS, FINE, { label: "Verbindungen", href: "/verbindungen" }] };
+    const { meal } = state, today = meal ? `Heute gibt es ${meal.leftover ? "Reste" : meal.title}. ` : "";
+    return { text: `${today}${shopping.open.length > 0 ? missing(state) : shopping.cart.length > 0 ? "Alles im Wagen." : "Wir haben alles da."}`, answers: [...(shopping.open.length > 0 ? [GO] : []), { label: "Zeig die Liste", then: { act: "board", board: "liste" } }, { label: "Kühlschrank auf", then: { act: "board", board: "fach" } }, MEALS, ...(shopping.cart.length > 0 ? [{ label: "Eingekauft", call: { do: "clearCart" } } satisfies Answer] : [])] };
   }
   if (room === "arbeit") {
-    if (!talk.ready) return { text: talk.reason, answers: [{ label: "Zeig die Woche", then: { act: "board", board: "woche" } }, FINE] };
-    return { text: "Worum geht's?", answers: [{ label: "Was ist heute wichtig?", ask: "Was ist heute wichtig?" }, { label: "Plan mir den Tag", ask: "Plane mir den Rest des Tages." }, { label: "Zeig die Woche", then: { act: "board", board: "woche" } }] };
+    // Arbeit geht nie an Claude: Hier sagt er nur, was in der Woche steht, und fragt niemanden.
+    const week = weekOf(state), left = open(week.flatMap(({ slips }) => slips)), next = open(week.find(({ today }) => today)?.slips ?? [])[0], show: Answer = { label: "Zeig die Woche", then: { act: "board", board: "woche" } };
+    if (left.length === 0) return { text: "Bei der Arbeit ist diese Woche nichts mehr offen.", answers: [show, FINE] };
+    const count = left.length === 1 ? "Eine Sache ist" : `${left.length} Sachen sind`;
+    return { text: `${count} diese Woche noch offen${next ? `. Als Nächstes ${quoted(next.title)}${at(next.time)}` : ", aber nichts davon heute"}.`, answers: [...(next ? [{ label: "Zeig mal", then: { act: "show", id: next.id } } satisfies Answer] : []), show, FINE] };
   }
   if (room === "gaming") {
-    const left = open(routines).filter(({ day }) => day === now.day);
-    const days = streak.days === 0 ? "Heute fängt eine neue Serie an." : `${streak.days} ${streak.days === 1 ? "Tag" : "Tage"} in Folge.`;
-    return { text: routines.length === 0 ? "Noch keine Routine. Was möchtest du regelmäßig tun?" : `${days} ${left.length > 0 ? `Heute fehlt noch: ${enumerateShort(left.map(({ title }) => title))}.` : "Für heute ist alles geschafft."}`, answers: [...(left.length > 0 ? [{ label: `${left[0].title} ist geschafft`, call: { do: "complete", id: left[0].id } } satisfies Answer] : []), { label: "Neue Routine", then: { act: "type", line: { text: "Was möchtest du regelmäßig tun?", answers: [] } } }, { label: "Zeig die Serie", then: { act: "board", board: "schirm" } }] };
+    const hobbies = hobbiesOf(state), left = open(hobbies).filter(({ day }) => day !== null && day <= now.day);
+    const weeks = streak.weeks === 0 ? "Diese Woche fängt eine neue Serie an." : streak.waits ? `${inWeeks(streak.weeks)}. Letzte fiel aus, diese zählt wieder.` : `${inWeeks(streak.weeks)} in Folge.`;
+    const evening = nextEvening(hobbies, now.day), soon = evening?.day && evening.day > now.day ? ` ${upper(spokenDay(evening.day, now.day))}${at(evening.time)} steht ${quoted(evening.title)} an.` : "";
+    const today = left.length > 0 ? `Heute fehlt noch: ${enumerateShort(left.map(({ title }) => title))}.` : hobbies.some(({ day, done }) => day === now.day && done) ? "Für heute ist alles geschafft." : "Heute ist frei.";
+    return { text: hobbies.length === 0 ? "Noch kein Hobby hier. Was machst du gern?" : `${weeks} ${today}${soon}`, answers: [...(left.length > 0 ? [{ label: `${left[0].title} ist geschafft`, call: { do: "complete", id: left[0].id } } satisfies Answer] : []), { label: "Neue Routine", then: { act: "type", line: { text: "Was möchtest du regelmäßig tun?", answers: [] } } }, { label: "Zeig die Serie", then: { act: "board", board: "schirm" } }, ...(state.hobby?.free.key.startsWith("idee:") ? [then("Hast du eine Idee?", aboutShelf(state.hobby.free))] : [])] };
   }
   const first = aboutRemark(state, 0);
   if (first) return { ...first, answers: first.answers.slice(0, 4) };
-  const next = open(today)[0];
+  const next = open(atHome(state))[0];
   return next ? { text: `Als Nächstes kommt ${quoted(next.title)}${at(next.time)}.`, answers: [{ label: "Zeig mal", then: { act: "show", id: next.id } }, FINE] } : { text: "Für heute ist alles geschafft. Und jetzt?", answers: [{ label: "Tanz mal", then: { act: "dance" } }, FINE] };
 }
+
+/** Vor dem hellen Fach: die Idee dieser Woche, oder was man selbst hineinstellen möchte. */
+export const aboutShelf = ({ text, replies }: Remark): Talk => ({ text, answers: replies.length > 0 ? replies : [{ label: "Mir fällt etwas ein", then: { act: "type", line: { text: "Und zwar?", answers: [] } } }, FINE] });
+
+/** Im Projektzimmer: so viele Tickets warten. */
+export const aboutWork = (waits: number): Talk => ({ text: waits === 0 ? "Gerade wartet nichts auf dich. Fehlt dir irgendwo etwas?" : waits === 1 ? "Ein Ticket wartet auf dich. Schauen wir es uns an?" : `${waits} Tickets warten auf dich. Schauen wir sie uns an?`, answers: [{ label: "Zum Schirm", then: { act: "work" } }, FINE] });
 
 /** Ein angetippter Tag im Kalender. */
 export function aboutDay(day: string, slips: readonly Slip[], holiday: string | null, today: string): Talk {
@@ -110,7 +132,7 @@ export function aboutBoard(board: BoardName, state: HomeState, mouse: boolean): 
   switch (board) {
     case "liste":
       if (shopping.status !== "da") return { text: shopping.reason, answers: [BACK] };
-      return { text: shopping.open.length > 0 ? `${shopping.open.length === 1 ? "Eins fehlt" : `${shopping.open.length} Sachen fehlen`} noch. Antippen hakt ab.` : shopping.cart.length > 0 ? "Alles im Wagen. Hast du schon bezahlt?" : "Die Liste ist leer. Was fehlt?", answers: [...(shopping.open.length === 0 && shopping.cart.length > 0 ? [{ label: "Ja, eingekauft", call: { do: "clearCart" } } satisfies Answer] : []), { label: "Kühlschrank auf", then: { act: "board", board: "fach" } }, BACK] };
+      return { text: shopping.open.length > 0 ? `${shopping.open.length === 1 ? "Eins fehlt" : `${shopping.open.length} Sachen fehlen`} noch. Antippen hakt ab.` : shopping.cart.length > 0 ? "Alles im Wagen. Hast du schon bezahlt?" : "Die Liste ist leer. Was fehlt?", answers: [...(shopping.open.length === 0 && shopping.cart.length > 0 ? [{ label: "Ja, eingekauft", call: { do: "clearCart" } } satisfies Answer] : []), ...(shopping.open.length > 0 ? [GO] : []), { label: "Kühlschrank auf", then: { act: "board", board: "fach" } }, BACK] };
     case "fach": {
       const shut: Answer = { label: "Tür zu", then: { act: "back" } };
       if (shopping.status !== "da") return { text: shopping.reason, answers: [shut] };
@@ -118,7 +140,7 @@ export function aboutBoard(board: BoardName, state: HomeState, mouse: boolean): 
       return { text: names.length > 0 ? `Sonst kaufst du um diese Zeit ${enumerateShort(names)}. Soll das mit?` : "Sieht gut aus. Mir fällt gerade nichts ein, was fehlt.", answers: [...names.map((name): Answer => ({ label: upper(name), call: { do: "write", room: "kueche", text: name } })), { label: "Zeig die Liste", then: { act: "board", board: "liste" } }, shut] };
     }
     case "woche": return { text: mouse ? "Zieh einen Zettel auf einen anderen Tag." : "Halt einen Zettel fest und zieh ihn auf einen anderen Tag.", answers: [BACK] };
-    case "schirm": return { text: streak.days > 0 ? `${streak.days} ${streak.days === 1 ? "Tag" : "Tage"} ohne Lücke. Jedes helle Feld ist ein Tag, an dem alles geschafft war.` : "Jedes helle Feld ist ein Tag, an dem alles geschafft war.", answers: [{ label: "Routinen ansehen", href: "/routinen" }, BACK] };
+    case "schirm": return { text: `${streak.weeks > 0 ? `${inWeeks(streak.weeks)} in Folge. ` : ""}Eine Woche zählt ab der Hälfte, und eine darf auch mal ausfallen.`, answers: [{ label: "Routinen ansehen", href: "/routinen" }, BACK] };
     default: return { text: "Tipp auf einen Tag.", answers: [BACK] };
   }
 }
@@ -128,13 +150,13 @@ export function aboutPinned(slip: Slip, now: Now): Talk { const { text, answers 
 /** Hinter dem Zeichen oben rechts: was nicht in ein Zimmer passt. */
 export const more = ({ closed }: HomeState): Talk => ({
   text: "Was brauchst du?",
-  answers: [{ label: "Alles als Liste", href: "/liste" }, closed ? { label: "Tag wieder öffnen", call: { do: "closeDay", closed: false } } : { label: "Feierabend", href: "/abend" }, { label: "Routinen", href: "/routinen" }, { label: "Verbindungen", href: "/verbindungen" }],
+  answers: [{ label: "Alles als Liste", href: "/liste" }, { label: "Mit mir reden", href: "/chat" }, closed ? { label: "Tag wieder öffnen", call: { do: "closeDay", closed: false } } : { label: "Feierabend", href: "/abend" }, { label: "Routinen", href: "/routinen" }, { label: "Verbindungen", href: "/verbindungen" }],
 });
 
-/** Eine neue Routine: erst was, dann an welchen Tagen, dann um wie viel Uhr. */
+/** Etwas Neues für den Hobbyraum: erst was, dann an welchen Tagen und um wie viel Uhr, oder nur einmal. */
 export function newRoutine(title: string, today: string): Talk {
   const name = upper(title), choices = ["1234567", "12345", "67", String(weekday(today))];
-  return { text: `${name}. An welchen Tagen?`, answers: choices.map((days): Answer => then(dayNames(days), { text: `${dayNames(days)}. Und um wie viel Uhr?`, answers: [...["07:30", "12:30", "18:00"].map((time): Answer => ({ label: time.replace(/^0/, ""), call: { do: "routine", fields: { title: name, days, time } } })), { label: "Egal wann", call: { do: "routine", fields: { title: name, days, time: null } } }] })) };
+  return { text: `${name}. An welchen Tagen?`, answers: [...choices.map((days): Answer => then(dayNames(days), { text: `${dayNames(days)}. Und um wie viel Uhr?`, answers: [...["07:30", "12:30", "18:00"].map((time): Answer => ({ label: time.replace(/^0/, ""), call: { do: "routine", area: "hobby", fields: { title: name, days, time } } })), { label: "Egal wann", call: { do: "routine", area: "hobby", fields: { title: name, days, time: null } } }] })), { label: "Nur einmal", call: { do: "write", room: "gaming", text: title } }] };
 }
 
 /** Eine Meldung, die er aus der Zeitung vorliest. */
@@ -155,11 +177,11 @@ export function gist({ title, text }: Headline, most = 150): string {
 }
 export const aboutHeadline = (headline: Headline, { aloud, canSpeak, today }: { aloud: boolean; canSpeak: boolean; today: string }): Talk => ({
   text: gist(headline), story: storyOf(headline, today),
-  answers: [{ label: "Nächste", then: { act: "news", step: "next" } }, { label: "Ganz lesen", href: headline.href }, ...(canSpeak ? [aloud ? ({ label: "Lies leise", then: { act: "news", step: "quiet" } } satisfies Answer) : ({ label: "Lies laut vor", then: { act: "news", step: "aloud" } } satisfies Answer)] : []), { label: "Reicht", then: { act: "news", step: "stop" } }],
+  answers: [{ label: "Nächste", then: { act: "news", step: "next" } }, { label: "Ganz lesen", href: headline.href }, { label: "Ganze Zeitung", then: { act: "news", step: "whole" } }, ...(canSpeak ? [aloud ? ({ label: "Lies leise", then: { act: "news", step: "quiet" } } satisfies Answer) : ({ label: "Lies laut vor", then: { act: "news", step: "aloud" } } satisfies Answer)] : []), { label: "Reicht", then: { act: "news", step: "stop" } }],
 });
 
 /** Was er sagt, wenn man ihn irgendwo hinschickt. */
-export const AT_SPOT: Partial<Record<SpotName, string>> = { tisch: "Erst mal einen Kaffee.", herd: "Ich fang schon mal an.", sessel: "Ein Kapitel geht noch.", sofa: "Kurz mal sitzen.", fenster: "Der Dom steht noch.", kaffee: "Fünf Minuten Pause.", automat: "Eine Runde. Wirklich nur eine.", sack: "Hier ist es am besten.", matte: "Machst du mit?", zeitung: "Mal sehen, was los ist." };
+export const AT_SPOT: Partial<Record<SpotName, string>> = { tisch: "Erst mal einen Kaffee.", herd: "Ich fang schon mal an.", sessel: "Ein Kapitel geht noch.", sofa: "Kurz mal sitzen.", fenster: "Der Dom steht noch.", kaffee: "Fünf Minuten Pause.", regal: "Hier ist noch ein Fach frei.", sack: "Hier ist es am besten.", fernseher: "Anpfiff! Nur die erste Halbzeit.", matte: "Machst du mit?", zeitung: "Mal sehen, was los ist." };
 
 /** Zerlegt einen langen Text in Blasen: höchstens so viele Zeichen, möglichst an Satzenden. */
 export function pages(text: string, most = 170): string[] {

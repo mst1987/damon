@@ -1,3 +1,4 @@
+import { withoutWork } from "@/lib/bereich";
 import type { Article } from "@/lib/haushalt-daten";
 import { runTool, TOOLS } from "@/lib/gespraech";
 import type { Today } from "@/lib/heute";
@@ -15,7 +16,7 @@ const VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26"];
 
 const SHOW = "heute";
 /** Lässt sich zwar zurücknehmen, nimmt aber etwas weg. */
-const REMOVES = new Set(["aufgabe_streichen", "einkaufsliste_entfernen", "einkauf_abschliessen"]);
+const REMOVES = new Set(["aufgabe_streichen", "einkaufsliste_entfernen", "einkauf_abschliessen", "essen_streichen"]);
 const TITLES: Record<string, string> = {
   aufgabe_anlegen: "Aufgabe anlegen",
   aufgabe_aendern: "Aufgabe ändern",
@@ -27,6 +28,9 @@ const TITLES: Record<string, string> = {
   einkaufsliste_entfernen: "Von der Einkaufsliste nehmen",
   einkaufsliste_im_wagen: "In den Wagen legen",
   einkauf_abschliessen: "Einkauf abschließen",
+  essen_planen: "Essen planen",
+  essen_streichen: "Essen streichen",
+  essen_abneigung: "Essen wir nicht",
 };
 
 export const MCP_TOOLS = [
@@ -54,12 +58,13 @@ export const MCP_TOOLS = [
 ];
 
 const INSTRUCTIONS =
-  "Damon ist der persönliche Tagesplaner des Nutzers: Aufgaben, Routinen und die Einkaufsliste seines Haushalts. Uhrzeiten sind Ortszeit in Deutschland. Aufgaben erst abhaken oder streichen, wenn der Nutzer das sagt.";
+  "Damon ist der persönliche Tagesplaner des Nutzers: Aufgaben, Routinen, der Essensplan und die Einkaufsliste seines Haushalts. Uhrzeiten sind Ortszeit in Deutschland. Aufgaben erst abhaken oder streichen, wenn der Nutzer das sagt.";
 
-type State = Pick<Today, "now" | "closed" | "open" | "upcoming" | "ahead" | "done" | "household" | "usual" | "lines" | "weather">;
+type State = Pick<Today, "now" | "closed" | "open" | "upcoming" | "ahead" | "done" | "household" | "usual" | "lines" | "weather"> & Partial<Pick<Today, "meals" | "avoid">>;
 
-/** Der Stand als schlichtes JSON. Die Feldnamen benutzt auch das Widget – nicht umbenennen. */
-export function describeState({ now, closed, open, upcoming, ahead, done, household, lines }: State) {
+/** Der Stand als schlichtes JSON, ohne Arbeit. Die Feldnamen benutzt auch das Widget – nicht umbenennen. */
+export function describeState(today: State) {
+  const { now, closed, open, upcoming, ahead, done, household, lines, meals, avoid = [] } = withoutWork(today);
   const task = (item: PlanItem) => ({
     id: item.id,
     titel: item.title,
@@ -87,7 +92,8 @@ export function describeState({ now, closed, open, upcoming, ahead, done, househ
     haushalt_verbunden: home !== null,
     einkauf: (home?.shopping ?? []).map(article),
     im_wagen: (home?.cart ?? []).map(article),
-    essen: (home?.meals ?? []).map(({ day, title }) => ({ tag: day, titel: title })),
+    essen: (meals ?? home?.meals ?? []).map(({ day, title }) => ({ tag: day, titel: title })),
+    essen_wir_nicht: avoid.map(({ name, strict }) => ({ name, vertragen_nicht: strict })),
   };
 }
 

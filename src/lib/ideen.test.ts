@@ -62,6 +62,18 @@ describe("Ideen finden", () => {
   });
 });
 
+it("fragt Claude morgens ohne ein Wort von der Arbeit", async () => {
+  aufgaben.createTask({ title: "Geheimplan", day: NOW.day, time: null, area: "work" });
+  aufgaben.completeTask(aufgaben.createTask({ title: "Geheimes Meeting", day: NOW.day, time: null }), NOW.day);
+  aufgaben.createRoutine({ title: "Geheimrunde", days: "1234567", time: null, area: "work" }, NOW.day);
+  aufgaben.completeTask(aufgaben.createTask({ title: "Altglas", day: NOW.day, time: null }), NOW.day);
+  const ask = answer([entry()]);
+  await findIdeas(await loadToday(NOW), ask);
+  const sent = JSON.stringify(ask.mock.calls);
+  expect(sent).toContain("Altglas");
+  expect(sent).not.toMatch(/geheim/i);
+});
+
 it("fasst Wiederholtes zu Mustern zusammen", () => {
   const text = patterns([
     { day: "2027-01-04", title: "Müll" }, { day: "2027-01-07", title: "müll" }, { day: "2027-01-05", title: "Bad" },

@@ -15,11 +15,11 @@
 
 /* Oben: die vier Zimmer, darunter gross eine Zahl (das Datum, was fehlt) und klein daneben, was sie sagt */
 .wo-kopf { position: absolute; inset: 0 0 auto; padding: calc(12px + var(--oben)) 14px 0; color: var(--wand); -webkit-text-stroke: 5px var(--decke); paint-order: stroke fill; pointer-events: none; transition: opacity .2s; }
-.wo-zimmer { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 440px; margin: 0 -8px; }
+.wo-zimmer { display: grid; grid-template-columns: repeat(var(--viele, 4), 1fr); max-width: 440px; margin: 0 -8px; }
 .wo-zimmer button {
   --nah: 0;
   position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 84px; padding: 0 2px 2px; border: 0; background: none; color: inherit;
-  font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-size: calc(15px + 4px * var(--nah)); pointer-events: auto; cursor: pointer;
+  font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-size: calc(14.5px + 2.5px * var(--nah)); pointer-events: auto; cursor: pointer;
 }
 .wo-zimmer canvas { position: absolute; left: 50%; bottom: 23px; width: 74px; height: 65px; margin-left: -37px; transform-origin: 50% 100%; transform: scale(calc(.62 + .38 * var(--nah))); }
 .wo-zimmer .an { opacity: var(--nah); }
@@ -32,6 +32,7 @@
 .wo-zahl-dazu:empty { display: none; }
 .wo-werkzeug { position: absolute; right: 8px; top: calc(94px + var(--oben)); display: flex; }
 .wo-werkzeug button { display: grid; place-items: center; width: 50px; height: 50px; border: 0; background: none; pointer-events: auto; cursor: pointer; }
+.wo-werkzeug button[hidden] { display: none; }
 .wo-werkzeug canvas { width: 33px; height: 33px; transition: transform .25s var(--feder); }
 .wo-werkzeug button:hover canvas { transform: scale(1.14) rotate(-3deg); }
 .wo-werkzeug button:active canvas { transform: scale(.9); }
@@ -42,15 +43,117 @@
 .wo-dran .wo-zimmer canvas:not(.rand), .wo-zimmer .rand { display: none; }
 .wo-dran .wo-zimmer .rand { display: block; }
 .wo-dran .wo-zeile { opacity: 0; }
+/* Am breiten Bildschirm hängt dahinter oft eine Tafel oder der Mond: Dann steht die Reihe auf einem Streifen Papier, wie das Feld daneben. */
+.wo-quer.wo-dran :is(.wo-zimmer, .wo-werkzeug) { position: relative; inset: auto; z-index: 0; }
+.wo-quer.wo-dran .wo-werkzeug { transform: translate(-20px, -14px); }
+.wo-quer.wo-dran :is(.wo-zimmer, .wo-werkzeug)::before, .wo-quer.wo-dran :is(.wo-zimmer, .wo-werkzeug)::after { content: ""; position: absolute; z-index: -1; inset: 6px -12px -5px; background: var(--papier); clip-path: polygon(.4% 2%, 99.4% 0, 100% 97%, 1% 100%); }
+.wo-quer.wo-dran :is(.wo-zimmer, .wo-werkzeug)::before { inset: 3px -15px -9px; background: var(--tusche); }
 .wo-nah .wo-kopf { opacity: 0; }
 .wo-nah .wo-kopf button { pointer-events: none; }
 
-/* Ein Ring mit dem Pinsel: Da ist etwas zu holen. */
-.wo-ringe { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
-.wo-ringe path { fill: none; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: wo-zieh .5s cubic-bezier(.3, .7, .3, 1) forwards, wo-geh .4s 1.9s forwards; }
-.wo-ringe .bleibt { animation: wo-zieh .32s cubic-bezier(.3, .7, .3, 1) forwards; }
-@keyframes wo-zieh { to { stroke-dashoffset: 0; } }
-@keyframes wo-geh { to { opacity: 0; } }
+/* Die Zeichen an den Dingen (`marken.ts`): frei mit dem Pinsel gezogen, erst beim Zeigen kommt ein Farbstrich dahinter. Bewegt werden nur transform und opacity. */
+.wo-marken { --haupt: #ffa24d; --neben: #58b8ac; position: absolute; inset: 0; pointer-events: none; }
+.wo-marken[data-zimmer="heute"] { --haupt: #ffd23f; --neben: #7fb4ee; }
+.wo-marken[data-zimmer="arbeit"] { --haupt: #63d69a; --neben: #ffc24d; }
+.wo-marken[data-zimmer="gaming"] { --haupt: #ff7ad0; --neben: #4fe6ff; }
+.wo-marke { --breit: 26; position: absolute; left: 0; top: 0; width: calc(var(--breit) * var(--u)); height: calc(28 * var(--u)); margin: calc(-14 * var(--u)) 0 0 calc(var(--breit) * var(--u) / -2); padding: 0; border: 0; background: none; color: var(--tusche); font: inherit; }
+.wo-marke.wo-auf-geht { --breit: 38; }
+.wo-marke svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.wo-koerper { position: absolute; inset: 0; transform: scale(.92); transition: transform .24s cubic-bezier(.2, .9, .25, 1.15), opacity .18s; }
+.wo-marke.leise .wo-koerper { transform: scale(.8); }
+.wo-marke.weg .wo-koerper { transform: scale(.5); opacity: 0; }
+.wo-marken.zu .wo-marke:not(.los) .wo-koerper { opacity: 0; }
+.wo-marke.zeigt, .wo-marke.los { z-index: 1; }
+.wo-marke:is(.zeigt, .los) .wo-koerper { transform: scale(var(--gross)); opacity: 1; }
+.wo .wo-marke:focus-visible { outline: 3px solid var(--tusche); outline-offset: 7px; box-shadow: 0 0 0 12px var(--papier); }
+.wo-haupt { fill: var(--haupt); }
+.wo-neben { fill: var(--neben); }
+.wo-pfeil { color: #ff4f33; }
+.wo-fleck { fill: var(--haupt); transform: scaleX(0); transform-origin: -3px 12px; transition: transform .24s cubic-bezier(.3, .7, .3, 1); }
+:is(.zeigt, .los) .wo-fleck { transform: none; }
+.wo-marke-wort { position: absolute; left: 50%; top: calc(100% + 2 * var(--u)); width: max-content; transform: translate(calc(-50% + var(--schub, 0px)), -10px); opacity: 0; transition: transform .18s, opacity .12s; font-size: 16px; font-weight: 820; line-height: 1.1; letter-spacing: -.01em; white-space: nowrap; -webkit-text-stroke: 5px var(--papier); paint-order: stroke fill; }
+.wo-marke-wort.wo-drueber { top: auto; bottom: calc(100% + 3 * var(--u)); }
+:is(.zeigt, .los) .wo-marke-wort:not(.wo-stumm) { opacity: 1; transform: translate(calc(-50% + var(--schub, 0px)), 0); }
+
+/* Jedes Zeichen rührt sich so, wie das Ding aufgeht: `regt` einmal in Stufen, `zeigt` immer weiter, `los` einmal schnell. Welche Bewegung, sagt --geht. */
+:is(.regt, .zeigt, .los) :is(.wo-teil, .wo-gestalt, .wo-pfeil) { animation: var(--geht, none) var(--dauer) var(--takt) var(--oft) var(--bleibt, none); }
+.wo-marke { --dauer: 1.7s; --takt: cubic-bezier(.4, 0, .3, 1); --oft: infinite; }
+.wo-marke.regt { --dauer: 1.5s; --takt: steps(4, jump-end); --oft: 1; }
+.wo-marke.los { --dauer: .6s; --oft: 1; --bleibt: forwards; }
+.wo-pfeil { --geht: wo-zeigt-hin; }
+.los .wo-pfeil { animation: wo-schiesst .4s cubic-bezier(.5, -.2, .6, 1) .08s both; }
+@keyframes wo-zeigt-hin { 0%, 20%, 100% { transform: none; } 34% { transform: translateX(-1px); } 52%, 66% { transform: translateX(3.4px); } }
+@keyframes wo-schiesst { 0% { transform: none; opacity: 1; } 24% { transform: translateX(-2px); } 70% { opacity: 1; } 100% { transform: translateX(11px); opacity: 0; } }
+/* Angetippt: Der Farbstrich wischt weg, das Zeichen geht hinterher. Ein Schalter bleibt stehen. */
+.los:not([aria-pressed]) .wo-fleck { animation: wo-wischt .32s cubic-bezier(.5, 0, .7, .6) .28s both; }
+.los:not([aria-pressed]) .wo-gezogen { animation: wo-geht .2s .4s both; }
+.los:not([aria-pressed]) .wo-marke-wort { animation: wo-geht .14s .36s both; }
+@keyframes wo-wischt { 0% { transform: none; opacity: 1; } 70% { opacity: 1; } 100% { transform: translateX(7px) scaleX(1.05); opacity: 0; } }
+@keyframes wo-geht { to { opacity: 0; } }
+/* Was erst zu sehen ist, wenn es sich rührt, und was in Ruhe halb zu ist */
+:is(.wo-t-strahl, .wo-t-licht, .wo-t-tropfen, .wo-t-tropfen2, .wo-t-haken, .wo-t-seite, .wo-z-topf .wo-t-dampf, .wo-z-topf .wo-t-dampf2) { opacity: 0; }
+.wo-t-bogen { transform: scaleX(.5); }
+.wo-t-fluegel, .wo-t-fluegel2 { transform: scaleX(.34); }
+[aria-pressed="true"] :is(.wo-t-licht, .wo-t-strahl) { opacity: 1; }
+.wo-t-tuer { --geht: wo-tuer; } .los .wo-t-tuer { --geht: wo-tuer-auf; }
+@keyframes wo-tuer { 0%, 14%, 100% { transform: none; } 46%, 74% { transform: scaleX(.3) skewY(-16deg); } }
+@keyframes wo-tuer-auf { 0% { transform: none; } 60%, 100% { transform: scaleX(.2) skewY(-18deg); } }
+.wo-t-dampf, .wo-t-dampf2 { --geht: wo-dampf; } :is(.regt, .zeigt, .los) .wo-t-dampf2 { animation-delay: calc(var(--dauer) * -.45); }
+@keyframes wo-dampf { 0% { transform: translateY(3px) scaleY(.5); opacity: 0; } 30%, 60% { opacity: 1; } 100% { transform: translateY(-2.4px) scaleY(1.1); opacity: 0; } }
+.wo-t-becher { --geht: wo-becher; }
+@keyframes wo-becher { 0%, 20%, 90%, 100% { transform: none; } 48%, 64% { transform: translateY(-1.4px) rotate(-7deg); } }
+.wo-t-blatt { --geht: wo-blatt; }
+@keyframes wo-blatt { 0%, 16% { transform: none; opacity: 1; } 44% { transform: scaleY(.06) skewX(-5deg); opacity: 1; } 58% { transform: scaleY(-.42) skewX(6deg); opacity: 1; } 68%, 99% { transform: scaleY(-.42) skewX(6deg); opacity: 0; } 100% { transform: none; opacity: 0; } }
+.wo-t-brief { --geht: wo-brief; } .los .wo-t-brief { --geht: wo-brief-weg; }
+@keyframes wo-brief { 0%, 12% { transform: none; } 30% { transform: translateY(-2.6px) rotate(-3deg); } 52%, 74% { transform: translateY(6.4px); } 100% { transform: none; } }
+@keyframes wo-brief-weg { 0% { transform: none; } 26% { transform: translateY(-3.4px) rotate(-4deg); } 64%, 100% { transform: translateY(12px); } }
+.wo-t-deckel { --geht: wo-deckel; }
+@keyframes wo-deckel { 0%, 12%, 96%, 100% { transform: none; } 30% { transform: rotate(13deg) translateY(-1px); } 42% { transform: rotate(9deg) translateY(-.6px); } 54%, 76% { transform: rotate(15deg) translateY(-1.2px); } }
+.wo-z-wagen { --geht: wo-rollt; } .los .wo-z-wagen { --geht: wo-faehrt; } .wo-t-rad { --geht: wo-rad; } .wo-t-ware { --geht: wo-ware; }
+@keyframes wo-rollt { 0%, 12%, 100% { transform: none; } 26% { transform: translateX(-1.6px); } 56%, 68% { transform: translateX(3px); } }
+@keyframes wo-faehrt { 0% { transform: none; opacity: 1; } 18% { transform: translateX(-2.4px); } 72% { opacity: 1; } 90%, 100% { transform: translateX(14px); opacity: 0; } }
+@keyframes wo-rad { 0%, 12% { transform: none; } 26% { transform: rotate(-60deg); } 56%, 68% { transform: rotate(210deg); } 100% { transform: rotate(0); } }
+@keyframes wo-ware { 0%, 26%, 72%, 100% { transform: none; } 40% { transform: translateY(-2.2px) rotate(-5deg); } 54% { transform: translateY(.4px); } 62% { transform: translateY(-1px); } }
+.wo-t-licht { --geht: wo-licht; } .wo-t-strahl { --geht: wo-strahl; }
+@keyframes wo-licht { 0%, 24% { opacity: 0; } 25%, 30% { opacity: 1; } 31%, 36% { opacity: 0; } 37%, 100% { opacity: 1; } }
+@keyframes wo-strahl { 0%, 32% { transform: scale(.72); opacity: 0; } 46% { transform: scale(1.06); opacity: 1; } 58%, 100% { transform: none; opacity: 1; } }
+.wo-t-kanne { --geht: wo-kanne; } .wo-t-tropfen { --geht: wo-tropfen; } .wo-t-tropfen2 { --geht: wo-tropfen2; }
+@keyframes wo-kanne { 0%, 10%, 100% { transform: none; } 34%, 74% { transform: rotate(-24deg); } }
+@keyframes wo-tropfen { 0%, 34% { transform: translateY(-1px); opacity: 0; } 36% { opacity: 1; } 54% { transform: translateY(8px); opacity: 1; } 55%, 100% { opacity: 0; } }
+@keyframes wo-tropfen2 { 0%, 50% { transform: translateY(-2px); opacity: 0; } 52% { opacity: 1; } 72% { transform: translateY(8px); opacity: 1; } 73%, 100% { opacity: 0; } }
+.wo-t-strich { --geht: wo-strich; } .wo-t-pinsel { --geht: wo-pinsel; }
+@keyframes wo-strich { 0%, 14% { transform: scaleX(0); opacity: 1; } 56%, 92% { transform: none; opacity: 1; } 99% { transform: none; opacity: 0; } 100% { transform: scaleX(0); opacity: 0; } }
+@keyframes wo-pinsel { 0%, 14% { transform: translateX(-5px) rotate(7deg); } 56% { transform: translateX(11px) rotate(-7deg); } 72% { transform: translate(8px, -4px) rotate(4deg); } 100% { transform: translateX(-5px) rotate(7deg); } }
+.wo-t-seite { --geht: wo-seite; }
+@keyframes wo-seite { 0%, 15% { transform: none; opacity: 1; } 38% { transform: scaleX(.05) skewY(-12deg); opacity: 1; } 60% { transform: scaleX(-1); opacity: 1; } 61%, 100% { transform: scaleX(-1); opacity: 0; } }
+.wo-t-bogen { --geht: wo-bogen; } .los .wo-t-bogen { --geht: wo-bogen-auf; }
+@keyframes wo-bogen { 0%, 12%, 100% { transform: scaleX(.5); } 44%, 76% { transform: scaleX(1.08) skewY(-3deg); } }
+@keyframes wo-bogen-auf { 0% { transform: scaleX(.5); } 60%, 100% { transform: scaleX(1.5); } }
+.wo-t-fluegel { --geht: wo-fluegel; } .wo-t-fluegel2 { --geht: wo-fluegel2; }
+@keyframes wo-fluegel { 0%, 8%, 100% { transform: scaleX(.34); } 26%, 32% { transform: scaleX(1); } 60%, 80% { transform: scaleX(.16) skewY(18deg); } }
+@keyframes wo-fluegel2 { 0%, 8%, 100% { transform: scaleX(.34); } 26%, 32% { transform: scaleX(1); } 60%, 80% { transform: scaleX(.16) skewY(-18deg); } }
+.wo-t-zettel { --geht: wo-springt; }
+@keyframes wo-springt { 0%, 12% { transform: none; } 30% { transform: translate(7px, -4.4px) rotate(9deg); } 48%, 84% { transform: translate(13.6px, 3.4px); } 100% { transform: none; } }
+.wo-t-klammer { --geht: wo-tippt1; } .wo-t-klammer2 { --geht: wo-tippt2; } .wo-t-klammer3 { --geht: wo-tippt3; }
+@keyframes wo-tippt1 { 0%, 13% { opacity: 0; } 14%, 100% { opacity: 1; } }
+@keyframes wo-tippt2 { 0%, 29% { opacity: 0; } 30%, 100% { opacity: 1; } }
+@keyframes wo-tippt3 { 0%, 45% { opacity: 0; } 46%, 63% { opacity: 1; } 64%, 75% { opacity: 0; } 76%, 100% { opacity: 1; } }
+.wo-t-flamme { --geht: wo-flamme; } .wo-t-kern { --geht: wo-kern; } .wo-t-haken { --geht: wo-haken; } .los .wo-t-haken { --geht: wo-haken-los; }
+@keyframes wo-flamme { 0%, 100% { transform: none; } 14% { transform: scaleY(1.07) skewX(-4deg); } 28% { transform: scaleY(.95) skewX(3deg); } 42% { transform: scaleY(1.05) skewX(-2deg); } 56%, 90% { transform: none; } }
+@keyframes wo-kern { 0%, 45% { opacity: 1; } 46%, 94% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes wo-haken { 0%, 44% { transform: scale(.3) rotate(-20deg); opacity: 0; } 58% { transform: scale(1.18); opacity: 1; } 68%, 93% { transform: none; opacity: 1; } 96%, 100% { opacity: 0; } }
+@keyframes wo-haken-los { 0%, 14% { transform: scale(.3) rotate(-20deg); opacity: 0; } 46% { transform: scale(1.25); opacity: 1; } 62%, 100% { transform: none; opacity: 1; } }
+.wo-t-taste { --geht: wo-taste; } .wo-t-taste2 { --geht: wo-taste2; }
+@keyframes wo-taste { 0%, 19%, 32%, 59%, 70%, 100% { transform: none; } 20%, 31%, 60%, 69% { transform: scale(.5); } }
+@keyframes wo-taste2 { 0%, 39%, 50%, 75%, 86%, 100% { transform: none; } 40%, 49%, 76%, 85% { transform: scale(.5); } }
+.wo-t-hantel { --geht: wo-hantel; } .wo-t-boden { --geht: wo-boden; }
+@keyframes wo-hantel { 0%, 10%, 92%, 100% { transform: none; } 18% { transform: translateY(.9px) scaleY(.96); } 46% { transform: translateY(-5px) rotate(-3deg); } 62% { transform: translateY(-4.6px) rotate(3deg); } 84% { transform: translateY(.6px); } }
+@keyframes wo-boden { 0%, 10%, 92%, 100% { transform: none; } 46%, 62% { transform: scaleX(.7); } }
+.wo-z-pad { --geht: wo-pad; transform-origin: 12px 13px; } .wo-t-pad { --geht: none; }
+@keyframes wo-pad { 0%, 100% { transform: none; } 26% { transform: rotate(-9deg); } 56% { transform: rotate(9deg); } 78% { transform: rotate(-3deg); } }
+.wo-t-ziel { --geht: wo-ziel; } .wo-t-treffer { --geht: wo-treffer; }
+@keyframes wo-ziel { 0%, 12%, 100% { transform: none; } 34% { transform: translate(3.4px, 1.6px); } 48%, 56% { transform: translate(8.4px, -2.2px); } 60% { transform: translate(8.4px, -3.4px); } 68%, 90% { transform: translate(8.4px, -2.2px); } }
+@keyframes wo-treffer { 0%, 57% { transform: none; } 62% { transform: scale(1.5); } 70%, 92% { transform: scale(0); } 100% { transform: none; } }
 
 /* Ein Zettel aus Papier, von Hand geschnitten */
 .wo-zettel { position: relative; isolation: isolate; border: 0; background: none; color: var(--tusche); font: inherit; }
@@ -209,4 +312,4 @@
 .wo-quer .wo-antworten { bottom: 34px; }
 @media (max-width: 1360px) { .wo-quer .wo-kopf { --zahl: 168px; --zimmer: 300px; } .wo-quer .wo-zahl { font-size: 56px; } .wo-quer .wo-zahl-was { font-size: 18px; } .wo-quer .wo-zahl-dazu { font-size: 16px; } }
 @media (max-width: 1100px) { .wo-quer .wo-kopf { padding-left: 14px; } .wo-quer .wo-zimmer { width: 340px; } .wo-quer .wo-zeile { display: none; } }
-@media (prefers-reduced-motion: reduce) { .wo *, .wo *::after { animation: none !important; transition: none !important; } .wo-ringe path { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .wo *, .wo *::after { animation: none !important; transition: none !important; } .zeigt :is(.wo-t-licht, .wo-t-haken) { opacity: 1; } .zeigt .wo-t-kern { opacity: 0; } }

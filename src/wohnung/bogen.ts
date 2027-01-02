@@ -2,11 +2,7 @@ import { canvas, type Atlas } from "@/wohnung/bilder";
 import { brush, chance, drift, loop, type P2 } from "@/wohnung/pinsel";
 import type { Slip } from "@/wohnung/vertrag";
 
-/**
- * Was auf den Bögen steht. Jeder hat zwei Lagen: das Papier mit der Schrift, und
- * davor schwebend das Bild. Auf der Leinwand liegen sie nebeneinander.
- */
-export const SHEET = { w: 660, h: 330, l: 12, t: 92, r: 648, b: 318 };
+/** Papier, Schrift und Farben für alles, was die Wohnung selbst malt: Tafeln, Schilder, Schirme. Die Zettel unten sind HTML (`components/zettel/`). */
 export const INK = "#14131c", RED = "#ff4f33", PAPER = "#fffefb";
 export const FONT = '"Schibsted Grotesk Variable", "Helvetica Neue", Arial, sans-serif';
 
@@ -51,43 +47,6 @@ export function wrap(c: CanvasRenderingContext2D, text: string, room: number, fo
     else lines.push(word);
   }
   return lines;
-}
-
-export type SlipLook = { strike?: readonly P2[]; held?: boolean; seed: number; /** Steht statt der grossen Zeile da, solange man den Zettel durch den Tag zieht. */ head?: string };
-
-/** Malt einen Zettel. Das Blatt ist doppelt so breit wie eine Lage. */
-export function paintSlip(sheet: HTMLCanvasElement, slip: Slip, { strike, held = false, seed, head = slip.head }: SlipLook, atlas: Atlas) {
-  const c = sheet.getContext("2d")!, { w, h, l, t, r, b } = SHEET, { done } = slip;
-  c.clearRect(0, 0, w * 2, h);
-  note(c, l, t, r, b, seed, held ? "#fff3d1" : PAPER);
-  // Ein breiter Zug in der Farbe der Sache, davor schwebt ihr Bild.
-  const middle = (t + b) / 2, right = r - 112, x = l + 30, room = right - 92 - x;
-  c.save(); quad(c, l + 6, t + 6, r - 9, b - 10, seed + 4, 1); c.clip();
-  brush(c, [[right - 100, middle + 34], [right, middle + 20], [r + 30, middle + 2]], { width: 118, color: slip.tone, seed: seed + 2, dry: 0.82, alpha: done ? 0.35 : 1 });
-  c.restore();
-  const ink = done ? "#8b8d98" : INK, soft = done ? "#a3a5ae" : "#565a6b";
-  if (head) { write(c, head, x, t + 60, { size: 56, weight: 800, color: slip.late && !done ? "#c8371f" : ink, room, shrink: 0.5 }); write(c, slip.title, x, t + 108, { size: 44, weight: 750, color: ink, room }); }
-  else { const lines = wrap(c, slip.title, room, `780 46px ${FONT}`, 2); lines.forEach((line, n) => write(c, line, x, t + (lines.length > 1 ? 58 : 82) + n * 50, { size: 46, weight: 780, color: ink, room })); }
-  if (slip.dots) {
-    const due = slip.dots.filter((dot) => dot !== "frei").length, box = 40;
-    let at = x + 1;
-    for (const [n, dot] of slip.dots.entries()) {
-      if (dot === "frei") continue;
-      const size = Math.min(box, (room - (due - 1) * 7) / due);
-      c.fillStyle = INK; quad(c, at, t + 142, at + size, t + 176, seed + n, 1); c.fill();
-      c.fillStyle = dot === "geschafft" ? slip.tone : PAPER; quad(c, at + 3.5, t + 145.5, at + size - 3.5, t + 172, seed + n + 3, 0.6); c.fill();
-      at += size + 7;
-    }
-  } else if (slip.note) write(c, slip.note, x, t + 174, { size: 31, weight: 600, color: soft, room });
-
-  // Die vordere Lage
-  c.save(); c.translate(w, 0);
-  c.globalAlpha = done ? 0.5 : 1; atlas.draw(c, slip.picture, right + 4, middle - 34, 208, slip.title); c.globalAlpha = 1;
-  if (strike && strike.length > 1) {
-    c.beginPath(); c.rect(0, 0, w, h); c.clip();
-    brush(c, strike.map(([u, v]): P2 => [u * w, v * h]), { width: 46, color: RED, seed: seed + 11, dry: 0.72, press: (k) => 0.75 + 0.5 * Math.sin(Math.PI * Math.min(1, k * 1.3)) });
-  }
-  c.restore();
 }
 
 /** Das Bild allein, etwa auf dem Flug in den Korb. */

@@ -4,9 +4,10 @@ import { paceTo, STROLL } from "@/figur3d/gang";
 import { ankleOf, handFrame, hipOf, legTo, sleeveLine, type Look } from "@/figur3d/haltung";
 import { SLEEVE, torsoHalf } from "@/figur3d/koerper";
 import { dot, length, point, sub } from "@/figur3d/mathe";
+import { lying, sitting } from "@/figur3d/taetigkeit";
 import { CALM, jolts, standing, wish } from "@/test/figur";
 
-const SIDES = [-1, 1] as const, FRAME = 1 / 120;
+const SIDES = [-1, 1] as const, FRAME = 1 / 120, FILM = 1 / 60;
 /** Hüfte und Knie eines Beins, der Arm derselben Seite, wie hoch das Becken ist, und ob der Fuss steht. Winkel in Grad. */
 function angles({ pose }: Look, body: Motion, side: -1 | 1) {
   const hip = hipOf(pose, side), { joint, end } = legTo(hip, ankleOf(pose, side), side), thigh = sub(joint, hip), shin = sub(end, joint), deg = 180 / Math.PI;
@@ -104,6 +105,19 @@ describe("Gang", () => {
     expect(Math.max(...bends)).toBeLessThan(speed > 300 ? 105 : 64);
   });
 
+  it("geht aus einer Drehung heraus mit dem hinteren Fuss los, ohne dabei in die Knie zu sacken", () => {
+    for (const to of [-1.3, -0.9, 0.5, 0.9, 1.3, 1.7, 2.1]) {
+      const body = standing(); let speed = 0, gone = 0, low = 0;
+      // Wie in der Wohnung: erst wenn weniger als 0,95 fehlt, geht er los.
+      for (let frame = 0; frame < 120; frame += 1) {
+        const left = to - body.now.yaw; let way = 0;
+        if (gone > 0 || Math.abs(left) < 0.95) { speed = paceTo(speed, STROLL, 400 - gone, 1 / 60); way = speed / 60; gone += way; }
+        low = Math.min(low, body.update(wish({ time: 2 + frame / 60 }), 1 / 60, way, { heading: to, rest: to, what: "geht" }).pose.hip);
+      }
+      expect(low, `${to}`).toBeGreaterThan(-7);
+    }
+  });
+
   it("rutscht auch in Kurven nicht, und lehnt sich hinein", () => {
     const body = standing();
     let x = 0, z = 0, before: ({ x: number; z: number } | null)[] = [null, null], leans = 0;
@@ -136,5 +150,58 @@ describe("Gang", () => {
     expect(stopped).toBeGreaterThan(60);
     expect(steps).toBeLessThanOrEqual(3);
     expect(Math.abs(around(body.now.yaw - 0.7 - 0.32 * -1))).toBeLessThan(0.4);
+  });
+
+  it("rutscht auch in der Kurve nicht: Was steht, bleibt am Boden, wohin er auch schaut", () => {
+    const body = standing(), at = { x: 0, z: 0 }, before = body.feet.map(() => ({ x: 0, z: 0, stood: false })); let slid = 0;
+    for (let frame = 0; frame < 360; frame += 1) {
+      // Er geht im Kreis und schaut dabei ein Stück voraus.
+      const turned = frame * FRAME * 1.1, by = { x: Math.sin(turned) * STROLL * FRAME, z: Math.cos(turned) * STROLL * FRAME };
+      body.update(wish({ time: frame * FRAME }), FRAME, STROLL * FRAME, { heading: turned + 0.3, rest: 0, by }); at.x += by.x; at.z += by.z;
+      body.feet.forEach(({ x, z, swing }, one) => { const last = before[one]; if (last.stood && !swing) slid = Math.max(slid, Math.hypot(x + at.x - last.x, z + at.z - last.z)); before[one] = { x: x + at.x, z: z + at.z, stood: !swing }; });
+    }
+    expect(slid).toBeLessThan(0.05);
+  });
+
+  it("schaut beim Losgehen nicht noch einmal zurück", () => {
+    const body = standing(), heading = 1.6, looks: number[] = [];
+    // Erst dreht er sich um, dann fährt die Bühne los, und am Ziel will er wieder anders stehen.
+    for (let frame = 0; frame < 200; frame += 1) { const goes = frame > 70, { pose } = body.update(wish({ time: frame * FRAME }), FRAME, goes ? Math.min(STROLL, (frame - 70) * 4) * FRAME : 0, { heading, rest: goes ? -0.1 : heading }); looks.push(pose.yaw + pose.turn); }
+    let most = looks[60]; for (const look of looks.slice(60, 120)) { most = Math.max(most, look); expect(look).toBeGreaterThan(most - 0.1); }
+  });
+
+  it("lässt die Hand nicht fallen, wenn er mitten aus einer Nummer losgeht", () => {
+    const body = standing(), { wrong, see } = jolts("winken, dann gehen", CALM);
+    for (let frame = 0, left = 0; frame < 210; frame += 1) {
+      const at = frame * FILM, waves = at < 1.2, goes = at > 1.45; left = goes ? Math.min(STROLL, left + 4) : 0;
+      see(body.update(wish({ time: at, trick: waves ? "winken" : null, since: waves ? at : at - 1.2, lasts: 2.4 }), FILM, left * FILM, { heading: 1.2, rest: waves ? 0 : 1.2, what: waves ? "winkt" : "geht hin" }));
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it("lässt sich nicht fallen, wenn er sich zum Schlafen auf den Boden setzt, und legt sich in Ruhe hin", () => {
+    for (const lies of [false, true]) {
+      const body = standing(), { wrong, see } = jolts(lies ? "legt sich" : "setzt sich auf den Boden", CALM); let fastest = 0, took = 0, before = 0;
+      if (lies) for (let frame = 0; frame < 90; frame += 1) body.update(wish({ time: frame * FILM }), FILM, 0, { heading: 0, rest: 0, what: "sitzt", shape: (look) => sitting(look, frame * FILM) });
+      before = lies ? body.now.lie : body.now.hip;
+      for (let frame = 0; frame < 150; frame += 1) {
+        const time = 1.5 + frame * FILM;
+        see(body.update(wish({ time, mood: "schlaeft", since: frame * FILM }), FILM, 0, { heading: 0, rest: 0, what: lies ? "liegt" : "steht", ...(lies ? { shape: (look: Look) => lying(look, time) } : {}) }));
+        const now = lies ? body.now.lie : body.now.hip; fastest = Math.max(fastest, Math.abs(now - before) / FILM); before = now;
+        if (Math.abs(now) < (lies ? 0.9 : 36)) took = frame * FILM;
+      }
+      expect(wrong).toEqual([]); expect(took).toBeGreaterThan(0.55); expect(took).toBeLessThan(1.6); expect(fastest).toBeLessThan(lies ? 2 : 90);
+    }
+  });
+
+  it("lässt die Arme auch nach hinten schwingen, hinten fast gerade und vorn angewinkelt", () => {
+    for (const side of SIDES) {
+      const { at } = cycle(STROLL, side), arms = at.map((one) => one.arm);
+      expect(Math.min(...arms)).toBeLessThan(-8); expect(Math.max(...arms)).toBeGreaterThan(20); expect(Math.max(...arms)).toBeLessThan(34);
+    }
+  });
+
+  it("faltet beim Rennen kein Bein zusammen", () => {
+    for (const side of SIDES) { const knees = cycle(400, side).at.map((one) => one.knee); expect(Math.max(...knees)).toBeLessThan(135); }
   });
 });

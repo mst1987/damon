@@ -8,6 +8,7 @@ import { Tile } from "@/components/zeichen";
 import { ideaById } from "@/lib/alltag";
 import { chatMessages } from "@/lib/aufgaben";
 import { requireLogin } from "@/lib/auth";
+import { isWork } from "@/lib/bereich";
 import { hasClaude } from "@/lib/claude";
 import { MAX_MESSAGE } from "@/lib/gespraech";
 import { loadToday, type Today } from "@/lib/heute";
@@ -22,7 +23,7 @@ function opening({ hilfe, idee, frage }: Record<string, string | undefined>, tod
   if (frage && Object.hasOwn(ASKED, frage)) return ASKED[frage];
   if (hilfe) {
     const [source, id] = [hilfe.slice(0, hilfe.indexOf(":")), hilfe.slice(hilfe.indexOf(":") + 1)];
-    const item = [...today.open, ...today.upcoming].find((entry) => entry.source === source && entry.id === id);
+    const item = [...today.open, ...today.upcoming].find((entry) => entry.source === source && entry.id === id && !isWork(entry));
     return item && helpWith(item.title);
   }
   const idea = idee ? ideaById(Number(idee)) : null;
@@ -30,7 +31,8 @@ function opening({ hilfe, idee, frage }: Record<string, string | undefined>, tod
 }
 
 /** Vorschläge zum Losreden, passend zum Tag. */
-function starters({ open, now, household }: Today): string[] {
+function starters({ open: all, now, household }: Today): string[] {
+  const open = all.filter((item) => !isWork(item));
   const hard = open.find((item) => isLate(item, now)) ?? open.find((item) => !item.time);
   return [
     open.length > 1 ? ASKED.planen : ASKED.ideen,

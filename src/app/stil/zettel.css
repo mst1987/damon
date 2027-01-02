@@ -1,0 +1,316 @@
+/*
+ * Was unten zum Abarbeiten liegt (`components/zettel/`), über der Leinwand und
+ * in jedem Zimmer anders. Gemeinsam ist allen: die Kachel mit dem Kästchen, die
+ * Worte daneben, der rote Strich und der gelbe Marker. `zt-hoch` ist das
+ * Telefon, `zt-quer` der PC. Neben den Zetteln bleibt das Zimmer antippbar.
+ */
+/* Der Platz selbst (`wohnung/ablage.ts`). Verdeckt ihn etwas anderes, blendet er aus und kostet nichts mehr. */
+.wo-ablage { position: absolute; left: 0; right: 0; bottom: calc(74px + var(--unten)); pointer-events: none; transition: opacity .16s; }
+.wo-quer .wo-ablage { bottom: 8px; }
+.wo-weg { opacity: 0; visibility: hidden; transition: opacity .16s, visibility 0s .16s; }
+.wo-weg * { pointer-events: none !important; }
+
+.zt { position: relative; display: flex; flex-direction: column; align-items: stretch; margin: 0 auto; font-size: 14px; font-weight: 620; line-height: 1.2; color: var(--tusche); pointer-events: none; touch-action: none; }
+.zt-quer { align-items: center; font-size: 16px; }
+.zt button { margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.zt button:disabled { cursor: default; }
+.zt :is(h4, p) { margin: 0; font-size: inherit; }
+.zt :focus-visible { outline: 3px solid #1f6fd0; outline-offset: 1px; }
+.zt h4:focus { outline: none; }
+
+.zt-blatt { position: relative; isolation: isolate; pointer-events: auto; }
+.zt-rand { position: absolute; left: 0; top: 0; z-index: -1; overflow: visible; pointer-events: none; }
+.zt-lauf { min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; touch-action: pan-y; }
+.zt-lauf::-webkit-scrollbar { display: none; }
+.zt-zwei { display: grid; grid-template-columns: 1fr 1fr; align-content: start; }
+.zt-zeichen { flex: none; width: 24px; height: 24px; }
+.zt-zeichen text { font-size: 10px; font-weight: 850; text-anchor: middle; }
+.zt-fest { white-space: nowrap; }
+.zt-herkunft { width: 14px; height: 14px; margin-left: 5px; vertical-align: -1.5px; opacity: .72; }
+.zt-nichts { padding: 12px 10px; opacity: .7; }
+
+/* --- Ein Eintrag: Kachel, Worte, roter Strich --- */
+.zt-eintrag { position: relative; display: flex; align-items: center; height: 44px; min-width: 0; touch-action: pan-y; pointer-events: auto; }
+.zt-haken { position: relative; flex: none; display: grid; place-items: center; min-width: 44px; height: 44px; }
+.zt-hoch .zt-haken { min-width: 40px; }
+/* Gemalt ist er schmaler, treffen kann man ihn auf 44 Punkten. */
+.zt-hoch .zt-haken::before { content: ""; position: absolute; inset: 0 -4px 0 0; }
+.zt-kachel { position: relative; display: grid; place-items: center; width: var(--k); height: var(--k); border: 2px solid var(--tusche); border-width: 2px 3px 3px 2px; border-radius: 3px 5px 4px 6px / 5px 3px 6px 4px; background: color-mix(in srgb, var(--ton) 34%, #fffefb); }
+.zt-hoch .zt-kachel { translate: -1px 0; }
+.zt-motiv { display: block; flex: none; pointer-events: none; }
+.zt-kasten { position: absolute; right: -6px; bottom: -5px; width: 15px; height: 15px; border: 2px solid var(--tusche); border-radius: 2px 3px; background: #fffefb; }
+.zt-kasten svg { position: absolute; left: -2px; top: -7px; width: 19px; height: 19px; overflow: visible; transform: scale(0); transform-origin: 30% 80%; transition: transform .18s cubic-bezier(.3, 1.6, .5, 1); }
+.zt-haken:disabled .zt-kasten { display: none; }
+.zt-eintrag.zt-fertig .zt-kasten { display: block; }
+.zt-eintrag.zt-fertig .zt-kasten svg { transform: none; }
+.zt-haken:hover:enabled .zt-kachel { transform: translateY(-2px); }
+.zt-haken:active:enabled .zt-kachel { transform: translateY(1px); }
+.zt-eintrag.zt-fertig .zt-motiv { opacity: .42; }
+.zt-eintrag.zt-fertig .zt-kachel { background: #e9e7e1; }
+.zt .zt-worte { flex: 1; display: flex; flex-direction: column; justify-content: center; min-width: 0; height: 100%; padding: 0 4px; }
+.zt-name { overflow: hidden; font-size: 15px; font-weight: 760; line-height: 1.12; letter-spacing: -.005em; white-space: nowrap; text-overflow: ellipsis; }
+.zt-zusatz { overflow: hidden; font-size: 13px; font-weight: 560; line-height: 1.2; color: #4b4f5e; white-space: nowrap; text-overflow: ellipsis; }
+.zt-satz { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-weight: 620; line-height: 1.17; letter-spacing: -.005em; overflow-wrap: anywhere; }
+.zt-satz b { font-weight: 850; }
+.zt .zt-worte .zt-satz.zt-klein { font-size: max(13px, .9em); letter-spacing: -.02em; }
+.zt-quer .zt-name { font-size: 16px; }
+.zt-quer .zt-zusatz { font-size: 14px; }
+.zt mark { margin-left: -2px; padding: 0 3px; border-radius: 2px 5px 3px 4px; background: #ffd23f; color: var(--tusche); font-weight: 800; letter-spacing: -.01em; }
+.zt-eintrag.zt-fertig .zt-worte { color: #7c7e89; }
+.zt-eintrag.zt-fertig .zt-zusatz { color: #8d8f99; }
+.zt .zt-fertig mark { background: none; color: inherit; }
+.zt-strich { position: absolute; left: 5px; right: 4px; top: 50%; height: 15px; margin-top: -8px; background-size: 100% 100%; pointer-events: none; clip-path: inset(-4px calc(100% - var(--zug, 0) * 100%) -4px 0); transition: clip-path .3s cubic-bezier(.4, 0, .3, 1); }
+.zt-fertig > .zt-strich { --zug: 1; }
+.zt-zieht > .zt-strich { transition: none; }
+
+/* --- Zwei Schildchen: wie viele noch kommen, und zurück --- */
+.zt-schildchen { position: absolute; left: 0; right: 0; justify-content: flex-end; bottom: -23px; z-index: 5; display: flex; gap: 6px; }
+/* Am PC ist darunter kein Platz: Dort stehen sie über der rechten Ecke. */
+.zt-hoch .zt-spaeter { margin-right: auto; }
+.zt-spaeter b { font-weight: 850; }
+.zt-quer .zt-schildchen { left: auto; right: var(--rechts, 0px); bottom: calc(100% + 5px); }
+.zt .zt-schildchen button { display: flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px 2px 7px; font-size: 14px; font-weight: 780; white-space: nowrap; }
+.zt-schildchen button::after { content: ""; position: absolute; inset: -6px 0; }
+.zt-schildchen .zt-zeichen { width: 18px; height: 18px; }
+.zt-quer .zt-schildchen button { height: 40px; font-size: 16px; }
+
+/* --- Klein darunter, und was noch Zeit hat --- */
+.zt-beilage { flex: none; display: flex; align-items: flex-start; margin-top: 7px; padding: 3px 4px 5px 2px; }
+.zt-beilage > div { flex: 1; display: grid; min-width: 0; }
+.zt-beilage .zt-eintrag { height: 40px; }
+.zt-beilage .zt-satz { font-size: 13px; letter-spacing: -.012em; }
+.zt-quer .zt-beilage > div { flex: none; }
+.zt-quer .zt-beilage h4 { align-self: center; padding: 0 12px 0 14px; font-size: 15px; font-weight: 800; }
+.zt-quer .zt-beilage .zt-satz { font-size: 15px; }
+.zt .zt-mehr { flex: none; display: grid; place-items: center; align-self: stretch; min-width: 40px; min-height: 40px; font-size: 15px; font-weight: 820; text-align: center; }
+.zt-mehr svg { width: 20px; height: 20px; }
+.zt-titel { align-self: flex-start; display: grid; place-items: center; flex: none; height: 30px; padding: 0 14px 3px; font-weight: 800; }
+.zt-quer .zt-titel { align-self: center; height: 38px; padding: 0 20px 3px; }
+
+/* --- Einzelheiten, und wenn nichts da ist --- */
+.zt-einzeln { padding: 12px 12px 14px; animation: zt-kommt .26s cubic-bezier(.2, .8, .3, 1.05); }
+@keyframes zt-kommt { from { transform: translateY(18px); opacity: 0; } }
+.zt-quer .zt-einzeln { width: min(1000px, 100%); padding: 20px 26px 22px; }
+.zt-in-gaming { color: #fff; }
+.zt-oben { display: flex; align-items: flex-start; gap: 12px; min-height: 84px; padding-bottom: 9px; }
+.zt-oben > div { flex: 1; min-width: 0; }
+.zt-einzeln h4 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; margin-bottom: 4px; font-size: 19px; font-weight: 820; line-height: 1.12; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.zt-einzeln p { font-weight: 560; }
+.zt-einzeln p span { display: block; }
+.zt-quer .zt-einzeln h4 { font-size: 26px; }
+.zt-quer .zt-einzeln p { font-size: 17px; }
+.zt-quer .zt-einzeln p span { display: inline; }
+.zt-quer .zt-einzeln p span + span::before { content: " · "; }
+.zt-frage .zt-oben { min-height: 48px; }
+.zt-hoch .zt-frage .zt-gross { display: none; }
+.zt-gross { flex: none; display: grid; place-items: center; width: 68px; height: 68px; border: 2px solid var(--tusche); border-width: 2px 3px 4px 2px; border-radius: 4px 6px 5px 7px; background: color-mix(in srgb, var(--ton) 34%, #fffefb); }
+.zt .zt-heim { display: flex; align-items: center; gap: 2px; height: 44px; margin: -8px -4px 0 0; padding-right: 4px; font-weight: 740; }
+.zt-heim .zt-zeichen { width: 20px; height: 20px; }
+.zt-knoepfe { display: flex; flex-wrap: wrap; gap: 6px; }
+.zt-quer .zt-knoepfe { gap: 10px; margin-top: 6px; }
+.zt .zt-knopf { flex: 1 1 44%; min-width: max-content; display: flex; align-items: center; gap: 6px; height: 46px; padding: 0 12px 3px 9px; font-size: 15px; font-weight: 760; color: var(--tusche); white-space: nowrap; }
+/* Auf schmalen Telefonen sollen trotzdem zwei nebeneinander passen. */
+@media (max-width: 379px) { .zt .zt-knopf { gap: 3px; padding: 0 9px 3px 5px; font-size: 14.5px; letter-spacing: -.012em; } .zt .zt-knopf .zt-zeichen { width: 21px; } }
+.zt-quer .zt-knopf { flex: none; height: 50px; padding-right: 18px; font-size: 17px; }
+.zt-knopf:hover:enabled { transform: translateY(-1px); }
+.zt-knopf:active:enabled { transform: translateY(1px); }
+.zt-knopf:disabled { opacity: .55; }
+.zt .zt-eigen label { flex: 1; display: flex; align-items: center; gap: 6px; margin: 0; color: inherit; font: inherit; }
+.zt .zt-eigen input { flex: 1; width: auto; min-width: 96px; height: 34px; min-height: 0; margin: 0; padding: 0 4px; border: 0; border-bottom: 2px solid var(--tusche); border-radius: 0; background: none; color: inherit; font: inherit; color-scheme: light; }
+/* Angetippt bleibt das Feld Papier, nur die Linie wird blau. Die Stelle, an der man schreibt, wäre sonst in der Farbe des Systems. */
+.zt .zt-eigen input:focus { outline: none; border-color: #1f6fd0; background: none; }
+.zt .zt-eigen button { align-self: stretch; padding: 0 6px; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.zt-eigen button:disabled { opacity: .4; }
+/* Eine Zeile zum Umstellen: Was gilt, ist unterstrichen wie mit dem Stift. */
+.zt-gehoert { display: flex; align-items: center; gap: 2px; margin-top: 8px; font-weight: 600; }
+.zt-gehoert span { margin-right: 4px; padding-left: 2px; }
+.zt .zt-gehoert button { position: relative; height: 40px; padding: 0 9px; font-weight: 700; opacity: .74; }
+.zt .zt-gehoert button[aria-pressed="true"] { font-weight: 850; opacity: 1; }
+.zt-gehoert button[aria-pressed="true"]::after { content: ""; position: absolute; left: 6px; right: 5px; bottom: 6px; height: 5px; background: #ffd23f; clip-path: polygon(0 30%, 40% 0, 100% 20%, 97% 90%, 50% 70%, 2% 100%); z-index: -1; }
+.zt-quer .zt-gehoert { margin-top: 12px; font-size: 17px; }
+.zt-quer .zt-gehoert button { padding: 0 13px; }
+.zt-leerzettel { align-self: center; max-width: 366px; padding: 12px 18px 16px; text-align: center; }
+.zt-leerzettel b { font-size: 16px; font-weight: 780; text-wrap: balance; }
+.zt-leerzettel > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px; margin-top: 8px; }
+.zt-leerzettel > div > span { flex: 1 0 100%; }
+.zt .zt-kurz { flex: none; gap: 3px; height: 44px; padding: 0 9px 2px 6px; font-size: 14px; }
+.zt-kurz .zt-zeichen { width: 19px; height: 19px; }
+.zt-quer .zt-leerzettel { display: flex; align-items: center; gap: 20px; max-width: none; margin-bottom: 20px; padding: 16px 28px 20px; }
+.zt-quer .zt-leerzettel b { font-size: 19px; }
+.zt-quer .zt-leerzettel > div { margin: 0; }
+.zt-quer .zt-leerzettel > div > span { flex: none; font-size: 16px; }
+
+/* --- Küche: die Bonleiste --- */
+.zt-schiene { flex: none; z-index: 3; height: 14px; margin: 0 -18px -5px; }
+.zt-quer .zt-schiene { height: 18px; margin: 0 0 -6px; }
+.zt-schiene::after { content: ""; position: absolute; left: 6px; right: 8px; top: 4px; height: 2px; background: #a9b1bf; }
+.zt-bons { display: flex; justify-content: center; gap: 10px; padding: 0 20px 2px; }
+.zt-spalten { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; align-items: start; gap: 8px; padding: 0 0 6px; }
+.zt-spalten > div { display: grid; gap: 3px; min-width: 0; }
+.zt-quer .zt-spalten { gap: 10px; }
+.zt-bon { padding: 8px 5px 11px 3px; }
+.zt-quer .zt-bon { flex: none; align-self: flex-start; padding: 12px 6px 14px 5px; }
+.zt-bon h4 { display: flex; align-items: center; gap: 6px; height: 17px; padding-left: 6px; font-size: 13px; font-weight: 780; white-space: nowrap; }
+.zt-quer .zt-bon h4 { height: 20px; font-size: 14px; }
+.zt-bon h4 i { flex: none; width: 11px; height: 11px; border: 2px solid var(--tusche); }
+.zt-bon h4 span { overflow: hidden; text-overflow: ellipsis; }
+.zt-bon h4 b { margin-left: auto; padding-right: 8px; font-size: 14px; font-weight: 820; }
+.zt-waren { display: grid; grid-auto-flow: column; column-gap: 10px; clip-path: inset(1px 0 0); }
+/* Gepunktet ist die Linie zwischen den Sachen. Die über der obersten schneidet `zt-waren` weg. */
+.zt-bon .zt-eintrag::before { content: ""; position: absolute; left: 7px; right: 7px; top: -1px; border-top: 2px dotted #14131c44; }
+/* Fehlt viel, rücken die Zeilen zusammen, statt dass man schieben muss. */
+.zt-knapp :is(.zt-eintrag, .zt-haken) { height: 35px; }
+/* Durchgestrichen bleibt eine Ware lesbar: Im Wagen will man noch sehen, was schon drin liegt. */
+.zt-waren .zt-strich { height: 8px; margin-top: -4px; }
+.zt-knapp .zt-kasten { width: 13px; height: 13px; }
+.zt-knapp .zt-name { font-size: 14.5px; line-height: 1.08; }
+.zt-knapp .zt-zusatz { font-size: 12.5px; line-height: 1.1; }
+.zt-quer .zt-knapp .zt-name { font-size: 15px; }
+.zt-quer .zt-knapp .zt-zusatz { font-size: 13px; }
+/* Am Telefon: je Abteilung ein Reiter an der Schiene, darunter liegt eine ganz da. */
+.zt-regale { z-index: 2; }
+.zt-regale .zt-tab { min-width: 0; gap: 1px; }
+.zt-regale .zt-tab small { font-size: 14px; font-weight: 820; color: inherit; }
+.zt .zt-dicht .zt-tab { gap: 0; padding-inline: 0 3px; }
+.zt-dicht .zt-tab small { font-size: 12.5px; }
+.zt-haengt { flex: none; }
+.zt-stapel { display: grid; align-content: start; gap: 3px; flex: none; }
+.zt-hoch .zt-schmal .zt-haken { min-width: 36px; }
+.zt-regale .zt-motiv { flex: none; }
+.zt-geschafft { flex: none; width: 15px; height: 15px; }
+.zt-geschafft path { fill: none; stroke: #2f8f4e; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; }
+.zt-bon.zt-vorn { z-index: 1; padding: 9px 5px 11px 3px; }
+.zt-bon.zt-vorn h4 { font-size: 14px; }
+.zt-hoch .zt-waren { column-gap: 2px; }
+/* Nur die Menge gibt nach, seit wann etwas fehlt, steht immer ganz da. */
+.zt-bon .zt-zusatz { display: flex; gap: 4px; }
+.zt-bon .zt-zusatz > :not(:only-child, .zt-fest, mark) { overflow: hidden; text-overflow: ellipsis; }
+.zt-bon .zt-zusatz > :is(.zt-fest, mark) { flex: none; }
+.zt-bon .zt-zusatz > mark:first-child { margin-left: 0; }
+.zt-fliesst { font-size: 13px; font-weight: 560; line-height: 1.24; }
+.zt-quer .zt-fliesst { font-size: 14px; }
+.zt-fliesst strong { font-size: 15px; font-weight: 760; }
+.zt-fliesst .zt-fest { color: #4b4f5e; }
+.zt-fliesst mark { white-space: nowrap; }
+.zt-bon mark { padding: 0 2px; font-weight: 740; letter-spacing: -.02em; }
+.zt .zt-bon .zt-worte { padding-right: 1px; }
+.zt-schmal .zt-haken { min-width: 41px; }
+.zt-quer .zt-schmal .zt-zusatz { gap: 3px; font-size: 13px; letter-spacing: -.015em; }
+/* Ohne Menge ist für den Namen eine zweite Zeile frei. */
+.zt-bon .zt-name:only-child { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+
+/* --- Heute: der Tagesstreifen --- */
+.zt-tagband { flex: none; height: 30px; }
+.zt-quer .zt-tagband { height: 38px; }
+.zt-tagband svg { display: block; }
+.zt-tagband .zt-block { font-weight: 700; }
+.zt-tagband text { fill: var(--tusche); font-size: 13px; font-weight: 800; }
+.zt-quer .zt-tagband text { font-size: 15px; }
+.zt-fahnen { gap: 2px 6px; padding: 4px 0 6px; }
+/* Die Häkchen, an denen die Fähnchen hängen, je zwei auf einmal. */
+.zt-fahne::before { content: ""; position: absolute; left: 20px; top: -5px; width: 2.5px; height: 6px; background: var(--tusche); box-shadow: 122px 0 0 var(--tusche); }
+.zt-quer .zt-fahne { height: 54px; }
+.zt-quer .zt-fahne .zt-satz { font-size: 15.5px; letter-spacing: -.012em; }
+.zt .zt-fahne .zt-worte { padding-right: 2px; }
+.zt-quer .zt-fahne .zt-worte { padding-right: 5px; }
+.zt-dicht { display: grid; gap: 8px; align-content: start; padding-top: 10px; }
+.zt-dicht .zt-fahne::before { left: 24px; top: -10px; height: 11px; box-shadow: 140px 0 0 var(--tusche); }
+.zt-tag { display: flex; justify-content: space-between; flex: none; }
+.zt-bahn { position: relative; }
+.zt-bahn .zt-fahne::before { display: none; }
+.zt-faden { position: absolute; left: 0; top: 0; }
+.zt-faden path { fill: none; stroke: var(--tusche); stroke-width: 2.4; }
+.zt-ohne h4 { display: grid; place-items: center; height: 38px; font-weight: 800; }
+.zt-ohne .zt-fahnen { display: grid; gap: 8px; padding: 14px 0 0; }
+.zt-ohne .zt-fahne::before { top: -11px; height: 12px; }
+
+/* --- Arbeit: der Karteikasten --- */
+.zt-reiter { display: flex; flex: none; gap: 2px; margin-bottom: -5px; padding: 0 3px; }
+.zt .zt-tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 4px; height: 42px; padding-bottom: 6px; }
+.zt-tab:not(.zt-an) { translate: 0 3px; }
+.zt-tab.zt-an { z-index: 2; }
+.zt-tab.zt-an::after { content: ""; position: absolute; left: 3px; right: 4px; bottom: 0; height: 5px; background: var(--reiter); }
+.zt-tab::before { content: ""; position: absolute; inset: -6px 0 0; }
+.zt-tab b { font-size: 15px; font-weight: 820; }
+.zt-tab small { font-size: 13px; font-weight: 700; }
+.zt-quer :is(.zt-reiter, .zt-reiter + .zt-karte) { width: min(1180px, 100%); }
+.zt-quer .zt-tab b { font-size: 16px; }
+.zt-karte { z-index: 1; display: flex; flex-direction: column; min-height: 0; padding: 4px 3px 5px 1px; }
+.zt-karte .zt-zwei { gap: 0 2px; }
+.zt-karteizeile::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; border-bottom: 1.5px solid #9cc3a6; pointer-events: none; }
+.zt-kasten-breit { position: relative; display: flex; gap: 6px; flex: none; }
+.zt-fach { flex: 1; display: flex; flex-direction: column; min-width: 0; padding-top: 12px; }
+.zt-fach.zt-leer { flex: .56; }
+.zt-fach.zt-vorn { flex: 2.05; padding-top: 0; }
+.zt-fach h4 { align-self: flex-start; display: flex; align-items: center; gap: 6px; height: 34px; margin: 0 0 -5px 10px; padding: 0 12px 4px; font-size: 16px; white-space: nowrap; }
+.zt-fach h4 b { font-weight: 850; }
+.zt-fach h4 small { font-size: 14px; }
+.zt-fach .zt-karte { flex: 1; padding: 6px 6px 22px 4px; }
+.zt-fach .zt-zwei { gap: 0 8px; }
+.zt-leer .zt-nichts { padding: 10px 8px; font-size: 15px; }
+.zt-leiste { position: absolute; left: -6px; right: -6px; bottom: -4px; z-index: 4; height: 24px; }
+
+/* --- Gaming: die Aktionsleiste --- */
+.zt-pult { display: flex; flex-direction: column; min-height: 0; padding: 5px 6px 6px; color: #fff; }
+.zt-quer .zt-pult { padding: 10px 16px 14px; }
+.zt-quer .zt-eng { padding: 8px 14px 9px; }
+.zt-serie { flex: none; display: flex; align-items: center; gap: 6px; height: 24px; padding: 0 5px 2px 3px; font-weight: 600; white-space: nowrap; }
+.zt-serie b { font-weight: 830; }
+.zt-serie .zt-zeichen { width: 20px; height: 20px; }
+.zt-quer .zt-serie { gap: 10px; height: 30px; margin-bottom: 4px; font-size: 17px; }
+.zt-quer .zt-eng .zt-serie { height: 24px; }
+.zt-balken { flex: 1; display: flex; gap: 2px; height: 10px; }
+.zt-quer .zt-balken { gap: 3px; height: 14px; }
+.zt-balken i { flex: 1; border: 1.5px solid #0f0b2a; background: #0f0b2a; }
+.zt-balken i.zt-voll { background: #4fd8f0; }
+.zt-pult .zt-worte { color: #fff; }
+.zt-pult .zt-zusatz { color: #cfc8f5; }
+.zt-pult .zt-fertig .zt-worte { color: #a79fd6; }
+.zt-pult .zt-kachel { border-color: #0f0b2a; }
+.zt-pult .zt-fertig .zt-kachel { background: #b9b3d6; }
+.zt-plaetze { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px 0; }
+.zt-quer .zt-plaetze { justify-content: center; row-gap: 2px; }
+/* Über dem Bild ist Platz für das Schild mit der Uhrzeit, es deckt nur dessen Rand. */
+.zt-platz { flex-direction: column; height: 92px; }
+.zt-platz .zt-haken { place-items: end center; width: 100%; height: 48px; }
+.zt .zt-platz .zt-worte { flex: none; align-items: center; justify-content: flex-start; gap: 1px; width: 100%; height: 44px; padding: 3px 2px 0; }
+.zt-platz .zt-kasten { bottom: -1px; }
+@media (max-width: 379px) { .zt .zt-platz .zt-worte { padding-inline: 1px; letter-spacing: -.025em; } .zt-platz .zt-name { letter-spacing: inherit; } }
+.zt-platz .zt-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; padding-bottom: 2px; font-size: 13px; font-weight: 700; line-height: 1.1; text-align: center; white-space: normal; }
+.zt-platz .zt-strich { left: 10px; right: 8px; top: 27px; height: 20px; }
+.zt-quer .zt-platz { height: 172px; }
+.zt-quer .zt-platz .zt-haken { height: 92px; padding-bottom: 5px; }
+.zt-quer .zt-platz .zt-worte { gap: 4px; height: 80px; padding-top: 2px; }
+.zt-quer .zt-platz .zt-name { font-size: 15px; }
+.zt-quer .zt-platz .zt-strich { top: 46px; height: 26px; }
+.zt-quer .zt-pult:not(.zt-eng) .zt-kasten { bottom: -5px; width: 20px; height: 20px; }
+.zt-quer .zt-pult:not(.zt-eng) .zt-kasten svg { top: -9px; width: 25px; height: 25px; }
+.zt-quer .zt-eng .zt-platz { height: 97px; }
+.zt-quer .zt-eng .zt-haken { height: 53px; padding: 0; }
+.zt-quer .zt-eng .zt-worte { gap: 2px; height: 44px; }
+.zt-quer .zt-eng .zt-name { font-size: 14px; line-height: 1.02; }
+.zt-quer .zt-eng .zt-strich { top: 31px; height: 20px; }
+.zt-punkte { flex: none; display: flex; gap: 2px; }
+.zt-punkte i { width: 8px; height: 9px; border: 1.5px solid #8f84d6; font-style: normal; }
+.zt-punkte .zt-p-frei { border-color: transparent; background: radial-gradient(circle, #6d62b6 0 1.7px, transparent 2px); }
+.zt-punkte .zt-p-geschafft { border-color: #4fd8f0; background: #4fd8f0; }
+.zt-punkte .zt-p-verpasst { background: #372c7d; }
+.zt-punkte .zt-p-jetzt { outline: 2px solid #ff7ad0; outline-offset: 1px; }
+.zt-eng .zt-punkte i { width: 9px; height: 10px; }
+.zt-punkte.zt-mit-tag { gap: 3px; }
+.zt-punkte.zt-mit-tag i { width: 15px; height: 17px; font-size: 13px; font-weight: 750; line-height: 14px; text-align: center; color: #cfc8f5; }
+.zt-punkte.zt-mit-tag .zt-p-geschafft { color: #10303a; }
+.zt-einzeln .zt-punkte { gap: 4px; margin-top: 5px; }
+.zt-einzeln .zt-punkte i { width: 19px; height: 20px; line-height: 17px; }
+.zt-uhr { position: absolute; left: 50%; top: -1px; translate: -50% 0; padding: 0 4px; border: 2px solid #0f0b2a; background: #fffefb; font-size: 13px; font-weight: 800; line-height: 11px; color: var(--tusche); pointer-events: none; }
+.zt-faellig .zt-uhr { background: #ffd23f; }
+.zt-uhr.zt-frei { background: #41358f; color: #fff; font-weight: 650; }
+.zt-quer .zt-uhr { top: 0; padding: 0 5px; font-size: 14px; line-height: 16px; }
+.zt-quer .zt-eng .zt-uhr { line-height: 12px; }
+.zt-pause .zt-kachel { background: #51469c; }
+.zt-pause .zt-motiv { opacity: .5; }
+.zt-pause .zt-name { color: #bdb5ea; }
+.zt-platz kbd { position: absolute; right: 14px; top: 6px; font: inherit; font-size: 14px; font-weight: 800; line-height: 1; color: #cfc8f5; pointer-events: none; }
+.zt-eng .zt-platz kbd { right: 18px; }
+
+@media (prefers-reduced-motion: reduce) { .zt *, .zt *::before, .zt *::after { animation: none !important; transition: none !important; } }

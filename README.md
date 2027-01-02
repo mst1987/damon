@@ -5,8 +5,8 @@ Hintergrund läuft und seine Arbeit macht.
 
 ## Was er kann
 
-- **Die Wohnung:** Die Startseite ist gezeichnet, und Damon wohnt darin. Vier Zimmer: Küche (Einkauf), Heute
-  (Aufgaben), Arbeit (Gespräch und Wochentafel), Gaming (Routinen). Er sagt, was ansteht, hängt Zettel auf,
+- **Die Wohnung:** Die Startseite ist gezeichnet, und Damon wohnt darin. Vier Zimmer: Küche (Einkauf und Haushalt), Heute
+  (der Tag), Arbeit (nur die Arbeitswoche, Claude sieht sie nie), Hobby (Spiele, Sport und mehr). Er sagt, was ansteht, legt die Zettel zurecht,
   hakt ab und liest auf der Couch die Nachrichten vor. Kann ein Gerät das nicht zeichnen, führt er zur Liste.
 - **Heute als Liste** (`/liste`): Oben steht nur, was wirklich ansteht: etwas mit Uhrzeit, von einer Viertelstunde vorher bis
   zwei Stunden danach. Sonst sagt Damon einen Tipp für den Tag (Wetter, Feiertage und Ladenschluss, das
@@ -89,6 +89,18 @@ DOMAIN=damon.example.org DAMON_PASSWORT='…' ./deploy.sh
 
 Das Skript erzeugt alle Schlüssel, sichert die Datenbank, baut, startet und richtet Nginx samt
 Zertifikat ein. Zum Aktualisieren: `git pull && DOMAIN=… ./deploy.sh`.
+
+Das geht auch von selbst nach jedem Merge, sobald Prüfung und Image grün sind. Einzutragen bei
+GitHub unter Settings → Secrets and variables → Actions:
+
+| Art | Name | Inhalt |
+| --- | --- | --- |
+| Secret | `DEPLOY_HOST`, `DEPLOY_USER` | Adresse des Servers und wer sich dort anmeldet |
+| Secret | `DEPLOY_SSH_KEY` | privater SSH-Schlüssel, am besten ein eigener nur hierfür |
+| Secret | `DEPLOY_PORT` | nur wenn es nicht 22 ist |
+| Variable | `DEPLOY_DOMAIN` | die Adresse von Damon, wie oben bei `DOMAIN` |
+| Variable | `DEPLOY_ORDNER` | nur wenn es nicht `/opt/damon` ist |
+| Variable | `DEPLOY_AN` | `1` schaltet es ein, alles andere aus |
 
 Damon lauscht nur auf `127.0.0.1:3200`. Davor gehört ein Proxy mit **HTTPS**: Ohne gibt es im
 Browser keine Hinweise, und das Passwort ginge im Klartext über die Leitung. Der Proxy muss

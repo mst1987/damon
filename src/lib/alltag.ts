@@ -2,6 +2,7 @@ import "server-only";
 
 import type { DatabaseSync } from "node:sqlite";
 
+import { isArea, type Area } from "@/lib/bereich";
 import { database } from "@/lib/db";
 import type { Article } from "@/lib/haushalt-daten";
 import { parseIdeaAction, type IdeaAction } from "@/lib/ideen-regeln";
@@ -29,11 +30,14 @@ export function purchases(since: string, db: DatabaseSync = database()): Purchas
 
 // --- Geschafftes -------------------------------------------------------------
 
-export function finishedSince(since: string, db: DatabaseSync = database()): { day: string; title: string; routine: boolean }[] {
+export function finishedSince(since: string, db: DatabaseSync = database()): { day: string; title: string; routine: boolean; area?: Area }[] {
   const rows = db
-    .prepare("SELECT done_day AS day, title, routine_id IS NOT NULL AS routine FROM task WHERE done_day >= ? ORDER BY done_day LIMIT 400")
-    .all(since) as { day: string; title: string; routine: number }[];
-  return rows.map((row) => ({ ...row, routine: row.routine === 1 }));
+    .prepare(
+      `SELECT done_day AS day, title, routine_id IS NOT NULL AS routine, coalesce(area, (SELECT routine.area FROM routine WHERE routine.id = task.routine_id)) AS area
+       FROM task WHERE done_day >= ? ORDER BY done_day LIMIT 400`
+    )
+    .all(since) as { day: string; title: string; routine: number; area: string | null }[];
+  return rows.map(({ area, ...row }) => ({ ...row, routine: row.routine === 1, ...(isArea(area) && { area }) }));
 }
 
 // --- Ideen -------------------------------------------------------------------

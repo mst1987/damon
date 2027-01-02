@@ -41,7 +41,22 @@ describe("symbolFor", () => {
     });
   });
 
+  it("nimmt das Putzen vor dem Ort", () => {
+    expectAll({
+      "Küche wischen": "putzen",
+      "Küche putzen": "putzen",
+      "Küche saugen": "saugen",
+      "Balkon fegen": "putzen",
+      "Wohnung saugen": "saugen",
+      "Arbeitszimmer putzen": "putzen",
+      // Diese beiden haben ihr eigenes Putzbild.
+      "Bad wischen": "bad",
+      "Backofen putzen": "herd",
+    });
+    expectAll({ "Küche planen": "essen", "Pflanzen auf dem Balkon": "pflanze", "Balkon bepflanzen": "pflanze", "Balkonmöbel holen": "pflanze" });
+  });
+
   it("lässt sich von Wortteilen nicht täuschen", () => {
-    expectAll({ "Steuer bezahlen": "geld", "Vorsicht beim Siebdruck": "aufgabe", "Mit dem Rad zum Baden": "aufgabe" });
+    expectAll({ "Steuer bezahlen": "geld", "Vorsicht beim Siebdruck": "aufgabe", "Mit dem Rad zum Baden": "aufgabe", "Zwischenstand teilen": "aufgabe" });
   });
 });

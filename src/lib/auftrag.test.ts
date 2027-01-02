@@ -46,8 +46,8 @@ describe("parseCall", () => {
   it("nimmt an, was der Vertrag kennt", () => {
     const calls: Call[] = [
       { do: "complete", id: "damon:1" }, { do: "later", id: "damon:1", minutes: 30 }, { do: "schedule", id: "damon:1", time: "18:00" },
-      { do: "move", id: "damon:1", day: TOMORROW }, { do: "write", room: "kueche", text: "Milch" }, { do: "write", room: "arbeit", text: "Arzt", day: TOMORROW },
-      { do: "routine", fields: { title: "Lesen", days: "12", time: null } }, { do: "cart", id: "ware:1", cart: true }, { do: "clearCart" },
+      { do: "move", id: "damon:1", day: TOMORROW }, { do: "area", id: "damon:1", area: "work" }, { do: "write", room: "kueche", text: "Milch" }, { do: "write", room: "arbeit", text: "Arzt", day: TOMORROW },
+      { do: "routine", fields: { title: "Lesen", days: "12", time: null } }, { do: "routine", fields: { title: "Lesen", days: "12", time: null }, area: "hobby" }, { do: "cart", id: "ware:1", cart: true }, { do: "clearCart" },
       { do: "suggestion", key: "einkaufen", yes: true, time: "16:00" }, { do: "idea", id: 3, yes: false }, { do: "closeDay", closed: true },
       { do: "undo", undo: { was: "aufgabe-weg", id: "1" } },
     ];
@@ -57,7 +57,7 @@ describe("parseCall", () => {
   it("weist alles andere ab, statt es weiterzureichen", () => {
     for (const value of [
       null, 7, "complete", [], {}, { do: "löschen" }, { do: "complete" }, { do: "complete", id: 5 }, { do: "complete", id: "" }, { do: "complete", id: "x".repeat(201) },
-      { do: "later", id: "damon:1", minutes: "30" }, { do: "later", id: "damon:1", minutes: NaN }, { do: "schedule", id: "damon:1", time: "25:00" },
+      { do: "area", id: "damon:1" }, { do: "area", id: "damon:1", area: "garten" }, { do: "later", id: "damon:1", minutes: "30" }, { do: "later", id: "damon:1", minutes: NaN }, { do: "schedule", id: "damon:1", time: "25:00" },
       { do: "move", id: "damon:1", day: "2027-02-30" }, { do: "write", room: "keller", text: "x" }, { do: "write", room: "heute", text: " " },
       { do: "write", room: "heute", text: "x", day: "morgen" }, { do: "write", room: "heute", text: "x".repeat(2001) }, { do: "cart", id: "ware:1" },
       { do: "suggestion", key: "a", yes: "ja" }, { do: "idea", id: 1.5, yes: true }, { do: "closeDay" }, { do: "undo", undo: { was: "alles" } },
@@ -128,6 +128,29 @@ describe("Schreiben", () => {
     ]);
     expect(await carryOut({ do: "write", room: "arbeit", text: "Zu spät", day: addDays(TODAY, -1) })).toMatchObject({ ok: false });
     expect(await carryOut({ do: "write", room: "heute", text: "morgen" })).toMatchObject({ ok: false });
+  });
+});
+
+describe("Der Bereich", () => {
+  const areas = () => aufgaben.openTasks(TODAY).map(({ title, area }) => [title, area]);
+  it("kommt vom Zimmer, in dem man schreibt; sonst wird vermutet", async () => {
+    await carryOut({ do: "write", room: "arbeit", text: "Zahnarzt heute" });
+    await carryOut({ do: "write", room: "gaming", text: "Keller heute" });
+    await carryOut({ do: "write", room: "heute", text: "Lampe heute" });
+    expect(areas()).toEqual(expect.arrayContaining([["Zahnarzt", "work"], ["Keller", "hobby"], ["Lampe", undefined]]));
+  });
+  it("lässt sich am Zettel umstellen, auch an dem einer Routine, und zurücknehmen", async () => {
+    const id = add("Angebot"), said = await carryOut({ do: "area", id: `damon:${id}`, area: "work" });
+    expect(said).toMatchObject({ ok: true, text: "„Angebot“ gehört jetzt zur Arbeit." });
+    expect(areas()).toEqual([["Angebot", "work"]]);
+    await back(said);
+    expect(areas()).toEqual([["Angebot", undefined]]);
+    await carryOut({ do: "routine", fields: { title: "Lesen", days: "1234567", time: null }, area: "hobby" });
+    const [routine] = aufgaben.listRoutines();
+    expect(routine.area).toBe("hobby");
+    await carryOut({ do: "area", id: `routine:${routine.id}`, area: "home" });
+    expect(aufgaben.listRoutines()[0].area).toBe("home");
+    expect(await carryOut({ do: "area", id: "haushalt:t", area: "work" })).toMatchObject({ ok: false });
   });
 });
 

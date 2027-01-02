@@ -112,6 +112,31 @@ const OTHER: Shelf = { name: "Sonstiges", tone: "grau", ware: "tasche" };
 
 const shelfOf = (category: string) => SHELVES.find(({ name }) => name === category) ?? { ...OTHER, name: category || OTHER.name };
 
+/** In welchem Fach eine Ware liegt, so wie es der Haushaltshilfer auch einsortiert. */
+const PLACES: Record<string, Ware[]> = {
+  "Obst & Gemüse": ["trauben", "salat", "zwiebel", "paprika", "tomate", "gurke", "karotte", "kartoffel", "brokkoli", "pilz", "avocado", "zitrone", "erdbeere", "orange", "birne", "banane", "apfel"],
+  "Kühlregal": ["quark", "kaese", "joghurt", "sahne", "milch", "butter", "eier", "fisch", "wurst", "fleisch"],
+  "Tiefkühl": ["frost", "pizza", "eis"],
+  "Trocken & Vorrat": ["nuesse", "glas", "honig", "ketchup", "senf", "oel", "gewuerz", "konserve", "hafermilch", "muesli", "reis", "nudeln", "mehl", "chips", "keks", "schokolade", "broetchen", "brot"],
+  "Getränke": ["kaffee", "sekt", "limo", "cola", "bier", "wein", "saft", "wasser", "tee"],
+  "Drogerie": ["zahnpasta", "tabletten", "papier", "taschentuch", "deo", "pumpe"],
+  "Haushalt": ["tabs", "waschmittel", "spueli", "spray", "muellbeutel", "schwamm", "lampe", "batterie", "kerze", "rakete", "heft", "geschenk", "blumen"],
+  "Hundi": ["tierfutter"],
+};
+const FROZEN = /tiefkühl|\btk\b|gefroren|fischstäbchen/;
+
+/**
+ * Das Fach eines Artikels. Steht er ohne Fach auf der Liste („Sonstiges“, zum Beispiel aus einem Rezept),
+ * hilft sein Name; ein gesagtes Fach gilt immer. Was niemand kennt, bleibt bei „Sonstiges“.
+ */
+export function shelfFor(name: string, category = OTHER.name): string {
+  const said = shelfOf(category).name;
+  if (said !== OTHER.name) return said;
+  if (FROZEN.test(name.toLowerCase())) return "Tiefkühl";
+  const ware = wareFor(name);
+  return Object.keys(PLACES).find((place) => PLACES[place].includes(ware)) ?? OTHER.name;
+}
+
 export function wareFor(name: string, category = OTHER.name): Ware {
   // `\b` kennt keine Umlaute; hier stehen sie nur dort, wo ein ASCII-Buchstabe an der Grenze steht.
   const text = name.toLowerCase();
@@ -123,12 +148,12 @@ export function shelves(articles: readonly Article[]): (Omit<Shelf, "ware"> & { 
     const index = SHELVES.findIndex((shelf) => shelf.name === name);
     return index < 0 ? SHELVES.length : index;
   };
-  const names = [...new Set(articles.map(({ category }) => shelfOf(category).name))];
+  const names = [...new Set(articles.map(({ name, category }) => shelfFor(name, category)))];
   return names
     .sort((a, b) => rank(a) - rank(b) || a.localeCompare(b))
     .map((name) => ({
       name,
       tone: shelfOf(name).tone,
-      articles: articles.filter(({ category }) => shelfOf(category).name === name),
+      articles: articles.filter((article) => shelfFor(article.name, article.category) === name),
     }));
 }

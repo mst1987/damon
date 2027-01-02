@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="ISO-8859-1"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:slash="http://purl.org/rss/1.0/modules/slash/"><channel>
+<title>Probe</title><link>https://example.org/</link><description>Gebaut wie der echte Feed, Texte erfunden</description>
+<item>
+  <title>Probe: Spiel läuft auf alter Konsole</title>
+  <link>https://www.golem.de/news/probe-2612-1.html</link>
+  <description>Eine Bastlerin bringt ein großes Spiel auf ein kleines Gerät. (&lt;a href=&quot;https://www.golem.de/specials/spiele/&quot;&gt;Spiele&lt;/a&gt;, &lt;a href=&quot;https://www.golem.de/specials/ki/&quot;&gt;KI&lt;/a&gt;) &lt;img src=&quot;https://cpx.golem.de/cpx.php?class=17&amp;amp;aid=1&quot; alt=&quot;&quot; width=&quot;1&quot; height=&quot;1&quot; /&gt;</description>
+  <pubDate>Thu, 31 Dec 2026 12:47:02 +0100</pubDate>
+  <content:encoded><![CDATA[<img src="https://www.golem.de/probe.jpg" align="left">Eine Bastlerin bringt ein großes Spiel auf ein kleines Gerät.]]></content:encoded>
+  <slash:comments>57</slash:comments>
+</item>
+<item>
+  <title>Probe: Fortsetzung verkauft sich gut</title>
+  <link>https://www.golem.de/news/probe-2612-2.html</link>
+  <description>Auch die täglichen Zahlen überraschen. (&lt;a href=&quot;https://www.golem.de/specials/spiele/&quot;&gt;Spiele&lt;/a&gt;) &lt;img src=&quot;https://cpx.golem.de/cpx.php?class=17&amp;amp;aid=2&quot; alt=&quot;&quot; width=&quot;1&quot; height=&quot;1&quot; /&gt;</description>
+  <pubDate>Wed, 30 Dec 2026 11:26:02 +0100</pubDate>
+  <content:encoded><![CDATA[<img src="https://www.golem.de/probe.jpg" align="left">Auch die täglichen Zahlen überraschen.]]></content:encoded>
+  <slash:comments>57</slash:comments>
+</item>
+</channel></rss>

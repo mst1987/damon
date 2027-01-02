@@ -3,7 +3,7 @@ import { Motion } from "@/figur3d/bewegung";
 import { STRIDE, type Mesh } from "@/figur3d/formen";
 import { ankleOf, headFrame, type Look, type Moment } from "@/figur3d/haltung";
 import { JOINTS } from "@/figur3d/koerper";
-import { length, point, sub, type V3 } from "@/figur3d/mathe";
+import { add, length, point, sub, type V3 } from "@/figur3d/mathe";
 import { armOf, spineOf } from "@/figur3d/rumpf";
 
 /** Womit die Tests der Figur ihn leben lassen und ihm dabei auf die Gelenke schauen. */
@@ -41,13 +41,15 @@ export const LEAPS: Record<string, number> = { Becken: 4, Brust: 4, Kopf: 4.5, E
 export const jolts = (name: string, limits: Record<string, number>) => {
   let before: Record<string, V3> | null = null, speed: Record<string, V3> | null = null, frame = 0;
   const wrong: string[] = [];
-  return { wrong, see(look: Look) {
-    const now = places(look), past = before, was = speed;
+  // `at` ist, wo die Bühne ihn gerade hinträgt.
+  const seen = (look: Look, at: V3) => {
+    const now = Object.fromEntries(Object.entries(places(look)).map(([joint, place]) => [joint, add(place, at)])), past = before, was = speed;
     frame += 1;
     if (past) {
       speed = Object.fromEntries(Object.entries(now).map(([joint, at]) => [joint, sub(at, past[joint])]));
       if (was) for (const [joint, now] of Object.entries(speed)) { const jolt = length(sub(now, was[joint])); if (jolt > limits[joint.split(" ")[0]]) wrong.push(`${name}, ${(frame / 60).toFixed(2)} s, ${joint}: ${jolt.toFixed(1)}`); }
     }
     before = now;
-  } };
+  };
+  return { wrong, see: (look: Look) => seen(look, [0, 0, 0]), seen };
 };

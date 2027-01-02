@@ -2,7 +2,7 @@ import * as aufgaben from "@/lib/aufgaben";
 import { checkOwnRequest } from "@/lib/auth";
 import { hasClaude } from "@/lib/claude";
 import { converse, describeError, MAX_MESSAGE, MESSAGES_PER_DAY } from "@/lib/gespraech";
-import { loadToday } from "@/lib/heute";
+import { loadForClaude } from "@/lib/heute";
 import type { Receipt } from "@/lib/zurueck";
 
 export const runtime = "nodejs";
@@ -25,7 +25,7 @@ export async function POST(request: Request) {
   const text = typeof body?.text === "string" ? body.text.trim() : "";
   if (!text || text.length > MAX_MESSAGE) return refuse(`Bitte schreib mir etwas, höchstens ${MAX_MESSAGE} Zeichen.`);
   if (!hasClaude()) return refuse("Der Schlüssel für Claude fehlt noch.");
-  const today = await loadToday();
+  const today = await loadForClaude();
   const { day } = today.now;
   if (!aufgaben.takeTurn("chat", day, MESSAGES_PER_DAY)) {
     return refuse("Für heute ist die Grenze erreicht. Morgen geht es weiter.");
